@@ -78,7 +78,7 @@ describe('ServerCredentialStore secret storage', () => {
 
     expect(secret.entries.size).toBe(1)
     const [[key, value]] = [...secret.entries]
-    expect(key).toContain('ds-harness-remote.host.credentials.refreshToken.')
+    expect(key).toContain('ds-harness-remote.credentials.refreshToken.')
     expect(key).toContain('device-1')
     expect(value).toBe('refresh-token-value-123456')
     expect(await store.load('https://example.com', 'device-1')).toEqual(saved)

@@ -75537,7 +75537,7 @@ async function exists(path) {
 function refreshTokenKey(serverUrl, deviceId) {
   const origin = new URL(serverUrl).origin;
   const serverHash = createHash("sha256").update(origin).digest("hex").slice(0, 24);
-  return `ds-harness-remote.host.credentials.refreshToken.${serverHash}.${deviceId}`;
+  return `ds-harness-remote.credentials.refreshToken.${serverHash}.${deviceId}`;
 }
 function safeMessage(error62) {
   return error62 instanceof Error ? error62.message : "invalid credential data";
@@ -100007,7 +100007,9 @@ var identitySchema = external_exports.object({
   schemaVersion: external_exports.literal(1),
   deviceId: external_exports.string().uuid(),
   name: external_exports.string().min(1).max(80),
-  publicKey: external_exports.string().min(1)
+  publicKey: external_exports.string().min(1),
+  secretStorage: external_exports.enum(["os", "file"]).optional(),
+  secretVersion: external_exports.literal(1).optional()
 }).strict();
 var trustedPeerSchema = external_exports.object({
   deviceId: external_exports.string().min(1),
@@ -100052,6 +100054,35 @@ function remoteStorageHome(options) {
   if (!configured) return harnessHome(options);
   return isAbsolute3(configured) ? resolveStoragePath(configured) : configured;
 }
+function identityPrivateKeyKey(deviceId) {
+  return `ds-harness-remote.identity.privateKey.${deviceId}`;
+}
+async function readPrivateKeyMaterial(directory, record15, secretStore) {
+  const keyPath = join6(directory, "device.key");
+  if (record15.secretStorage !== void 0) {
+    if (record15.secretVersion !== 1) throw new IdentityInvalidError("device identity secret storage metadata is invalid");
+    if (secretStore === void 0) throw new IdentityInvalidError("device identity requires an available system secret store");
+    if (secretStore.kind === "memory" || secretStore.kind !== record15.secretStorage) {
+      throw new IdentityInvalidError("device identity uses a different secret storage mode");
+    }
+    let privateKey;
+    try {
+      privateKey = await secretStore.get(identityPrivateKeyKey(record15.deviceId));
+    } catch {
+      throw new IdentityInvalidError("device identity secret store is unavailable");
+    }
+    if (privateKey === void 0) throw new IdentityInvalidError("device identity is missing its stored private key");
+    return privateKey.trim();
+  }
+  if (record15.secretVersion !== void 0) throw new IdentityInvalidError("device identity secret storage metadata is invalid");
+  if (!await exists2(keyPath)) return void 0;
+  await assertPrivateMode(keyPath);
+  return (await readFile4(keyPath, "utf8")).trim();
+}
+function publicIdentity(record15, privateKey) {
+  const { secretStorage: _secretStorage, secretVersion: _secretVersion, ...base } = record15;
+  return { ...base, privateKey, fingerprint: fingerprint2(record15.publicKey) };
+}
 var IdentityStore = class {
   storageDirectory;
   get directory() {
@@ -100062,10 +100093,12 @@ var IdentityStore = class {
   peerSaveChain = Promise.resolve();
   defaultOptions;
   role;
+  secretStore;
   constructor(options = {}) {
     this.storageDirectory = options.directory ?? join6(remoteStorageHome(options), "ds-harness-remote");
     this.defaultOptions = options.directory === void 0 ? options : void 0;
     this.role = options.role;
+    this.secretStore = options.secretStore;
   }
   async loadOrCreate(deviceName) {
     if (this.defaultOptions !== void 0) this.storageDirectory = await prepareDefaultIdentityDirectory(this.defaultOptions);
@@ -100081,20 +100114,24 @@ var IdentityStore = class {
     if (this.defaultOptions !== void 0) this.storageDirectory = await resolveExistingDefaultIdentityDirectory(this.defaultOptions);
     const devicePath = join6(this.directory, "device.json");
     const keyPath = join6(this.directory, "device.key");
-    const [hasDevice, hasKey] = await Promise.all([exists2(devicePath), exists2(keyPath)]);
-    if (!hasDevice && !hasKey) return void 0;
-    if (hasDevice !== hasKey) {
-      throw new IdentityInvalidError("device identity is incomplete; repair it explicitly before reconnecting");
+    const hasDevice = await exists2(devicePath);
+    if (!hasDevice) {
+      if (await exists2(keyPath)) {
+        throw new IdentityInvalidError("device identity is incomplete; repair it explicitly before reconnecting");
+      }
+      return void 0;
     }
-    await assertPrivateMode(keyPath);
     try {
       const record15 = identitySchema.parse(JSON.parse(await readFile4(devicePath, "utf8")));
-      const privateKey = (await readFile4(keyPath, "utf8")).trim();
+      const privateKey = await readPrivateKeyMaterial(this.directory, record15, this.secretStore);
+      if (privateKey === void 0) {
+        throw new IdentityInvalidError("device identity is incomplete; repair it explicitly before reconnecting");
+      }
       const regenerated = generateKeyPair(fromBase64Url(privateKey));
       if (regenerated.publicKey !== record15.publicKey) {
         throw new IdentityInvalidError("device public and private keys do not match");
       }
-      return { ...record15, privateKey, fingerprint: fingerprint2(record15.publicKey) };
+      return publicIdentity(record15, privateKey);
     } catch (error62) {
       if (error62 instanceof IdentityInvalidError) throw error62;
       throw new IdentityInvalidError(`device identity is invalid: ${safeErrorMessage(error62)}`);
@@ -100103,48 +100140,87 @@ var IdentityStore = class {
   async loadOrCreateLocked(deviceName) {
     const devicePath = join6(this.directory, "device.json");
     const keyPath = join6(this.directory, "device.key");
-    const [hasDevice, hasKey] = await Promise.all([exists2(devicePath), exists2(keyPath)]);
+    const hasDevice = await exists2(devicePath);
+    const hasLegacyKey = await exists2(keyPath);
     const isScopedOrExplicitClient = this.role === "client" || this.role === void 0 && isScopedClientDirectory(this.directory);
-    const isFlatRootWithScopedIdentity = !isScopedOrExplicitClient && this.role === void 0 && await hasVerifiedScopedIdentity(this.directory);
+    const isFlatRootWithScopedIdentity = !isScopedOrExplicitClient && this.role === void 0 && await hasVerifiedScopedIdentity(this.directory, this.secretStore);
     const isClientRole = isScopedOrExplicitClient || isFlatRootWithScopedIdentity;
-    if (hasDevice !== hasKey) {
-      if (isClientRole && await canAutoHealClientIdentity(this.directory, isFlatRootWithScopedIdentity)) {
-        await removeIdentityRecords(this.directory);
-        return this.createAndReadIdentityLocked(devicePath, keyPath, deviceName);
-      }
-      throw new IdentityInvalidError("device identity is incomplete; repair it explicitly before reconnecting");
-    }
     if (!hasDevice) {
+      if (hasLegacyKey) {
+        if (isClientRole && await canAutoHealClientIdentity(this.directory, isFlatRootWithScopedIdentity)) {
+          await removeIdentityRecords(this.directory);
+          return this.createAndReadIdentityLocked(devicePath, keyPath, deviceName);
+        }
+        throw new IdentityInvalidError("device identity is incomplete; repair it explicitly before reconnecting");
+      }
       return this.createAndReadIdentityLocked(devicePath, keyPath, deviceName);
     }
     let identity3;
     try {
       identity3 = await this.readIdentity(devicePath, keyPath, deviceName);
     } catch (error62) {
-      if (error62 instanceof IdentityInvalidError && isClientRole && await canAutoHealClientIdentity(this.directory, isFlatRootWithScopedIdentity)) {
+      const secretBacked = await isSecretBackedIdentityFile(devicePath);
+      if (error62 instanceof IdentityInvalidError && !secretBacked && isClientRole && await canAutoHealClientIdentity(this.directory, isFlatRootWithScopedIdentity)) {
+        await this.removeStoredPrivateKey(await readDeviceIdForCleanup(devicePath));
         await removeIdentityRecords(this.directory);
         return this.createAndReadIdentityLocked(devicePath, keyPath, deviceName);
       }
       throw error62;
     }
+    await this.migratePrivateKey(identity3.deviceId, identity3.privateKey, devicePath, keyPath);
     await removeStaleTemporaries(this.directory);
     return identity3;
   }
   async createAndReadIdentityLocked(devicePath, keyPath, deviceName) {
     const keys = generateKeyPair();
-    const record15 = { schemaVersion: 1, deviceId: uuidV7(), name: deviceName, publicKey: keys.publicKey };
-    await atomicTextWrite(keyPath, `${keys.privateKey}
+    const baseRecord = { schemaVersion: 1, deviceId: uuidV7(), name: deviceName, publicKey: keys.publicKey };
+    const store = this.secretStore;
+    if (store === void 0) {
+      await atomicTextWrite(keyPath, `${keys.privateKey}
 `, 384);
-    await atomicJsonWrite(devicePath, record15, 384);
+      await atomicJsonWrite(devicePath, baseRecord, 384);
+    } else {
+      if (store.kind === "memory") throw new IdentityInvalidError("device identity requires a persistent secret store");
+      const record15 = { ...baseRecord, secretStorage: store.kind, secretVersion: 1 };
+      const key = identityPrivateKeyKey(record15.deviceId);
+      let previous;
+      try {
+        previous = await store.get(key);
+      } catch {
+        throw new IdentityInvalidError("device identity secret store is unavailable");
+      }
+      const rollback = async () => {
+        try {
+          if (previous === void 0) await store.remove(key);
+          else await store.set(key, previous);
+        } catch {
+        }
+      };
+      try {
+        await store.set(key, keys.privateKey);
+        if (await store.get(key) !== keys.privateKey) throw new Error("secret verification failed");
+      } catch {
+        await rollback();
+        throw new IdentityInvalidError("device identity private key could not be stored in the secret store");
+      }
+      try {
+        await atomicJsonWrite(devicePath, record15, 384);
+      } catch (error62) {
+        await rollback();
+        throw error62;
+      }
+    }
     const identity3 = await this.readIdentity(devicePath, keyPath, deviceName);
     await removeStaleTemporaries(this.directory);
     return identity3;
   }
-  async readIdentity(devicePath, keyPath, deviceName) {
-    await assertPrivateMode(keyPath);
+  async readIdentity(devicePath, _keyPath, deviceName) {
     try {
       let record15 = identitySchema.parse(JSON.parse(await readFile4(devicePath, "utf8")));
-      const privateKey = (await readFile4(keyPath, "utf8")).trim();
+      const privateKey = await readPrivateKeyMaterial(this.directory, record15, this.secretStore);
+      if (privateKey === void 0) {
+        throw new IdentityInvalidError("device identity is incomplete; repair it explicitly before reconnecting");
+      }
       const regenerated = generateKeyPair(fromBase64Url(privateKey));
       if (regenerated.publicKey !== record15.publicKey) {
         throw new IdentityInvalidError("device public and private keys do not match");
@@ -100153,12 +100229,78 @@ var IdentityStore = class {
         record15 = { ...record15, name: deviceName };
         await atomicJsonWrite(devicePath, record15, 384);
       }
-      this.identity = { ...record15, privateKey, fingerprint: fingerprint2(record15.publicKey) };
+      this.identity = publicIdentity(record15, privateKey);
       await this.loadPeers();
       return this.identity;
     } catch (error62) {
       if (error62 instanceof IdentityInvalidError) throw error62;
       throw new IdentityInvalidError(`device identity is invalid: ${safeErrorMessage(error62)}`);
+    }
+  }
+  async migratePrivateKey(deviceId, privateKey, devicePath, keyPath) {
+    if (!await exists2(keyPath)) return;
+    const store = this.secretStore;
+    if (store === void 0 || store.kind === "memory") return;
+    let record15;
+    try {
+      record15 = identitySchema.parse(JSON.parse(await readFile4(devicePath, "utf8")));
+    } catch {
+      return;
+    }
+    if (record15.secretStorage !== void 0) {
+      if (record15.secretVersion !== 1 || store.kind !== record15.secretStorage) return;
+      try {
+        await rm3(keyPath, { force: true });
+      } catch {
+      }
+      return;
+    }
+    if (record15.secretVersion !== void 0) return;
+    const key = identityPrivateKeyKey(deviceId);
+    let existing;
+    try {
+      existing = await store.get(key);
+    } catch {
+      return;
+    }
+    if (existing !== void 0) {
+      if (existing.trim() !== privateKey) throw new IdentityInvalidError("device private key storage conflict");
+    } else {
+      try {
+        await store.set(key, privateKey);
+        if (await store.get(key) !== privateKey) throw new Error("secret verification failed");
+      } catch {
+        try {
+          await store.remove(key);
+        } catch {
+        }
+        return;
+      }
+    }
+    const next = { ...record15, secretStorage: store.kind, secretVersion: 1 };
+    try {
+      await atomicJsonWrite(devicePath, next, 384);
+    } catch {
+      if (existing === void 0) {
+        try {
+          await store.remove(key);
+        } catch {
+        }
+      }
+      return;
+    }
+    try {
+      await rm3(keyPath, { force: true });
+    } catch {
+    }
+  }
+  async removeStoredPrivateKey(deviceId) {
+    const store = this.secretStore;
+    if (store === void 0 || deviceId === void 0 || store.kind === "memory") return;
+    try {
+      await store.remove(identityPrivateKeyKey(deviceId));
+    } catch {
+      throw new IdentityInvalidError("device identity secret store could not remove the old private key");
     }
   }
   current() {
@@ -100174,7 +100316,7 @@ var IdentityStore = class {
   async reset(deviceName, options = {}) {
     if (this.defaultOptions !== void 0) this.storageDirectory = await prepareDefaultIdentityDirectory(this.defaultOptions);
     await ensureDirectory(this.directory);
-    const credentials = new ServerCredentialStore(this.directory);
+    const credentials = new ServerCredentialStore(this.directory, { secretStore: this.secretStore });
     const replace = () => withIdentityLock(this.directory, async () => {
       if (options.authorizationReset) {
         await credentials.requireGeneration(options.authorizationReset.previous);
@@ -100182,8 +100324,10 @@ var IdentityStore = class {
       }
       await credentials.clearWhileLocked(options.authorizationReset?.next);
       await this.peerSaveChain.catch(() => void 0);
+      const oldDeviceId = this.identity?.deviceId ?? await readDeviceIdForCleanup(join6(this.directory, "device.json"));
       this.identity = void 0;
       this.peers.clear();
+      await this.removeStoredPrivateKey(oldDeviceId);
       await removeIdentityRecords(this.directory);
       await removeStaleTemporaries(this.directory);
       const identity3 = await this.loadOrCreateLocked(deviceName);
@@ -100278,12 +100422,12 @@ async function resolveExistingDefaultIdentityDirectory(options = {}) {
   if (old !== void 0) {
     if (current !== void 0) {
       if (await isUnownedStorageRoot(source)) {
-        await assertOwnedRemoteStorage(target3);
+        await assertOwnedRemoteStorage(target3, { secretStore: options.secretStore });
         return target3;
       }
       throw new IdentityInvalidError("Both Remote storage directories exist; stop all Harness instances and resolve them manually. No credentials were overwritten.", "STORAGE_CONFLICT");
     }
-    await assertOwnedRemoteStorage(source, { isLegacyRoot: true });
+    await assertOwnedRemoteStorage(source, { isLegacyRoot: true, secretStore: options.secretStore });
     if (pin !== void 0) {
       if (pin.dev !== old.dev || pin.ino !== old.ino) {
         throw new IdentityInvalidError("Legacy Remote storage changed after fallback; inspect it before reconnecting.", "STORAGE_CONFLICT");
@@ -100296,7 +100440,7 @@ async function resolveExistingDefaultIdentityDirectory(options = {}) {
     if (current === void 0) {
       throw new IdentityInvalidError("Pinned Remote storage is missing; no replacement identity was created.", "STORAGE_CONFLICT");
     }
-    await assertOwnedRemoteStorage(target3);
+    await assertOwnedRemoteStorage(target3, { secretStore: options.secretStore });
   }
   return target3;
 }
@@ -100330,7 +100474,7 @@ async function withDefaultStorageTransaction(options, operation) {
   await ensureDirectory(lockDirectory);
   return withIdentityLock(lockDirectory, () => withDefaultCredentialMigrationGate(
     home,
-    () => operation({ source, target: target3, lockDirectory })
+    () => operation({ source, target: target3, lockDirectory, secretStore: options.secretStore })
   ));
 }
 async function validateRemoteStorageHome(home, originalHome) {
@@ -100356,7 +100500,7 @@ async function validateRemoteStorageHome(home, originalHome) {
     throw new IdentityInvalidError(REMOTE_STORAGE_HOME_MOVE_MESSAGE, "STORAGE_CONFLICT");
   }
 }
-async function prepareDefaultIdentityDirectoryLocked({ source, target: target3, lockDirectory }) {
+async function prepareDefaultIdentityDirectoryLocked({ source, target: target3, lockDirectory, secretStore }) {
   const old = await storageDirectoryStat(source);
   const current = await storageDirectoryStat(target3);
   const pinPath = join6(lockDirectory, "legacy-root.json");
@@ -100364,12 +100508,12 @@ async function prepareDefaultIdentityDirectoryLocked({ source, target: target3, 
   if (old !== void 0) {
     if (current !== void 0) {
       if (await isUnownedStorageRoot(source)) {
-        await assertOwnedRemoteStorage(target3);
+        await assertOwnedRemoteStorage(target3, { secretStore });
         return target3;
       }
       throw new IdentityInvalidError("Both Remote storage directories exist; stop all Harness instances and resolve them manually. No credentials were overwritten.", "STORAGE_CONFLICT");
     }
-    await assertOwnedRemoteStorage(source, { isLegacyRoot: true });
+    await assertOwnedRemoteStorage(source, { isLegacyRoot: true, secretStore });
     await assertStorageIdle(source);
     if (pin !== void 0) {
       if (pin.dev !== old.dev || pin.ino !== old.ino) {
@@ -100383,7 +100527,7 @@ async function prepareDefaultIdentityDirectoryLocked({ source, target: target3, 
       if (!isNodeError(error62) || !["EACCES", "EPERM", "EBUSY", "EXDEV", "EROFS", "EEXIST", "ENOTEMPTY", "ENOSPC", "EDQUOT"].includes(error62.code ?? "")) throw error62;
       const remaining = await storageDirectoryStat(source);
       if (remaining === void 0 || remaining.dev !== old.dev || remaining.ino !== old.ino || await storageDirectoryStat(target3) !== void 0) throw error62;
-      await assertOwnedRemoteStorage(source, { isLegacyRoot: true });
+      await assertOwnedRemoteStorage(source, { isLegacyRoot: true, secretStore });
       await assertStorageIdle(source);
       await atomicJsonWrite(pinPath, {
         schemaVersion: 1,
@@ -100394,7 +100538,7 @@ async function prepareDefaultIdentityDirectoryLocked({ source, target: target3, 
     }
   } else if (pin !== void 0) {
     if (current === void 0) throw new IdentityInvalidError("Pinned Remote storage is missing; no replacement identity was created.", "STORAGE_CONFLICT");
-    await assertOwnedRemoteStorage(target3);
+    await assertOwnedRemoteStorage(target3, { secretStore });
   }
   return target3;
 }
@@ -100403,13 +100547,13 @@ async function resetDefaultIdentityRoles(roles, serverUrl, deviceName, options =
   const resetRolesInRoot = async (root2) => {
     if (serverUrl === void 0) {
       if (!roles.includes("host")) return;
-      const identities = createStore({ directory: root2, env: options.env, homeDirectory: options.homeDirectory, role: "host" });
+      const identities = createStore({ directory: root2, env: options.env, homeDirectory: options.homeDirectory, role: "host", secretStore: options.secretStore });
       await identities.reset(deviceName, { clearPairingPolicy: true, migrationGateHeld: options.directory === void 0 });
       return;
     }
     for (const role2 of roles) {
       const directory = serverStorageDirectory(root2, serverUrl, role2);
-      const identities = createStore({ directory, env: options.env, homeDirectory: options.homeDirectory, role: role2 });
+      const identities = createStore({ directory, env: options.env, homeDirectory: options.homeDirectory, role: role2, secretStore: options.secretStore });
       await identities.reset(deviceName, { clearPairingPolicy: true, migrationGateHeld: options.directory === void 0 });
     }
   };
@@ -100448,7 +100592,7 @@ async function initializeCleanDefaultIdentityDirectory(options) {
       throw new IdentityInvalidError("Pinned Remote storage is missing; no replacement identity was created.", "STORAGE_CONFLICT");
     }
     if (old !== void 0 && !await isUnownedStorageRoot(paths.source)) {
-      await assertOwnedRemoteStorage(paths.source, { isLegacyRoot: true });
+      await assertOwnedRemoteStorage(paths.source, { isLegacyRoot: true, secretStore: options.secretStore });
       throw new IdentityInvalidError(STORAGE_CONFLICT_MESSAGE, "STORAGE_CONFLICT");
     }
     const role2 = options.role ?? "host";
@@ -100457,7 +100601,8 @@ async function initializeCleanDefaultIdentityDirectory(options) {
       directory: identityDirectory,
       env: options.env,
       homeDirectory: options.homeDirectory,
-      role: role2
+      role: role2,
+      secretStore: options.secretStore
     }).loadOrCreate(options.deviceName);
     return paths.target;
   });
@@ -100526,23 +100671,25 @@ async function assertOwnedRemoteStorage(root2, options = {}) {
       throw rejected("STORAGE_CONFLICT");
     }
     failureCode = "IDENTITY_INVALID";
-    if (!names.has("device.json") || !names.has("device.key")) {
+    if (!names.has("device.json")) {
       if (canAutoHeal && await isRepairableLegacyClientDirectory(directory, names)) {
         identities++;
         return;
       }
       throw rejected("IDENTITY_INVALID");
     }
-    await assertPrivateMode(join6(directory, "device.key"));
     let record15;
+    let secretBacked = false;
     try {
       record15 = identitySchema.parse(JSON.parse(await readFile4(join6(directory, "device.json"), "utf8")));
-      const key = (await readFile4(join6(directory, "device.key"), "utf8")).trim();
+      secretBacked = record15.secretStorage !== void 0;
+      const key = await readPrivateKeyMaterial(directory, record15, options.secretStore);
+      if (key === void 0) throw new IdentityInvalidError("device identity is incomplete");
       if (generateKeyPair(fromBase64Url(key)).publicKey !== record15.publicKey) {
         throw new IdentityInvalidError("device public and private keys do not match");
       }
     } catch {
-      if (canAutoHeal && await isRepairableLegacyClientDirectory(directory, names)) {
+      if (!secretBacked && canAutoHeal && await isRepairableLegacyClientDirectory(directory, names)) {
         identities++;
         return;
       }
@@ -100560,7 +100707,7 @@ async function assertOwnedRemoteStorage(root2, options = {}) {
       const raw = JSON.parse(await readFile4(join6(directory, "server-credentials.json"), "utf8"));
       if (typeof raw.serverUrl !== "string") throw rejected("IDENTITY_INVALID");
       const expectedDeviceId = role2 === "client" && typeof raw.deviceId === "string" && external_exports.string().uuid().safeParse(raw.deviceId).success ? raw.deviceId : record15.deviceId;
-      const credentials = await new ServerCredentialStore(directory).load(raw.serverUrl, expectedDeviceId);
+      const credentials = await new ServerCredentialStore(directory, { secretStore: options.secretStore }).load(raw.serverUrl, expectedDeviceId);
       if (credentials === void 0) throw rejected("IDENTITY_INVALID");
       const origin = new URL(credentials.serverUrl);
       if (!["http:", "https:"].includes(origin.protocol)) throw rejected("IDENTITY_INVALID");
@@ -100669,6 +100816,7 @@ async function isRepairableLegacyClientDirectory(directory, names) {
       return false;
     }
   }
+  if (names.has("device.json") && await isSecretBackedIdentityFile(join6(directory, "device.json"))) return false;
   if (names.has("trusted-peers.json")) {
     const peers = trustedPeersSchema.parse(JSON.parse(await readFile4(join6(directory, "trusted-peers.json"), "utf8"))).peers;
     if (peers.length > 0) return false;
@@ -100934,7 +101082,22 @@ function ownerExited2(record15) {
 function isScopedClientDirectory(directory) {
   return /[\\/]servers[\\/][a-f0-9]{24}[\\/]client$/.test(directory);
 }
-async function hasVerifiedScopedIdentity(directory) {
+async function isSecretBackedIdentityFile(devicePath) {
+  try {
+    const record15 = JSON.parse(await readFile4(devicePath, "utf8"));
+    return record15.secretStorage === "os" || record15.secretStorage === "file";
+  } catch {
+    return false;
+  }
+}
+async function readDeviceIdForCleanup(devicePath) {
+  try {
+    return identitySchema.parse(JSON.parse(await readFile4(devicePath, "utf8"))).deviceId;
+  } catch {
+    return void 0;
+  }
+}
+async function hasVerifiedScopedIdentity(directory, secretStore) {
   try {
     const serversPath = join6(directory, "servers");
     const metadata = await lstat4(serversPath);
@@ -100945,16 +101108,14 @@ async function hasVerifiedScopedIdentity(directory) {
         if (!role2.isDirectory() || role2.isSymbolicLink() || role2.name !== "host" && role2.name !== "client") continue;
         const roleDir = join6(serversPath, scope3.name, role2.name);
         try {
-          for (const fileName of ["device.json", "device.key"]) {
-            const fileStat = await lstat4(join6(roleDir, fileName));
-            if (!fileStat.isFile() || fileStat.isSymbolicLink() || fileStat.nlink !== 1 || fileStat.size > 16 * 1024 * 1024) {
-              throw new Error("invalid identity file metadata");
-            }
+          const devicePath = join6(roleDir, "device.json");
+          const deviceStat = await lstat4(devicePath);
+          if (!deviceStat.isFile() || deviceStat.isSymbolicLink() || deviceStat.nlink !== 1 || deviceStat.size > 16 * 1024 * 1024) {
+            throw new Error("invalid identity file metadata");
           }
-          await assertPrivateMode(join6(roleDir, "device.key"));
-          const record15 = identitySchema.parse(JSON.parse(await readFile4(join6(roleDir, "device.json"), "utf8")));
-          const key = (await readFile4(join6(roleDir, "device.key"), "utf8")).trim();
-          if (generateKeyPair(fromBase64Url(key)).publicKey === record15.publicKey) return true;
+          const record15 = identitySchema.parse(JSON.parse(await readFile4(devicePath, "utf8")));
+          const key = await readPrivateKeyMaterial(roleDir, record15, secretStore);
+          if (key !== void 0 && generateKeyPair(fromBase64Url(key)).publicKey === record15.publicKey) return true;
         } catch {
           continue;
         }
@@ -100975,6 +101136,7 @@ async function canAutoHealClientIdentity(directory, allowServersDirectory = fals
       if (metadata.isSymbolicLink()) return false;
       if (allowServersDirectory && entry2.name === "servers" && metadata.isDirectory()) continue;
       if (!metadata.isFile()) return false;
+      if (entry2.name === "device.json" && await isSecretBackedIdentityFile(entryPath)) return false;
       if (entry2.name === "device.json" || entry2.name === "device.key" || isIdentityTempArtifact(entry2.name) || isPeerTempArtifact(entry2.name) || isBackupArtifact(entry2.name)) {
         continue;
       }

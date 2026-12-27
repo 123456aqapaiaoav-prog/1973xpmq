@@ -642,7 +642,7 @@ async function exists(path: string): Promise<boolean> {
 function refreshTokenKey(serverUrl: string, deviceId: string): string {
   const origin = new URL(serverUrl).origin
   const serverHash = createHash('sha256').update(origin).digest('hex').slice(0, 24)
-  return `ds-harness-remote.host.credentials.refreshToken.${serverHash}.${deviceId}`
+  return `ds-harness-remote.credentials.refreshToken.${serverHash}.${deviceId}`
 }
 
 function safeMessage(error: unknown): string { return error instanceof Error ? error.message : 'invalid credential data' }
