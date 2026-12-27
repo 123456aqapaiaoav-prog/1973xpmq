@@ -54,7 +54,8 @@ Raw type-aware warnings include test doubles, library boundary types and intenti
 | Q3e | JS/TS p2p source unsafe type assertions (20) and package gate | completed | `1425122`; p2p/webrtc/plugin/app-core tests, full Oxlint 0 errors / 188 existing warnings |
 | Q3f | JS/TS tui-plugin source unsafe type assertions (2) and package gate | completed | `5fd79f6`; packages build, tui-plugin check/test, full Oxlint 0 errors / 188 existing warnings |
 | Q3g | JS/TS client-core utility files type assertions (10) and file gates | completed | `ba172fb`; client-core/plugin tests, full Oxlint 0 errors / 188 existing warnings |
-| Q3h | JS/TS remaining source unsafe type assertions and type-aware unsafe access | queued | — |
+| Q3h | JS/TS app-core utility files type assertions (12) and file gates | completed | `5322cbc`; app-core check/test, Android/iOS checks, full Oxlint 0 errors / 188 existing warnings |
+| Q3i | JS/TS remaining source unsafe type assertions and type-aware unsafe access | queued | — |
 | Q4 | JS/TS file/function size and complexity hotspots | queued | — |
 | Q5 | JS/TS resource lifecycle, `no-await-in-loop`, `no-console`, unused variables, hook dependencies | queued | — |
 | Q6 | JS/TS test-suite quality debt (type-aware warnings, dead mocks, test-only patterns) | queued | — |
@@ -281,3 +282,26 @@ Verification for Q3g:
 - `node scripts/check-repository-contracts.mjs --manifests-only` — passed
 - `git diff --check` — passed
 - Commit: `ba172fb`
+
+### Batch Q3h details
+
+- Cleared 12 `no-unsafe-type-assertion` findings across ten app-core utility files:
+  - `lib/command-description.ts`, `lib/handoff-preview.ts`, `lib/workspace-key.ts`
+  - `screens/chat/hardware-enter.ts`, `screens/chat/use-chat-scroll.ts`
+  - `services/session-permissions.ts`
+  - `state/attention-legacy.ts`, `state/attention-text.ts`, `state/ui-action-guard.ts`
+  - `ui/theme.ts`
+- Replaced record/environment/scroll-handler casts with runtime guards and typed locals; `sanitizeAttentionItems` now accepts a mutable array so unchanged input can be returned without a readonly-to-mutable assertion.
+- Added file-level `no-unsafe-type-assertion` gates for these ten files.
+
+Verification for Q3h:
+
+- `pnpm --filter './packages/**' -r build` — passed
+- `pnpm --filter '@ds-harness-remote/app-core' check` — passed
+- `pnpm --filter '@ds-harness-remote/app-core' test` — 138 files / 1,228 tests passed
+- `pnpm --dir apps/android check` — passed
+- `pnpm --dir apps/ios check` — passed
+- `pnpm exec oxlint --type-aware --quiet packages apps scripts` — 0 errors / 188 existing warnings
+- `node scripts/check-repository-contracts.mjs --manifests-only` — passed
+- `git diff --check` — passed
+- Commit: `5322cbc`
