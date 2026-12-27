@@ -49,7 +49,8 @@ Raw type-aware warnings include test doubles, library boundary types and intenti
 | Q2 | JS/TS source explicit `any`: 47 source + 1 script hit fixed; enable source/script gate (tests temporarily exempt) | completed | `473d946`; build, app-core/client-core/p2p/plugin tests, Android/iOS checks, full Oxlint 0 errors / 188 existing warnings |
 | Q3a | JS/TS protocol/crypto source unsafe type assertions (11) and per-package gate | completed | `7060b82`; protocol/crypto/server/plugin/app-core tests, Android/iOS checks, full Oxlint 0 errors / 188 existing warnings |
 | Q3b | JS/TS WebRTC source unsafe type assertions (19) and package gate | completed | `5959f00`; WebRTC/app-core/client-core/plugin tests, Android/iOS checks, full Oxlint 0 errors / 188 existing warnings |
-| Q3c | JS/TS remaining source unsafe type assertions and type-aware unsafe access | queued | — |
+| Q3c | JS/TS browser source unsafe type assertions (8) and package gate | completed | `f578dbd`; browser check/build/test 4, full Oxlint 0 errors / 188 existing warnings |
+| Q3d | JS/TS remaining source unsafe type assertions and type-aware unsafe access | queued | — |
 | Q4 | JS/TS file/function size and complexity hotspots | queued | — |
 | Q5 | JS/TS resource lifecycle, `no-await-in-loop`, `no-console`, unused variables, hook dependencies | queued | — |
 | Q6 | JS/TS test-suite quality debt (type-aware warnings, dead mocks, test-only patterns) | queued | — |
@@ -173,3 +174,24 @@ Verification for Q3b:
 - `node scripts/check-repository-contracts.mjs --manifests-only` — passed
 - `git diff --check` — passed
 - Commit: `5959f00`
+
+### Batch Q3c details
+
+- Cleared all browser-source `no-unsafe-type-assertion` findings (8 assertion sites):
+  - `apps/browser/src/background.ts` (3): generic storage return and two `JSON.parse` casts.
+  - `apps/browser/src/server-api.ts` (1): host-list entry narrowing.
+  - `apps/browser/src/ui.ts` (4): command response and runtime message state narrowing.
+- Added `isAppState` / `isRemoteHost` runtime guards in `apps/browser/src/common.ts`; added `parseDeviceIdentity` / `parseCredentials` in the background worker; replaced the host filter with a named type guard.
+- Added `apps/browser/tests/common.test.ts` (3 tests) covering the state guard.
+- Added `apps/browser/src/**/*.ts` to the per-package `no-unsafe-type-assertion` error gate.
+
+Verification for Q3c:
+
+- `pnpm --filter './packages/**' -r build` — passed
+- `pnpm --dir apps/browser check` — passed
+- `pnpm --dir apps/browser build` — passed
+- `pnpm --dir apps/browser test` — 2 files / 4 tests passed
+- `pnpm exec oxlint --type-aware --quiet packages apps scripts` — 0 errors / 188 existing warnings
+- `node scripts/check-repository-contracts.mjs --manifests-only` — passed
+- `git diff --check` — passed
+- Commit: `f578dbd`
