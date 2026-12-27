@@ -3,6 +3,8 @@ import {
   NoiseIkSession,
   createNoisePrologue,
   generateKeyPair,
+  isNoiseSessionExpiredError,
+  type NoiseSessionLimits,
 } from '../src/index.js'
 
 describe('Noise IK secure session', () => {
@@ -97,6 +99,72 @@ describe('Noise IK secure session', () => {
     expect(() => liveInitiator.encrypt(new Uint8Array())).toThrow(/closed/)
     expect(() => liveInitiator.decrypt(new Uint8Array())).toThrow(/closed/)
   })
+
+  it('expires a transport after its maximum age for both directions', () => {
+    let now = 10_000
+    const host = generateKeyPair(fixedBytes(11))
+    const client = generateKeyPair(fixedBytes(12))
+    const prologue = createNoisePrologue('connection-age', 'host-age', 'client-age')
+    const options = { limits: { maxAgeMs: 1_000 }, now: () => now }
+    const initiator = session('initiator', client, host.publicKey, prologue, 130, options)
+    const responder = session('responder', host, client.publicKey, prologue, 140, options)
+    responder.readHandshake(initiator.writeHandshake())
+    initiator.readHandshake(responder.writeHandshake())
+
+    const pending = initiator.encrypt(new TextEncoder().encode('before'))
+    now += 1_000
+    expect(initiator.sessionExpired()).toBe(true)
+    expect(responder.sessionExpired()).toBe(true)
+    let expiredSend: unknown
+    try { initiator.encrypt(new TextEncoder().encode('after')) } catch (error) { expiredSend = error }
+    expect(isNoiseSessionExpiredError(expiredSend)).toBe(true)
+    let expiredReceive: unknown
+    try { responder.decrypt(pending) } catch (error) { expiredReceive = error }
+    expect(isNoiseSessionExpiredError(expiredReceive)).toBe(true)
+  })
+
+  it('enforces independent send and receive frame budgets', () => {
+    const host = generateKeyPair(fixedBytes(13))
+    const client = generateKeyPair(fixedBytes(14))
+    const prologue = createNoisePrologue('connection-frames', 'host-frames', 'client-frames')
+    const now = () => 0
+    const initiator = session('initiator', client, host.publicKey, prologue, 150, {
+      limits: { maxFramesPerDirection: 3 }, now,
+    })
+    const responder = session('responder', host, client.publicKey, prologue, 160, {
+      limits: { maxFramesPerDirection: 2 }, now,
+    })
+    responder.readHandshake(initiator.writeHandshake())
+    initiator.readHandshake(responder.writeHandshake())
+
+    const frames = [1, 2, 3].map(value => initiator.encrypt(Uint8Array.of(value)))
+    expect(() => initiator.encrypt(Uint8Array.of(4))).toThrowError(/frame budget/)
+    expect(Array.from(responder.decrypt(frames[0]!))).toEqual([1])
+    expect(Array.from(responder.decrypt(frames[1]!))).toEqual([2])
+    expect(() => responder.decrypt(frames[2]!)).toThrowError(/frame budget/)
+    expect(Array.from(initiator.decrypt(responder.encrypt(Uint8Array.of(9))))).toEqual([9])
+  })
+
+  it('enforces independent byte budgets using transport ciphertext size', () => {
+    const host = generateKeyPair(fixedBytes(15))
+    const client = generateKeyPair(fixedBytes(16))
+    const prologue = createNoisePrologue('connection-bytes', 'host-bytes', 'client-bytes')
+    const now = () => 0
+    const initiator = session('initiator', client, host.publicKey, prologue, 170, {
+      limits: { maxBytesPerDirection: 50 }, now,
+    })
+    const responder = session('responder', host, client.publicKey, prologue, 180, {
+      limits: { maxBytesPerDirection: 32 }, now,
+    })
+    responder.readHandshake(initiator.writeHandshake())
+    initiator.readHandshake(responder.writeHandshake())
+
+    const first = initiator.encrypt(new TextEncoder().encode('x'))
+    expect(responder.decrypt(first).byteLength).toBe(1)
+    const second = initiator.encrypt(new TextEncoder().encode('y'))
+    expect(() => responder.decrypt(second)).toThrowError(/byte budget/)
+    expect(() => initiator.encrypt(Uint8Array.of(1))).toThrowError(/byte budget/)
+  })
 })
 
 function session(
@@ -105,6 +173,7 @@ function session(
   remotePublicKey: string,
   prologue: Uint8Array,
   seed: number,
+  extra: { limits?: Partial<NoiseSessionLimits>; now?: () => number } = {},
 ): NoiseIkSession {
   return new NoiseIkSession({
     role,
@@ -113,6 +182,7 @@ function session(
     remotePublicKey,
     prologue,
     random: deterministicRandom(seed),
+    ...extra,
   })
 }
 

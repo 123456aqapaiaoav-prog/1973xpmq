@@ -53,9 +53,14 @@ export function identityFingerprint(publicKey: string): string {
 }
 
 export {
+  MAX_NOISE_SESSION_AGE_MS,
+  MAX_NOISE_SESSION_BYTES_PER_DIRECTION,
+  MAX_NOISE_SESSION_FRAMES_PER_DIRECTION,
   NOISE_IK_PROTOCOL,
   NoiseIkSession,
   NoiseSessionError,
   createNoisePrologue,
+  isNoiseSessionExpiredError,
+  type NoiseSessionLimits,
 } from './noise.js'
 export type { NoiseIkSessionOptions } from './noise.js'

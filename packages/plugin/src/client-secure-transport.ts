@@ -1,5 +1,5 @@
 import { paceRelayFragments, SerialSend } from '@ds-harness-remote/webrtc'
-import { NoiseIkSession, createNoisePrologue } from '@ds-harness-remote/crypto'
+import { NoiseIkSession, createNoisePrologue, isNoiseSessionExpiredError } from '@ds-harness-remote/crypto'
 import { MAX_SECURE_MESSAGE_BYTES, SecureMessageCodec } from '@ds-harness-remote/protocol'
 import type { RemoteTransport, SecureHandshakeTransport } from '@ds-harness-remote/webrtc'
 import type { HostIdentity, TrustedPeer } from './identity-store.js'
@@ -76,6 +76,7 @@ export class ClientSecureTransport implements RemoteTransport {
         }
       })
     } catch (error) {
+      if (isNoiseSessionExpiredError(error)) this.closeError = retryableNoiseExpiryError()
       await this.close().catch(() => undefined)
       throw error
     }
@@ -89,8 +90,10 @@ export class ClientSecureTransport implements RemoteTransport {
       try {
         const message = this.incoming.decode(noise.decrypt(data))
         if (message !== undefined) handler(message)
-      } catch {
-        this.closeError = Object.assign(new Error('The authenticated Remote channel rejected a frame.'), { code: 'SECURE_CHANNEL_FAILED' })
+      } catch (error) {
+        this.closeError = isNoiseSessionExpiredError(error)
+          ? retryableNoiseExpiryError()
+          : Object.assign(new Error('The authenticated Remote channel rejected a frame.'), { code: 'SECURE_CHANNEL_FAILED' })
         void this.close()
       }
     })
@@ -164,4 +167,8 @@ async function waitForResponder(inner: SecureHandshakeTransport, noise: NoiseIkS
       finish(error instanceof Error ? error : new Error('Noise IK handshake failed.'))
     })
   })
+}
+
+function retryableNoiseExpiryError(): Error {
+  return Object.assign(new Error('The Noise session reached its lifetime limit.'), { code: 'TRANSPORT_CLOSED' })
 }

@@ -74703,15 +74703,31 @@ function defaultNodeChaChaDecryptor() {
 
 // packages/crypto/dist/noise.js
 var NOISE_IK_PROTOCOL = "Noise_IK_25519_ChaChaPoly_SHA256";
+var MAX_NOISE_SESSION_AGE_MS = 24 * 60 * 60 * 1e3;
+var MAX_NOISE_SESSION_FRAMES_PER_DIRECTION = 2 ** 32;
+var MAX_NOISE_SESSION_BYTES_PER_DIRECTION = 2 ** 48;
 var NoiseIkSession = class {
   handshake;
   expectedRemoteStatic;
   transport;
   destroyed = false;
+  limits;
+  now;
+  establishedAt;
+  sentFrames = 0;
+  receivedFrames = 0;
+  sentBytes = 0;
+  receivedBytes = 0;
   constructor(options) {
     const localPrivate = requireKey(options.localPrivateKey, "local private key");
     const localPublic = requireKey(options.localPublicKey, "local public key");
     this.expectedRemoteStatic = requireKey(options.remotePublicKey, "remote public key");
+    this.now = options.now ?? Date.now;
+    this.limits = {
+      maxAgeMs: sessionLimit(options.limits?.maxAgeMs, MAX_NOISE_SESSION_AGE_MS, "maxAgeMs"),
+      maxFramesPerDirection: sessionLimit(options.limits?.maxFramesPerDirection, MAX_NOISE_SESSION_FRAMES_PER_DIRECTION, "maxFramesPerDirection"),
+      maxBytesPerDirection: sessionLimit(options.limits?.maxBytesPerDirection, MAX_NOISE_SESSION_BYTES_PER_DIRECTION, "maxBytesPerDirection")
+    };
     const initiator = options.role === "initiator";
     const encryptChaChaPoly = options.encryptChaChaPoly ?? defaultNodeChaChaEncryptor();
     const decryptChaChaPoly = options.decryptChaChaPoly ?? defaultNodeChaChaDecryptor();
@@ -74798,13 +74814,27 @@ var NoiseIkSession = class {
     this.assertLive();
     if (this.transport === void 0)
       throw new NoiseSessionError("NOISE_NOT_READY", "The Noise handshake is not complete.");
-    return this.transport.sendVec(plaintext);
+    this.assertSessionBudget("send", plaintext.byteLength + chachaPoly.tagLen);
+    const ciphertext = this.transport.sendVec(plaintext);
+    this.sentFrames += 1;
+    this.sentBytes += ciphertext.byteLength;
+    return ciphertext;
   }
   decrypt(ciphertext) {
     this.assertLive();
     if (this.transport === void 0)
       throw new NoiseSessionError("NOISE_NOT_READY", "The Noise handshake is not complete.");
-    return this.transport.receiveVec(ciphertext);
+    this.assertSessionBudget("receive", ciphertext.byteLength);
+    const plaintext = this.transport.receiveVec(ciphertext);
+    this.receivedFrames += 1;
+    this.receivedBytes += ciphertext.byteLength;
+    return plaintext;
+  }
+  /** True when this transport reached its v1 lifetime or direction budget. */
+  sessionExpired(now = this.now()) {
+    if (this.establishedAt === void 0)
+      return false;
+    return now - this.establishedAt >= this.limits.maxAgeMs || this.sentFrames >= this.limits.maxFramesPerDirection || this.receivedFrames >= this.limits.maxFramesPerDirection || this.sentBytes >= this.limits.maxBytesPerDirection || this.receivedBytes >= this.limits.maxBytesPerDirection;
   }
   sendingCounter() {
     if (this.transport === void 0)
@@ -74829,12 +74859,28 @@ var NoiseIkSession = class {
       return;
     this.verifyRemoteStatic();
     this.transport = this.handshake.finalize();
+    this.establishedAt = this.now();
   }
   verifyRemoteStatic() {
     const actual = this.handshake.getRemoteStatic();
     if (actual === void 0 || !constantTimeEqual(actual, this.expectedRemoteStatic)) {
       this.destroy();
       throw new NoiseSessionError("PEER_IDENTITY_MISMATCH", "The Noise peer static key does not match local trust.");
+    }
+  }
+  assertSessionBudget(direction, nextBytes) {
+    if (this.establishedAt === void 0)
+      return;
+    if (this.now() - this.establishedAt >= this.limits.maxAgeMs) {
+      throw new NoiseSessionError("NOISE_SESSION_EXPIRED", "The Noise session has exceeded its maximum age.");
+    }
+    const frames = direction === "send" ? this.sentFrames : this.receivedFrames;
+    if (frames >= this.limits.maxFramesPerDirection) {
+      throw new NoiseSessionError("NOISE_SESSION_EXPIRED", "The Noise session has exceeded its frame budget.");
+    }
+    const bytes = direction === "send" ? this.sentBytes : this.receivedBytes;
+    if (bytes + nextBytes > this.limits.maxBytesPerDirection) {
+      throw new NoiseSessionError("NOISE_SESSION_EXPIRED", "The Noise session has exceeded its byte budget.");
     }
   }
   assertHandshake(reading) {
@@ -74857,6 +74903,17 @@ var NoiseSessionError = class extends Error {
     this.code = code;
   }
 };
+function isNoiseSessionExpiredError(error62) {
+  return error62 instanceof NoiseSessionError && error62.code === "NOISE_SESSION_EXPIRED";
+}
+function sessionLimit(value, fallback, name2) {
+  if (value === void 0)
+    return fallback;
+  if (!Number.isSafeInteger(value) || value <= 0) {
+    throw new RangeError(`Noise session limit ${name2} must be a positive safe integer.`);
+  }
+  return value;
+}
 function createNoisePrologue(connectionId, hostDeviceId, clientDeviceId) {
   for (const [name2, value] of Object.entries({ connectionId, hostDeviceId, clientDeviceId })) {
     if (value.length === 0 || value.includes("\0"))
@@ -89864,6 +89921,7 @@ var ClientSecureTransport = class {
         }
       });
     } catch (error62) {
+      if (isNoiseSessionExpiredError(error62)) this.closeError = retryableNoiseExpiryError();
       await this.close().catch(() => void 0);
       throw error62;
     }
@@ -89876,8 +89934,8 @@ var ClientSecureTransport = class {
       try {
         const message = this.incoming.decode(noise.decrypt(data2));
         if (message !== void 0) handler(message);
-      } catch {
-        this.closeError = Object.assign(new Error("The authenticated Remote channel rejected a frame."), { code: "SECURE_CHANNEL_FAILED" });
+      } catch (error62) {
+        this.closeError = isNoiseSessionExpiredError(error62) ? retryableNoiseExpiryError() : Object.assign(new Error("The authenticated Remote channel rejected a frame."), { code: "SECURE_CHANNEL_FAILED" });
         void this.close();
       }
     });
@@ -89954,6 +90012,9 @@ async function waitForResponder(inner, noise, signal) {
       finish(error62 instanceof Error ? error62 : new Error("Noise IK handshake failed."));
     });
   });
+}
+function retryableNoiseExpiryError() {
+  return Object.assign(new Error("The Noise session reached its lifetime limit."), { code: "TRANSPORT_CLOSED" });
 }
 
 // packages/plugin/src/ice-servers.ts
@@ -137286,6 +137347,9 @@ var ServerNoiseChannel = class {
         }
       } catch (error62) {
         await this.close().catch(() => void 0);
+        if (isNoiseSessionExpiredError(error62)) {
+          throw Object.assign(new Error("The Noise session reached its lifetime limit."), { code: "TRANSPORT_CLOSED" });
+        }
         throw error62;
       }
     }, priority);
@@ -137296,7 +137360,17 @@ var ServerNoiseChannel = class {
     return () => this.handlers.delete(handler);
   }
   deliverDecrypted(ciphertext) {
-    const plaintext = this.incoming.decode(this.tunnel.noise.decrypt(ciphertext));
+    let decrypted;
+    try {
+      decrypted = this.tunnel.noise.decrypt(ciphertext);
+    } catch (error62) {
+      if (isNoiseSessionExpiredError(error62)) {
+        void this.close();
+        return;
+      }
+      throw error62;
+    }
+    const plaintext = this.incoming.decode(decrypted);
     const currentReceiving = Number(this.tunnel.noise.receivingCounter());
     this.reorderBuffer.onExpectedAdvanced(currentReceiving);
     for (const [legKey, leg] of this.drainingLegs) {

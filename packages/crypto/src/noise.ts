@@ -11,6 +11,17 @@ import { defaultNodeChaChaDecryptor, defaultNodeChaChaEncryptor } from './node-c
 
 export const NOISE_IK_PROTOCOL = 'Noise_IK_25519_ChaChaPoly_SHA256' as const
 
+/** v1 hard stop: a session is retired and replaced by a fresh connection. */
+export const MAX_NOISE_SESSION_AGE_MS = 24 * 60 * 60 * 1000
+export const MAX_NOISE_SESSION_FRAMES_PER_DIRECTION = 2 ** 32
+export const MAX_NOISE_SESSION_BYTES_PER_DIRECTION = 2 ** 48
+
+export interface NoiseSessionLimits {
+  maxAgeMs: number
+  maxFramesPerDirection: number
+  maxBytesPerDirection: number
+}
+
 export interface NoiseIkSessionOptions {
   role: 'initiator' | 'responder'
   localPrivateKey: string
@@ -24,6 +35,9 @@ export interface NoiseIkSessionOptions {
   encryptChaChaPoly?: (key: Uint8Array, nonce: bigint, ad: Uint8Array, plaintext: Uint8Array) => Uint8Array | undefined
   /** Optional byte-identical ChaChaPoly decryptor. Nonces remain owned by Noise. */
   decryptChaChaPoly?: (key: Uint8Array, nonce: bigint, ad: Uint8Array, ciphertext: Uint8Array) => Uint8Array | undefined
+  limits?: Partial<NoiseSessionLimits>
+  /** Injectable clock for deterministic lifetime tests. */
+  now?: () => number
 }
 
 /**
@@ -37,11 +51,32 @@ export class NoiseIkSession {
   private readonly expectedRemoteStatic: Uint8Array
   private transport?: TransportState
   private destroyed = false
+  private readonly limits: NoiseSessionLimits
+  private readonly now: () => number
+  private establishedAt?: number
+  private sentFrames = 0
+  private receivedFrames = 0
+  private sentBytes = 0
+  private receivedBytes = 0
 
   constructor(options: NoiseIkSessionOptions) {
     const localPrivate = requireKey(options.localPrivateKey, 'local private key')
     const localPublic = requireKey(options.localPublicKey, 'local public key')
     this.expectedRemoteStatic = requireKey(options.remotePublicKey, 'remote public key')
+    this.now = options.now ?? Date.now
+    this.limits = {
+      maxAgeMs: sessionLimit(options.limits?.maxAgeMs, MAX_NOISE_SESSION_AGE_MS, 'maxAgeMs'),
+      maxFramesPerDirection: sessionLimit(
+        options.limits?.maxFramesPerDirection,
+        MAX_NOISE_SESSION_FRAMES_PER_DIRECTION,
+        'maxFramesPerDirection',
+      ),
+      maxBytesPerDirection: sessionLimit(
+        options.limits?.maxBytesPerDirection,
+        MAX_NOISE_SESSION_BYTES_PER_DIRECTION,
+        'maxBytesPerDirection',
+      ),
+    }
     const initiator = options.role === 'initiator'
     const encryptChaChaPoly = options.encryptChaChaPoly ?? defaultNodeChaChaEncryptor()
     const decryptChaChaPoly = options.decryptChaChaPoly ?? defaultNodeChaChaDecryptor()
@@ -129,13 +164,31 @@ export class NoiseIkSession {
   encrypt(plaintext: Uint8Array): Uint8Array {
     this.assertLive()
     if (this.transport === undefined) throw new NoiseSessionError('NOISE_NOT_READY', 'The Noise handshake is not complete.')
-    return this.transport.sendVec(plaintext)
+    this.assertSessionBudget('send', plaintext.byteLength + chachaPoly.tagLen)
+    const ciphertext = this.transport.sendVec(plaintext)
+    this.sentFrames += 1
+    this.sentBytes += ciphertext.byteLength
+    return ciphertext
   }
 
   decrypt(ciphertext: Uint8Array): Uint8Array {
     this.assertLive()
     if (this.transport === undefined) throw new NoiseSessionError('NOISE_NOT_READY', 'The Noise handshake is not complete.')
-    return this.transport.receiveVec(ciphertext)
+    this.assertSessionBudget('receive', ciphertext.byteLength)
+    const plaintext = this.transport.receiveVec(ciphertext)
+    this.receivedFrames += 1
+    this.receivedBytes += ciphertext.byteLength
+    return plaintext
+  }
+
+  /** True when this transport reached its v1 lifetime or direction budget. */
+  sessionExpired(now = this.now()): boolean {
+    if (this.establishedAt === undefined) return false
+    return now - this.establishedAt >= this.limits.maxAgeMs
+      || this.sentFrames >= this.limits.maxFramesPerDirection
+      || this.receivedFrames >= this.limits.maxFramesPerDirection
+      || this.sentBytes >= this.limits.maxBytesPerDirection
+      || this.receivedBytes >= this.limits.maxBytesPerDirection
   }
 
   sendingCounter(): bigint {
@@ -161,6 +214,7 @@ export class NoiseIkSession {
     if (!this.handshake!.isFinished()) return
     this.verifyRemoteStatic()
     this.transport = this.handshake!.finalize()
+    this.establishedAt = this.now()
   }
 
   private verifyRemoteStatic(): void {
@@ -168,6 +222,21 @@ export class NoiseIkSession {
     if (actual === undefined || !constantTimeEqual(actual, this.expectedRemoteStatic)) {
       this.destroy()
       throw new NoiseSessionError('PEER_IDENTITY_MISMATCH', 'The Noise peer static key does not match local trust.')
+    }
+  }
+
+  private assertSessionBudget(direction: 'send' | 'receive', nextBytes: number): void {
+    if (this.establishedAt === undefined) return
+    if (this.now() - this.establishedAt >= this.limits.maxAgeMs) {
+      throw new NoiseSessionError('NOISE_SESSION_EXPIRED', 'The Noise session has exceeded its maximum age.')
+    }
+    const frames = direction === 'send' ? this.sentFrames : this.receivedFrames
+    if (frames >= this.limits.maxFramesPerDirection) {
+      throw new NoiseSessionError('NOISE_SESSION_EXPIRED', 'The Noise session has exceeded its frame budget.')
+    }
+    const bytes = direction === 'send' ? this.sentBytes : this.receivedBytes
+    if (bytes + nextBytes > this.limits.maxBytesPerDirection) {
+      throw new NoiseSessionError('NOISE_SESSION_EXPIRED', 'The Noise session has exceeded its byte budget.')
     }
   }
 
@@ -186,6 +255,18 @@ export class NoiseIkSession {
 
 export class NoiseSessionError extends Error {
   constructor(readonly code: string, message: string) { super(message) }
+}
+
+export function isNoiseSessionExpiredError(error: unknown): error is NoiseSessionError {
+  return error instanceof NoiseSessionError && error.code === 'NOISE_SESSION_EXPIRED'
+}
+
+function sessionLimit(value: number | undefined, fallback: number, name: string): number {
+  if (value === undefined) return fallback
+  if (!Number.isSafeInteger(value) || value <= 0) {
+    throw new RangeError(`Noise session limit ${name} must be a positive safe integer.`)
+  }
+  return value
 }
 
 export function createNoisePrologue(connectionId: string, hostDeviceId: string, clientDeviceId: string): Uint8Array {

@@ -5,6 +5,7 @@ import {
   NoiseIkSession,
   createNoisePrologue,
   fromBase64Url,
+  isNoiseSessionExpiredError,
   toBase64Url,
 } from '@ds-harness-remote/crypto'
 import {
@@ -2282,6 +2283,9 @@ export class ServerNoiseChannel implements AuthenticatedPeerChannel {
         }
       } catch (error) {
         await this.close().catch(() => undefined)
+        if (isNoiseSessionExpiredError(error)) {
+          throw Object.assign(new Error('The Noise session reached its lifetime limit.'), { code: 'TRANSPORT_CLOSED' })
+        }
         throw error
       }
     }, priority)
@@ -2294,7 +2298,17 @@ export class ServerNoiseChannel implements AuthenticatedPeerChannel {
   }
 
   private deliverDecrypted(ciphertext: Uint8Array): void {
-    const plaintext = this.incoming.decode(this.tunnel.noise.decrypt(ciphertext))
+    let decrypted: Uint8Array
+    try {
+      decrypted = this.tunnel.noise.decrypt(ciphertext)
+    } catch (error) {
+      if (isNoiseSessionExpiredError(error)) {
+        void this.close()
+        return
+      }
+      throw error
+    }
+    const plaintext = this.incoming.decode(decrypted)
     const currentReceiving = Number(this.tunnel.noise.receivingCounter())
     this.reorderBuffer.onExpectedAdvanced(currentReceiving)
     for (const [legKey, leg] of this.drainingLegs) {

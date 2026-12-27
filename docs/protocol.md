@@ -682,7 +682,7 @@ Relay 上 Host 按连接对编码后的帧限速，突发额度 384 KiB，持续
 ACP `workspaceFiles/*` 只读调用收到 `RESPONSE_TOO_LARGE` 时可通过 ACP transfer 路径
 重试一次。终端写入等有副作用的调用保留原错误。
 
-每方向维护独立 nonce/counter。重复、过旧、认证失败、超限或连接不匹配 frame 必须关闭 secure channel。新业务连接重新执行 Noise 握手。长期连接的 v1 决策见 [Noise 安全审查](design/noise-review.md)：不在既有 tunnel 上重新做 Noise IK，计划以年龄和帧/字节上限触发完整重连；transport rekey 留待后续能力协商，当前限额实现仍见 [TODO](TODO.md)。
+每方向维护独立 nonce/counter。重复、过旧、认证失败、超限或连接不匹配 frame 必须关闭 secure channel。新业务连接重新执行 Noise 握手。长期连接的 v1 决策见 [Noise 安全审查](design/noise-review.md)：不在既有 tunnel 上重新做 Noise IK；单方向 24 小时、`2^32` 帧、`2^48` 密文字节上限已实现，达到限额时关闭该 tunnel 并由新连接重新握手；transport rekey 留待后续能力协商。
 
 `packages/protocol/fixtures/crypto/v1/noise-ik.json` 固定双方 static key、ephemeral private key、prologue、握手消息、
 传输密文和 counter。其他实现必须产生相同的无填充 base64url 输出。

@@ -4320,6 +4320,45 @@ it('prioritizes interactive responses over queued large responses and reports se
   })))
 })
 
+it('closes only the secure channel when the Noise session expires on receive', async () => {
+  const hostKeys = generateKeyPair(new Uint8Array(32).fill(89))
+  const clientKeys = generateKeyPair(new Uint8Array(32).fill(90))
+  let now = 0
+  const options = { limits: { maxAgeMs: 1_000 }, now: () => now }
+  const initiator = new NoiseIkSession({
+    role: 'initiator',
+    localPrivateKey: clientKeys.privateKey,
+    localPublicKey: clientKeys.publicKey,
+    remotePublicKey: hostKeys.publicKey,
+    prologue: createNoisePrologue('conn-expiry', 'host-expiry', 'client-expiry'),
+    ...options,
+  })
+  const responder = new NoiseIkSession({
+    role: 'responder',
+    localPrivateKey: hostKeys.privateKey,
+    localPublicKey: hostKeys.publicKey,
+    remotePublicKey: clientKeys.publicKey,
+    prologue: createNoisePrologue('conn-expiry', 'host-expiry', 'client-expiry'),
+    ...options,
+  })
+  responder.readHandshake(initiator.writeHandshake())
+  initiator.readHandshake(responder.writeHandshake())
+  const onClose = vi.fn(async () => undefined)
+  const channel = new ServerNoiseChannel({
+    connectionId: 'conn-expiry',
+    membershipId: 'mem-expiry',
+    peer: { deviceId: 'client-expiry', publicKey: clientKeys.publicKey },
+    preferredTransports: ['relay'],
+    noise: responder,
+    transport: 'relay',
+  } as never, async () => undefined, onClose, 'Relay')
+
+  now += 1_000
+  expect(() => channel.receive(undefined, new Uint8Array(16))).not.toThrow()
+  await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce())
+  initiator.destroy()
+})
+
 async function verifyResponsePriority(mode: 'Relay' | 'P2P') {
   const hostKeys = generateKeyPair(new Uint8Array(32).fill(87))
   const clientKeys = generateKeyPair(new Uint8Array(32).fill(88))

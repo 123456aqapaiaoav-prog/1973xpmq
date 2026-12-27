@@ -1,4 +1,4 @@
-import { NoiseIkSession, createNoisePrologue, generateKeyPair } from '@ds-harness-remote/crypto'
+import { MAX_NOISE_SESSION_AGE_MS, NoiseIkSession, createNoisePrologue, generateKeyPair } from '@ds-harness-remote/crypto'
 import { MAX_SECURE_MESSAGE_BYTES, SECURE_FRAGMENT_CHUNK_BYTES, SecureMessageCodec } from '@ds-harness-remote/protocol'
 import type { SecureHandshakeTransport } from '@ds-harness-remote/webrtc'
 import { describe, expect, it, vi } from 'vitest'
@@ -168,6 +168,23 @@ describe('ClientSecureTransport', () => {
     await expect(secure.send(new Uint8Array([1]))).rejects.toThrow(
       'The authenticated Noise channel is not connected.',
     )
+  })
+
+  it('reports an expired Noise session as a retryable transport close', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      const { secure, wire } = secureTransportFixture()
+      const closed = vi.fn()
+      secure.onClose(closed)
+      await secure.connect()
+      vi.setSystemTime(Date.now() + MAX_NOISE_SESSION_AGE_MS)
+
+      await expect(secure.send(new TextEncoder().encode('expired'))).rejects.toThrow(/maximum age/)
+      expect(closed).toHaveBeenCalledWith(expect.objectContaining({ code: 'TRANSPORT_CLOSED' }))
+      expect(wire.closed).toBe(true)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('keeps the Noise session open when local message validation fails', async () => {

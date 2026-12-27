@@ -5,7 +5,7 @@
 ## 协议与安全
 
 - [ ] 逐项对齐 `packages/protocol`、[线协议](protocol.md)与消费端的字段必需性、未知字段、版本、限额和错误；补齐 Typert / CodeX / ACP tunnel 的 golden vectors。
-- [ ] 按 [Noise 安全审查](design/noise-review.md) 的 v1 决策实现长期连接年龄、帧/字节限额与完整重连，并完成 Host/Client/移动端剩余清理；Noise transport rekey 留待 v2 能力协商。
+- [ ] 评估 Noise transport `rekey` 的 v2 能力协商；v1 继续使用完整重连轮换密钥，见 [Noise 安全审查](design/noise-review.md)。
 - [ ] 将 Plugin 身份私钥与 refresh token 接入系统 Keychain / Secret Service。
 - [ ] 复查构建链依赖安全公告并做兼容升级；当前残余生产依赖公告集中在 Metro 的 `image-size@1`、`react-native-svg` 的 `domutils@3` / `css-what@6`、`xcode` 的 `uuid@7` 与 `glob@13`，这些需要 Expo/React Native 上游 major 升级或 iOS 兼容验证。使用当次 audit 结果，不沿用旧漏洞数量。Plugin bundle 不包含某个构建依赖不表示该依赖无风险。
 
