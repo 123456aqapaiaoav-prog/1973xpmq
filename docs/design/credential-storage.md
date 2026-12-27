@@ -1,6 +1,6 @@
 # 系统凭证存储设计
 
-状态：提案，供 D1 实施与评审使用。Android/iOS 的移动端实现已经使用系统安全存储；本设计重点是 Desktop Host Plugin 的身份私钥与 refresh token。
+状态：提案；`SecretStore` 抽象、文件/内存实现与 Electron `safeStorage` 适配器已实现并有单元测试，实际凭证读写尚未切换。Android/iOS 的移动端实现已经使用系统安全存储；本设计重点是 Desktop Host Plugin 的身份私钥与 refresh token。
 
 ## 现状
 
