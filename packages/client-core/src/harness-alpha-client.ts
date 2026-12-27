@@ -2004,13 +2004,17 @@ async function safeSave(
 ): Promise<void> {
   try {
     await store.save(scope, record)
-  } catch {}
+  } catch {
+    // Compaction metadata is best-effort; the live RPC must remain usable.
+  }
 }
 
 async function safeRemove(store: RemoteCompactionStore, scope: string, sessionId: string): Promise<void> {
   try {
     await store.remove(scope, sessionId)
-  } catch {}
+  } catch {
+    // A stale compaction record must not break the live session.
+  }
 }
 
 function throwIfAborted(signal: AbortSignal | undefined): void {

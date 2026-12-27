@@ -76668,6 +76668,7 @@ function findValidEntryUrl(entries, origin) {
       const parsed = new URL(rawUrl);
       if (isValidEntryUrl(parsed, origin)) return parsed;
     } catch {
+      continue;
     }
   }
   return void 0;
@@ -140410,6 +140411,7 @@ async function findSessionAttachmentReference(gateway, sessionId, attachmentId, 
     const reference = extractAttachmentReference(result, attachmentId);
     if (reference !== void 0) return reference;
   } catch {
+    return void 0;
   }
   return void 0;
 }

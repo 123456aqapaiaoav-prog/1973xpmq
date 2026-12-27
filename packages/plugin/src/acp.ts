@@ -75,17 +75,18 @@ export class StdioAcpAdapter {
         chain = chain.then(async () => {
           for (const l of lines) {
             if (settled) return
-            try {
-              const m = JSON.parse(l)
-              if (m.id === id) {
-                finish(m.error ? new Error(m.error.message ?? 'ACP error') : undefined, m.result)
-                return
-              } else if (m.method && onNotification) {
-                await onNotification(m.params)
-              }
-            } catch {}
+            if (l.trim().length === 0) continue
+            const m = JSON.parse(l)
+            if (m.id === id) {
+              finish(m.error ? new Error(m.error.message ?? 'ACP error') : undefined, m.result)
+              return
+            } else if (m.method && onNotification) {
+              await onNotification(m.params)
+            }
           }
-        }).catch(() => undefined)
+        }).catch((error) => {
+          finish(new Error('ACP response handling failed', { cause: error }))
+        })
       }
       c.stdout.on('data', onData)
       c.once('error', onError)

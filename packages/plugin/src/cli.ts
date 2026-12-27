@@ -544,7 +544,9 @@ async function readSecretFromTty(question: string, input: NodeJS.ReadStream, out
   } catch (error) {
     try {
       input.setRawMode(previousRaw)
-    } catch {}
+    } catch {
+      // The original input error is more useful; terminal restoration is best-effort.
+    }
     throw error
   }
   return await new Promise<string>((resolve, reject) => {
@@ -554,10 +556,14 @@ async function readSecretFromTty(question: string, input: NodeJS.ReadStream, out
     const restore = (): void => {
       try {
         input.setRawMode(previousRaw)
-      } catch {}
+      } catch {
+        // The stream may already be closed; cleanup continues.
+      }
       try {
         input.pause()
-      } catch {}
+      } catch {
+        // Pause is best-effort once the prompt has settled.
+      }
     }
     const onProcessExit = (): void => {
       restore()

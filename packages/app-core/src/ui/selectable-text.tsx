@@ -78,7 +78,9 @@ function setNativeExpandEnabled(enabled: boolean): void {
     lastSyncedExpandEnabled = desiredExpandEnabled
     try {
       NativeModules.DshProcessText?.setExpandSelectionEnabled?.(desiredExpandEnabled)
-    } catch {}
+    } catch {
+      // The native process-text module is optional on older builds.
+    }
   })
 }
 

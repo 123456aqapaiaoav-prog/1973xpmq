@@ -152,7 +152,10 @@ function parsedToolArguments(item: ToolActivity): Record<string, unknown> | null
   try {
     const value: unknown = JSON.parse(item.arguments ?? '')
     if (value !== null && typeof value === 'object' && !Array.isArray(value)) parsed = value as Record<string, unknown>
-  } catch {}
+  } catch {
+    // Partial streaming JSON is expected; treat the arguments as unavailable.
+    parsed = null
+  }
   toolArgumentCache.set(item, parsed)
   return parsed
 }

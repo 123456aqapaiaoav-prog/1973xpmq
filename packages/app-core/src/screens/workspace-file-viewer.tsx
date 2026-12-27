@@ -661,7 +661,9 @@ export function WorkspaceFileViewer({
     } finally {
       try {
         if (temporary?.exists) temporary.delete()
-      } catch {}
+      } catch {
+        // Temporary export cleanup is best-effort; state reset must continue.
+      }
       if (shareController.current === controller) {
         shareController.current = undefined
         setOpening(undefined)

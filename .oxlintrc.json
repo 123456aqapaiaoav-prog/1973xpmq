@@ -36,6 +36,12 @@
       }
     ],
     "eslint/no-debugger": "error",
+    "eslint/no-empty": [
+      "error",
+      {
+        "allowEmptyCatch": false
+      }
+    ],
     "eslint/no-dupe-keys": "error",
     "eslint/no-dupe-else-if": "error",
     "eslint/no-duplicate-case": "error",

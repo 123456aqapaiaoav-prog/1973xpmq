@@ -1851,7 +1851,10 @@ async function findSessionAttachmentReference(
     const result = await gateway.dispatch('session/history', { args: { request: { sessionId, maxMessages: 200 } } }, signal)
     const reference = extractAttachmentReference(result, attachmentId)
     if (reference !== undefined) return reference
-  } catch {}
+  } catch {
+    // The legacy history lookup is optional; return no reference if it fails.
+    return undefined
+  }
 
   return undefined
 }

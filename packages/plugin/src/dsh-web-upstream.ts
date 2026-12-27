@@ -78,7 +78,10 @@ function findValidEntryUrl(entries: readonly unknown[], origin: URL): URL | unde
     try {
       const parsed = new URL(rawUrl)
       if (isValidEntryUrl(parsed, origin)) return parsed
-    } catch {}
+    } catch {
+      // Ignore malformed candidate URLs and inspect the next candidate.
+      continue
+    }
   }
   return undefined
 }
@@ -114,7 +117,9 @@ export function resolvePluginWebRuntime(ctx: DshWebContextLike, rootCtx?: DshWeb
   const emitEntryUrls = (target: DshWebContextLike | undefined): void => {
     try {
       target?.emit?.(listener, 'webserver/entry-url', origin.href, entries)
-    } catch {}
+    } catch {
+      // Extension hooks are advisory; URL discovery must still complete.
+    }
   }
   emitEntryUrls(ctx)
   if (entries.length === 0 && rootCtx !== undefined && rootCtx.events !== ctx.events) {

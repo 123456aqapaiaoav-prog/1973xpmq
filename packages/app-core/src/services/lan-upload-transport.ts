@@ -108,7 +108,7 @@ export class LanUploadTransport implements RemoteTransport {
     this.settleConnect?.(error)
     this.removeAbort?.();this.removeAbort=undefined
     const socket=this.socket;this.socket=undefined
-    if(socket){socket.onopen=null;socket.onmessage=null;socket.onerror=null;socket.onclose=null;try{socket.close()}catch{}}
+    if(socket){socket.onopen=null;socket.onmessage=null;socket.onerror=null;socket.onclose=null;try{socket.close()}catch{/* The transport is already marked closed; close is best-effort. */}}
     this.noise?.destroy();this.noise=undefined
     this.incoming.reset();this.outgoing.reset()
     for(const handler of this.closes) handler(error)

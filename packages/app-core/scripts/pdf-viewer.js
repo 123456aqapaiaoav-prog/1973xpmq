@@ -281,7 +281,7 @@
     if (proxy === null) {
       proxy = await owner.getPage(slot.page)
       if (disposed || gen !== renderGen || doc !== owner) {
-        try { proxy.cleanup() } catch {}
+        try { proxy.cleanup() } catch { /* A superseded load may already have released the page proxy. */ }
         return
       }
       slot.pageProxy = proxy
@@ -364,7 +364,7 @@
       proxy = await owner.getPage(pageNum)
       tempProxy = true
       if (disposed || gen !== renderGen || doc !== owner) {
-        try { proxy.cleanup() } catch {}
+        try { proxy.cleanup() } catch { /* A superseded load may already have released the page proxy. */ }
         return
       }
     }
@@ -395,7 +395,7 @@
       }
     } finally {
       if (tempProxy && slot.pageProxy !== proxy) {
-        try { proxy.cleanup() } catch {}
+        try { proxy.cleanup() } catch { /* The temporary page proxy is released on a best-effort basis. */ }
       }
     }
   }
@@ -515,7 +515,7 @@
       if (loadingTask === task) loadingTask = null
     }
     if (disposed || mine !== loadToken) {
-      try { await loaded.destroy() } catch {}
+      try { await loaded.destroy() } catch { /* A superseded PDF document may already be destroyed. */ }
       return
     }
     doc = loaded
@@ -532,7 +532,7 @@
       return
     }
     if (disposed || mine !== loadToken) {
-      try { firstPage.cleanup() } catch {}
+      try { firstPage.cleanup() } catch { /* A superseded load may already have released the first page. */ }
       return
     }
     const base = firstPage.getViewport({ scale: 1 })
