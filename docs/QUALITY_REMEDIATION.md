@@ -50,7 +50,8 @@ Raw type-aware warnings include test doubles, library boundary types and intenti
 | Q3a | JS/TS protocol/crypto source unsafe type assertions (11) and per-package gate | completed | `7060b82`; protocol/crypto/server/plugin/app-core tests, Android/iOS checks, full Oxlint 0 errors / 188 existing warnings |
 | Q3b | JS/TS WebRTC source unsafe type assertions (19) and package gate | completed | `5959f00`; WebRTC/app-core/client-core/plugin tests, Android/iOS checks, full Oxlint 0 errors / 188 existing warnings |
 | Q3c | JS/TS browser source unsafe type assertions (8) and package gate | completed | `f578dbd`; browser check/build/test 4, full Oxlint 0 errors / 188 existing warnings |
-| Q3d | JS/TS remaining source unsafe type assertions and type-aware unsafe access | queued | — |
+| Q3d | JS/TS server source unsafe type assertions (21) and package gate | completed | `9b374ea`; server check/test 133, full Oxlint 0 errors / 188 existing warnings |
+| Q3e | JS/TS remaining source unsafe type assertions and type-aware unsafe access | queued | — |
 | Q4 | JS/TS file/function size and complexity hotspots | queued | — |
 | Q5 | JS/TS resource lifecycle, `no-await-in-loop`, `no-console`, unused variables, hook dependencies | queued | — |
 | Q6 | JS/TS test-suite quality debt (type-aware warnings, dead mocks, test-only patterns) | queued | — |
@@ -195,3 +196,24 @@ Verification for Q3c:
 - `node scripts/check-repository-contracts.mjs --manifests-only` — passed
 - `git diff --check` — passed
 - Commit: `f578dbd`
+
+### Batch Q3d details
+
+- Cleared all server-source `no-unsafe-type-assertion` findings (21 assertion sites; 5 appeared only after enabling the package gate):
+  - `apps/server/src/attention-webhook.ts` (2): direct/cause error code reads.
+  - `apps/server/src/gateway.ts` (13): socket/error guards, map-iterator helpers, JSON envelope validation, and protocol payload schemas.
+  - `apps/server/src/logger.ts` (4): redaction object narrowing, record reads, and log-level narrowing.
+  - `apps/server/src/store.ts` (2): persistence error code and encrypted `PairingSession` parsing.
+- Gateway control payloads now parse through `helloPayloadSchema`, `connectRequestPayloadSchema`, `transportSelectedPayloadSchema`, `secureHandshakePayloadSchema`, and `relayPayloadSchema` instead of narrowing casts; invalid payloads fail with `AUTH_INVALID` / `INVALID_MESSAGE`.
+- Added `isPairingSession` plus nested pairing-device, credentials, token, and state guards for decrypted persisted sessions.
+- Added `apps/server/src/**/*.ts` to the per-package `no-unsafe-type-assertion` error gate.
+
+Verification for Q3d:
+
+- `pnpm --filter './packages/**' -r build` — passed
+- `pnpm --filter './apps/server' check` — passed (`tsc` + web `tsc`)
+- `pnpm --filter './apps/server' test` — 6 files / 133 tests passed
+- `pnpm exec oxlint --type-aware --quiet packages apps scripts` — 0 errors / 188 existing warnings
+- `node scripts/check-repository-contracts.mjs --manifests-only` — passed
+- `git diff --check` — passed
+- Commit: `9b374ea`
