@@ -52,7 +52,8 @@ Raw type-aware warnings include test doubles, library boundary types and intenti
 | Q3c | JS/TS browser source unsafe type assertions (8) and package gate | completed | `f578dbd`; browser check/build/test 4, full Oxlint 0 errors / 188 existing warnings |
 | Q3d | JS/TS server source unsafe type assertions (21) and package gate | completed | `9b374ea`; server check/test 133, full Oxlint 0 errors / 188 existing warnings |
 | Q3e | JS/TS p2p source unsafe type assertions (20) and package gate | completed | `1425122`; p2p/webrtc/plugin/app-core tests, full Oxlint 0 errors / 188 existing warnings |
-| Q3f | JS/TS remaining source unsafe type assertions and type-aware unsafe access | queued | — |
+| Q3f | JS/TS tui-plugin source unsafe type assertions (2) and package gate | completed | `5fd79f6`; packages build, tui-plugin check/test, full Oxlint 0 errors / 188 existing warnings |
+| Q3g | JS/TS remaining source unsafe type assertions and type-aware unsafe access | queued | — |
 | Q4 | JS/TS file/function size and complexity hotspots | queued | — |
 | Q5 | JS/TS resource lifecycle, `no-await-in-loop`, `no-console`, unused variables, hook dependencies | queued | — |
 | Q6 | JS/TS test-suite quality debt (type-aware warnings, dead mocks, test-only patterns) | queued | — |
@@ -241,3 +242,20 @@ Verification for Q3e:
 - `node scripts/check-repository-contracts.mjs --manifests-only` — passed
 - `git diff --check` — passed
 - Commit: `1425122`
+
+### Batch Q3f details
+
+- Cleared both `no-unsafe-type-assertion` findings in `packages/tui-plugin/src/index.ts`:
+  - Replaced the loader lookup cast with `isLoader` / `loaderEntryName` runtime guards.
+  - Removed the cross-package Cordis context cast and passed the typed context directly; the current dependency graph typechecks without it.
+- Added `packages/tui-plugin/src/**/*.ts` to the per-package `no-unsafe-type-assertion` error gate.
+
+Verification for Q3f:
+
+- `pnpm --filter './packages/**' -r build` — passed
+- `pnpm --dir packages/tui-plugin check` — passed
+- `pnpm --dir packages/tui-plugin test` — bundle verification passed
+- `pnpm exec oxlint --type-aware --quiet packages apps scripts` — 0 errors / 188 existing warnings
+- `node scripts/check-repository-contracts.mjs --manifests-only` — passed
+- `git diff --check` — passed
+- Commit: `5fd79f6`
