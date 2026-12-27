@@ -1060,6 +1060,29 @@ export const REMOTE_SESSION_LIST_ARCHIVE_FILTER_CAPABILITY = 'remote.session.lis
 export const sessionListArchivedFilters = ['active', 'archived', 'all'] as const
 export type SessionListArchivedFilter = typeof sessionListArchivedFilters[number]
 
+const harnessRemoteEndpointSchema = z.string().min(1).max(128)
+  .regex(/^(?:\$events(?:\/result)?|[A-Za-z0-9_$.-]+\/[A-Za-z0-9_$.-]+)$/)
+
+export const harnessRemoteCallParamsSchema = z.object({
+  endpoint: harnessRemoteEndpointSchema,
+  payload: z.unknown(),
+  archivedFilter: z.enum(sessionListArchivedFilters).optional(),
+}).strict().refine(
+  value => value.archivedFilter === undefined || value.endpoint === 'session/list',
+  'archivedFilter is only supported for session/list.',
+)
+
+export const harnessRemoteStreamOpenParamsSchema = z.object({
+  streamId: z.string().min(1).max(128),
+  endpoint: harnessRemoteEndpointSchema,
+  payload: z.unknown(),
+  transferFrames: z.boolean().optional(),
+}).strict()
+
+export const harnessRemoteStreamCloseParamsSchema = z.object({
+  streamId: z.string().min(1).max(128),
+}).strict()
+
 /** Operation states visible to Remote clients. */
 export type RemoteCompactionState =
   | 'accepted'

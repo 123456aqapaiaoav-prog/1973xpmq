@@ -36,6 +36,9 @@ Fixture files must remain valid JSON. Do not use comments or language-specific n
 - `parseTransferChunk` validates a transfer chunk with its per-domain Base64 length limit.
 - `parseTransferRead` validates an ordered transfer read.
 - `parseTransferId` validates commit/close requests carrying only `transferId`.
+- `parseHarnessRemoteCall` validates the strict Harness/Typert unary call payload and its archive-filter rule.
+- `parseHarnessRemoteStreamOpen` validates a strict Harness/Typert stream-open payload.
+- `parseHarnessRemoteStreamClose` validates a strict Harness/Typert stream-close payload.
 
 `selected: null` represents no common protocol version.
 
@@ -63,3 +66,9 @@ The [tunnel transfer vectors](tunnel/transfer.json) pin the shared transfer-open
 chunk, read, commit, and close payloads used by the Harness/Typert, CodeX, and ACP
 transfer tunnels. They cover required fields, strict unknown-field rejection,
 domain byte limits, Base64 chunk limits, and negative indices.
+
+The [tunnel RPC vectors](tunnel/rpc.json) cover the Typert, CodeX, and ACP method
+names accepted by the shared RPC request envelope. The
+[Harness tunnel vectors](tunnel/harness.json) pin the strict unary call and stream
+payloads; `archivedFilter` is accepted only when the endpoint is `session/list`
+and is rejected with `INVALID_MESSAGE` everywhere else.

@@ -1301,7 +1301,7 @@ Params：
 }
 ```
 
-当 `endpoint === "session/list"` 时，`harness.remote.call` 可选接收外层字段 `archivedFilter?: "active" | "archived" | "all"`（无论 `Relay` 还是非 `Relay` 通道，缺省时统一按 `"all"` 处理以保持旧版及第三方客户端的「全部 / 已归档」视图兼容，支持该能力的客户端默认列表应显式传 `"active"`；已归档行在 `"archived"` / `"all"` 视图中仅保留标题投影）；该字段绝不注入上游 Typert `payload`，对其他 `endpoint` 传入 `archivedFilter` 必须 fail-closed 拒绝并返回 `INVALID_MESSAGE`。
+当 `endpoint === "session/list"` 时，`harness.remote.call` 可选接收外层字段 `archivedFilter?: "active" | "archived" | "all"`（无论 `Relay` 还是非 `Relay` 通道，缺省时统一按 `"all"` 处理以保持旧版及第三方客户端的「全部 / 已归档」视图兼容，支持该能力的客户端默认列表应显式传 `"active"`；已归档行在 `"archived"` / `"all"` 视图中仅保留标题投影）；该字段绝不注入上游 Typert `payload`，对其他 `endpoint` 传入 `archivedFilter` 必须 fail-closed 拒绝并返回 `INVALID_MESSAGE`。共享 `harnessRemoteCallParamsSchema` 严格拒绝额外字段和该非法组合；`tunnel/harness.json` 固定对应向量，`tunnel/rpc.json` 固定 Typert、CodeX 与 ACP 的方法名和 RPC 顶层严格字段。
 
 `workspace/create` 可在 Host 用户权限下递归创建缺失目录，独立于终端开关。Host 在写入前
 拒绝空路径、NUL、相对路径与根目录；创建和官方注册必须使用完全相同的路径（保留空格及
@@ -2336,7 +2336,7 @@ Control 和 RPC 的错误码字段均接受非空扩展字符串。子系统扩�
 
 ## 26. Conformance 测试
 
-共享[协议向量清单](../packages/protocol/fixtures/protocol/v1/manifest.json)覆盖帧解析、版本与能力协商、凭据格式、大小限制、带内传输升级 RPC 名称、工作区二进制帧头校验，以及 Harness/Typert、CodeX、ACP 共用的 transfer tunnel 参数校验。另有独立的 [Noise IK](../packages/protocol/fixtures/crypto/v1/noise-ik.json)、[配对证明](../packages/protocol/fixtures/pairing/v1/proof.json)、[二进制工作区响应](../packages/protocol/fixtures/protocol/v1/workspace/binary-read.json) 与 [secure message 上限协商](../packages/protocol/fixtures/protocol/v1/negotiation/secure-message-limit.json) 向量。
+共享[协议向量清单](../packages/protocol/fixtures/protocol/v1/manifest.json)覆盖帧解析、版本与能力协商、凭据格式、大小限制、带内传输升级 RPC 名称、工作区二进制帧头校验，以及 Harness/Typert、CodeX、ACP 共用的 transfer tunnel 参数校验、tunnel 方法名与 Harness 严格调用/流参数。另有独立的 [Noise IK](../packages/protocol/fixtures/crypto/v1/noise-ik.json)、[配对证明](../packages/protocol/fixtures/pairing/v1/proof.json)、[二进制工作区响应](../packages/protocol/fixtures/protocol/v1/workspace/binary-read.json) 与 [secure message 上限协商](../packages/protocol/fixtures/protocol/v1/negotiation/secure-message-limit.json) 向量。
 
 以下为实现相应能力时的 conformance 要求，涉及连接状态、授权与文件系统的行为还需用端点测试验证。
 

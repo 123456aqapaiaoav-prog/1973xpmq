@@ -78,6 +78,14 @@
     {
       "name": "tunnel-transfer",
       "path": "tunnel/transfer.json"
+    },
+    {
+      "name": "tunnel-rpc",
+      "path": "tunnel/rpc.json"
+    },
+    {
+      "name": "tunnel-harness",
+      "path": "tunnel/harness.json"
     }
   ]
 }

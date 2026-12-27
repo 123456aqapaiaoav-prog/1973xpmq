@@ -1,0 +1,378 @@
+{
+  "name": "tunnel-rpc",
+  "cases": [
+    {
+      "name": "accept-tunnel-rpc-harness-remote-call",
+      "operation": "parseRpcRequestPayload",
+      "input": {
+        "method": "harness.remote.call",
+        "params": {
+          "endpoint": "session/list",
+          "payload": { "args": {} }
+        }
+      },
+      "expect": { "accepted": true }
+    },
+    {
+      "name": "accept-tunnel-rpc-harness-remote-stream-open",
+      "operation": "parseRpcRequestPayload",
+      "input": {
+        "method": "harness.remote.stream.open",
+        "params": {
+          "streamId": "0198abc9-1001-7abc-8123-123456789abc",
+          "endpoint": "session/follow",
+          "payload": { "args": {} }
+        }
+      },
+      "expect": { "accepted": true }
+    },
+    {
+      "name": "accept-tunnel-rpc-harness-remote-stream-close",
+      "operation": "parseRpcRequestPayload",
+      "input": {
+        "method": "harness.remote.stream.close",
+        "params": {
+          "streamId": "0198abc9-1001-7abc-8123-123456789abc"
+        }
+      },
+      "expect": { "accepted": true }
+    },
+    {
+      "name": "accept-tunnel-rpc-harness-remote-transfer-open",
+      "operation": "parseRpcRequestPayload",
+      "input": {
+        "method": "harness.remote.transfer.open",
+        "params": {
+          "transferId": "0198abc9-1001-7abc-8123-123456789abc",
+          "totalBytes": 1048576,
+          "totalChunks": 2
+        }
+      },
+      "expect": { "accepted": true }
+    },
+    {
+      "name": "accept-tunnel-rpc-harness-remote-transfer-chunk",
+      "operation": "parseRpcRequestPayload",
+      "input": {
+        "method": "harness.remote.transfer.chunk",
+        "params": {
+          "transferId": "0198abc9-1001-7abc-8123-123456789abc",
+          "index": 0,
+          "data": "AAAAAAAA"
+        }
+      },
+      "expect": { "accepted": true }
+    },
+    {
+      "name": "accept-tunnel-rpc-harness-remote-transfer-commit",
+      "operation": "parseRpcRequestPayload",
+      "input": {
+        "method": "harness.remote.transfer.commit",
+        "params": {
+          "transferId": "0198abc9-1001-7abc-8123-123456789abc"
+        }
+      },
+      "expect": { "accepted": true }
+    },
+    {
+      "name": "accept-tunnel-rpc-harness-remote-transfer-read",
+      "operation": "parseRpcRequestPayload",
+      "input": {
+        "method": "harness.remote.transfer.read",
+        "params": {
+          "transferId": "0198abc9-1001-7abc-8123-123456789abc",
+          "index": 0
+        }
+      },
+      "expect": { "accepted": true }
+    },
+    {
+      "name": "accept-tunnel-rpc-harness-remote-transfer-close",
+      "operation": "parseRpcRequestPayload",
+      "input": {
+        "method": "harness.remote.transfer.close",
+        "params": {
+          "transferId": "0198abc9-1001-7abc-8123-123456789abc"
+        }
+      },
+      "expect": { "accepted": true }
+    },
+    {
+      "name": "accept-tunnel-rpc-codex-app-call",
+      "operation": "parseRpcRequestPayload",
+      "input": {
+        "method": "codex.app.call",
+        "params": {
+          "method": "thread/read",
+          "params": {
+            "threadId": "0198abc9-1001-7abc-8123-123456789abc",
+            "includeTurns": false
+          }
+        }
+      },
+      "expect": { "accepted": true }
+    },
+    {
+      "name": "accept-tunnel-rpc-codex-app-respond",
+      "operation": "parseRpcRequestPayload",
+      "input": {
+        "method": "codex.app.respond",
+        "params": {
+          "requestHandle": "0198abc9-1001-7abc-8123-123456789abc",
+          "decision": "accept"
+        }
+      },
+      "expect": { "accepted": true }
+    },
+    {
+      "name": "accept-tunnel-rpc-codex-app-stream-open",
+      "operation": "parseRpcRequestPayload",
+      "input": {
+        "method": "codex.app.stream.open",
+        "params": {
+          "streamId": "0198abc9-1001-7abc-8123-123456789abc",
+          "threadId": "0198abc9-1001-7abc-8123-123456789abc"
+        }
+      },
+      "expect": { "accepted": true }
+    },
+    {
+      "name": "accept-tunnel-rpc-codex-app-stream-close",
+      "operation": "parseRpcRequestPayload",
+      "input": {
+        "method": "codex.app.stream.close",
+        "params": {
+          "streamId": "0198abc9-1001-7abc-8123-123456789abc"
+        }
+      },
+      "expect": { "accepted": true }
+    },
+    {
+      "name": "accept-tunnel-rpc-codex-app-transfer-open",
+      "operation": "parseRpcRequestPayload",
+      "input": {
+        "method": "codex.app.transfer.open",
+        "params": {
+          "transferId": "0198abc9-1001-7abc-8123-123456789abc",
+          "totalBytes": 1048576,
+          "totalChunks": 2
+        }
+      },
+      "expect": { "accepted": true }
+    },
+    {
+      "name": "accept-tunnel-rpc-codex-app-transfer-chunk",
+      "operation": "parseRpcRequestPayload",
+      "input": {
+        "method": "codex.app.transfer.chunk",
+        "params": {
+          "transferId": "0198abc9-1001-7abc-8123-123456789abc",
+          "index": 0,
+          "data": "AAAAAAAA"
+        }
+      },
+      "expect": { "accepted": true }
+    },
+    {
+      "name": "accept-tunnel-rpc-codex-app-transfer-commit",
+      "operation": "parseRpcRequestPayload",
+      "input": {
+        "method": "codex.app.transfer.commit",
+        "params": {
+          "transferId": "0198abc9-1001-7abc-8123-123456789abc"
+        }
+      },
+      "expect": { "accepted": true }
+    },
+    {
+      "name": "accept-tunnel-rpc-codex-app-transfer-read",
+      "operation": "parseRpcRequestPayload",
+      "input": {
+        "method": "codex.app.transfer.read",
+        "params": {
+          "transferId": "0198abc9-1001-7abc-8123-123456789abc",
+          "index": 0
+        }
+      },
+      "expect": { "accepted": true }
+    },
+    {
+      "name": "accept-tunnel-rpc-codex-app-transfer-close",
+      "operation": "parseRpcRequestPayload",
+      "input": {
+        "method": "codex.app.transfer.close",
+        "params": {
+          "transferId": "0198abc9-1001-7abc-8123-123456789abc"
+        }
+      },
+      "expect": { "accepted": true }
+    },
+    {
+      "name": "accept-tunnel-rpc-agent-acp-call",
+      "operation": "parseRpcRequestPayload",
+      "input": {
+        "method": "agent.acp.call",
+        "params": {
+          "method": "session/new",
+          "params": {
+            "cwd": "/workspace/project",
+            "backend": "cursor"
+          }
+        }
+      },
+      "expect": { "accepted": true }
+    },
+    {
+      "name": "accept-tunnel-rpc-agent-acp-respond",
+      "operation": "parseRpcRequestPayload",
+      "input": {
+        "method": "agent.acp.respond",
+        "params": {
+          "requestHandle": "0198abc9-1001-7abc-8123-123456789abc",
+          "decision": "allow-once"
+        }
+      },
+      "expect": { "accepted": true }
+    },
+    {
+      "name": "accept-tunnel-rpc-agent-acp-stream-open",
+      "operation": "parseRpcRequestPayload",
+      "input": {
+        "method": "agent.acp.stream.open",
+        "params": {
+          "streamId": "0198abc9-1001-7abc-8123-123456789abc",
+          "sessionId": "session-1"
+        }
+      },
+      "expect": { "accepted": true }
+    },
+    {
+      "name": "accept-tunnel-rpc-agent-acp-stream-close",
+      "operation": "parseRpcRequestPayload",
+      "input": {
+        "method": "agent.acp.stream.close",
+        "params": {
+          "streamId": "0198abc9-1001-7abc-8123-123456789abc"
+        }
+      },
+      "expect": { "accepted": true }
+    },
+    {
+      "name": "accept-tunnel-rpc-agent-acp-transfer-open",
+      "operation": "parseRpcRequestPayload",
+      "input": {
+        "method": "agent.acp.transfer.open",
+        "params": {
+          "transferId": "0198abc9-1001-7abc-8123-123456789abc",
+          "totalBytes": 1048576,
+          "totalChunks": 2
+        }
+      },
+      "expect": { "accepted": true }
+    },
+    {
+      "name": "accept-tunnel-rpc-agent-acp-transfer-chunk",
+      "operation": "parseRpcRequestPayload",
+      "input": {
+        "method": "agent.acp.transfer.chunk",
+        "params": {
+          "transferId": "0198abc9-1001-7abc-8123-123456789abc",
+          "index": 0,
+          "data": "AAAAAAAA"
+        }
+      },
+      "expect": { "accepted": true }
+    },
+    {
+      "name": "accept-tunnel-rpc-agent-acp-transfer-commit",
+      "operation": "parseRpcRequestPayload",
+      "input": {
+        "method": "agent.acp.transfer.commit",
+        "params": {
+          "transferId": "0198abc9-1001-7abc-8123-123456789abc"
+        }
+      },
+      "expect": { "accepted": true }
+    },
+    {
+      "name": "accept-tunnel-rpc-agent-acp-transfer-read",
+      "operation": "parseRpcRequestPayload",
+      "input": {
+        "method": "agent.acp.transfer.read",
+        "params": {
+          "transferId": "0198abc9-1001-7abc-8123-123456789abc",
+          "index": 0
+        }
+      },
+      "expect": { "accepted": true }
+    },
+    {
+      "name": "accept-tunnel-rpc-agent-acp-transfer-close",
+      "operation": "parseRpcRequestPayload",
+      "input": {
+        "method": "agent.acp.transfer.close",
+        "params": {
+          "transferId": "0198abc9-1001-7abc-8123-123456789abc"
+        }
+      },
+      "expect": { "accepted": true }
+    },
+    {
+      "name": "reject-tunnel-rpc-unknown-harness-method",
+      "operation": "parseRpcRequestPayload",
+      "input": {
+        "method": "harness.remote.upload",
+        "params": {}
+      },
+      "expect": { "accepted": false }
+    },
+    {
+      "name": "reject-tunnel-rpc-unknown-codex-method",
+      "operation": "parseRpcRequestPayload",
+      "input": {
+        "method": "codex.app.transfer.upload",
+        "params": {}
+      },
+      "expect": { "accepted": false }
+    },
+    {
+      "name": "reject-tunnel-rpc-unknown-acp-method",
+      "operation": "parseRpcRequestPayload",
+      "input": {
+        "method": "agent.acp.transfer.upload",
+        "params": {}
+      },
+      "expect": { "accepted": false }
+    },
+    {
+      "name": "reject-tunnel-rpc-extra-top-level-field",
+      "operation": "parseRpcRequestPayload",
+      "input": {
+        "method": "harness.remote.call",
+        "params": {
+          "endpoint": "session/list",
+          "payload": { "args": {} }
+        },
+        "requestId": "01KREQUEST"
+      },
+      "expect": { "accepted": false }
+    },
+    {
+      "name": "reject-tunnel-rpc-missing-params",
+      "operation": "parseRpcRequestPayload",
+      "input": {
+        "method": "agent.acp.call"
+      },
+      "expect": { "accepted": false }
+    },
+    {
+      "name": "reject-tunnel-rpc-non-string-method",
+      "operation": "parseRpcRequestPayload",
+      "input": {
+        "method": 1,
+        "params": {}
+      },
+      "expect": { "accepted": false }
+    }
+  ]
+}

@@ -23,6 +23,9 @@ export type FixtureOperation =
   | 'parseTransferChunk'
   | 'parseTransferId'
   | 'parseTransferRead'
+  | 'parseHarnessRemoteCall'
+  | 'parseHarnessRemoteStreamOpen'
+  | 'parseHarnessRemoteStreamClose'
 
 export interface ProtocolFixtureCase {
   name: string
@@ -68,6 +71,9 @@ const operations = new Set<FixtureOperation>([
   'parseTransferChunk',
   'parseTransferId',
   'parseTransferRead',
+  'parseHarnessRemoteCall',
+  'parseHarnessRemoteStreamOpen',
+  'parseHarnessRemoteStreamClose',
 ])
 
 export async function loadProtocolFixtures(): Promise<ProtocolFixtureSuite[]> {

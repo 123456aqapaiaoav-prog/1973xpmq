@@ -41,7 +41,7 @@ describe('OpencodeAcpClient', () => {
           await expect(client.call('session/prompt', { sessionId: 'saved', prompt: [] })).resolves.toMatchObject({ stopReason: 'end_turn' })
           await expect(client.history('saved', cwd)).resolves.toEqual([])
         }
-      } finally { await client.close(); await rm(cwd, { recursive: true, force: true }) }
+      } finally { await client.close(); await rm(cwd, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }) }
     } })))
   })
 
@@ -65,7 +65,7 @@ describe('OpencodeAcpClient', () => {
         expect(String(error)).not.toContain('private CLI configuration')
         expect(client.isReady()).toBe(false)
         await expect(access(join(cwd, 'acp-started'))).rejects.toThrow()
-      } finally { await client.close(); await rm(cwd, { recursive: true, force: true }) }
+      } finally { await client.close(); await rm(cwd, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }) }
     } })))
   })
 

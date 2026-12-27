@@ -1,0 +1,193 @@
+{
+  "name": "tunnel-harness",
+  "cases": [
+    {
+      "name": "accept-harness-remote-call-archived-filter-active",
+      "operation": "parseHarnessRemoteCall",
+      "input": {
+        "endpoint": "session/list",
+        "payload": { "args": {} },
+        "archivedFilter": "active"
+      },
+      "expect": { "accepted": true }
+    },
+    {
+      "name": "accept-harness-remote-call-archived-filter-archived",
+      "operation": "parseHarnessRemoteCall",
+      "input": {
+        "endpoint": "session/list",
+        "payload": { "args": {} },
+        "archivedFilter": "archived"
+      },
+      "expect": { "accepted": true }
+    },
+    {
+      "name": "accept-harness-remote-call-archived-filter-all",
+      "operation": "parseHarnessRemoteCall",
+      "input": {
+        "endpoint": "session/list",
+        "payload": { "args": {} },
+        "archivedFilter": "all"
+      },
+      "expect": { "accepted": true }
+    },
+    {
+      "name": "accept-harness-remote-call-omitted-archived-filter",
+      "operation": "parseHarnessRemoteCall",
+      "input": {
+        "endpoint": "session/list",
+        "payload": { "args": {} }
+      },
+      "expect": { "accepted": true }
+    },
+    {
+      "name": "accept-harness-remote-call-events-result",
+      "operation": "parseHarnessRemoteCall",
+      "input": {
+        "endpoint": "$events/result",
+        "payload": { "args": {} }
+      },
+      "expect": { "accepted": true }
+    },
+    {
+      "name": "reject-harness-remote-call-archived-filter-on-session-search",
+      "operation": "parseHarnessRemoteCall",
+      "input": {
+        "endpoint": "session/search",
+        "payload": { "args": {} },
+        "archivedFilter": "active"
+      },
+      "expect": { "accepted": false }
+    },
+    {
+      "name": "reject-harness-remote-call-archived-filter-on-workspace-create",
+      "operation": "parseHarnessRemoteCall",
+      "input": {
+        "endpoint": "workspace/create",
+        "payload": { "args": {} },
+        "archivedFilter": "archived"
+      },
+      "expect": { "accepted": false }
+    },
+    {
+      "name": "reject-harness-remote-call-invalid-archived-filter",
+      "operation": "parseHarnessRemoteCall",
+      "input": {
+        "endpoint": "session/list",
+        "payload": { "args": {} },
+        "archivedFilter": "recent"
+      },
+      "expect": { "accepted": false }
+    },
+    {
+      "name": "reject-harness-remote-call-extra-field",
+      "operation": "parseHarnessRemoteCall",
+      "input": {
+        "endpoint": "session/list",
+        "payload": { "args": {} },
+        "path": "/tmp/escape"
+      },
+      "expect": { "accepted": false }
+    },
+    {
+      "name": "reject-harness-remote-call-missing-endpoint",
+      "operation": "parseHarnessRemoteCall",
+      "input": {
+        "payload": { "args": {} }
+      },
+      "expect": { "accepted": false }
+    },
+    {
+      "name": "reject-harness-remote-call-missing-payload",
+      "operation": "parseHarnessRemoteCall",
+      "input": {
+        "endpoint": "session/list"
+      },
+      "expect": { "accepted": false }
+    },
+    {
+      "name": "reject-harness-remote-call-endpoint-without-namespace",
+      "operation": "parseHarnessRemoteCall",
+      "input": {
+        "endpoint": "session",
+        "payload": { "args": {} }
+      },
+      "expect": { "accepted": false }
+    },
+    {
+      "name": "accept-harness-remote-stream-open-transfer-frames",
+      "operation": "parseHarnessRemoteStreamOpen",
+      "input": {
+        "streamId": "0198abc9-1001-7abc-8123-123456789abc",
+        "endpoint": "session/follow",
+        "payload": { "args": {} },
+        "transferFrames": true
+      },
+      "expect": { "accepted": true }
+    },
+    {
+      "name": "accept-harness-remote-stream-open",
+      "operation": "parseHarnessRemoteStreamOpen",
+      "input": {
+        "streamId": "0198abc9-1001-7abc-8123-123456789abc",
+        "endpoint": "session/follow",
+        "payload": { "args": {} }
+      },
+      "expect": { "accepted": true }
+    },
+    {
+      "name": "reject-harness-remote-stream-open-extra-field",
+      "operation": "parseHarnessRemoteStreamOpen",
+      "input": {
+        "streamId": "0198abc9-1001-7abc-8123-123456789abc",
+        "endpoint": "session/follow",
+        "payload": { "args": {} },
+        "path": "/tmp/escape"
+      },
+      "expect": { "accepted": false }
+    },
+    {
+      "name": "reject-harness-remote-stream-open-transfer-frames-not-boolean",
+      "operation": "parseHarnessRemoteStreamOpen",
+      "input": {
+        "streamId": "0198abc9-1001-7abc-8123-123456789abc",
+        "endpoint": "session/follow",
+        "payload": { "args": {} },
+        "transferFrames": "true"
+      },
+      "expect": { "accepted": false }
+    },
+    {
+      "name": "reject-harness-remote-stream-open-missing-endpoint",
+      "operation": "parseHarnessRemoteStreamOpen",
+      "input": {
+        "streamId": "0198abc9-1001-7abc-8123-123456789abc",
+        "payload": { "args": {} }
+      },
+      "expect": { "accepted": false }
+    },
+    {
+      "name": "accept-harness-remote-stream-close",
+      "operation": "parseHarnessRemoteStreamClose",
+      "input": {
+        "streamId": "0198abc9-1001-7abc-8123-123456789abc"
+      },
+      "expect": { "accepted": true }
+    },
+    {
+      "name": "reject-harness-remote-stream-close-extra-field",
+      "operation": "parseHarnessRemoteStreamClose",
+      "input": {
+        "streamId": "0198abc9-1001-7abc-8123-123456789abc",
+        "endpoint": "session/follow"
+      },
+      "expect": { "accepted": false }
+    },
+    {
+      "name": "reject-harness-remote-stream-close-missing-stream-id",
+      "operation": "parseHarnessRemoteStreamClose",
+      "input": {},
+      "expect": { "accepted": false }
+    }
+  ]
+}

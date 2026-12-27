@@ -65975,6 +65975,21 @@ var REMOTE_COMPACTION_CAPABILITY = "remote.compaction.async.v1";
 var REMOTE_SESSION_EVENTS_CAPABILITY = "remote.session.events.v1";
 var REMOTE_SESSION_LIST_ARCHIVE_FILTER_CAPABILITY = "remote.session.list.archive-filter.v1";
 var sessionListArchivedFilters = ["active", "archived", "all"];
+var harnessRemoteEndpointSchema = external_exports.string().min(1).max(128).regex(/^(?:\$events(?:\/result)?|[A-Za-z0-9_$.-]+\/[A-Za-z0-9_$.-]+)$/);
+var harnessRemoteCallParamsSchema = external_exports.object({
+  endpoint: harnessRemoteEndpointSchema,
+  payload: external_exports.unknown(),
+  archivedFilter: external_exports.enum(sessionListArchivedFilters).optional()
+}).strict().refine((value) => value.archivedFilter === void 0 || value.endpoint === "session/list", "archivedFilter is only supported for session/list.");
+var harnessRemoteStreamOpenParamsSchema = external_exports.object({
+  streamId: external_exports.string().min(1).max(128),
+  endpoint: harnessRemoteEndpointSchema,
+  payload: external_exports.unknown(),
+  transferFrames: external_exports.boolean().optional()
+}).strict();
+var harnessRemoteStreamCloseParamsSchema = external_exports.object({
+  streamId: external_exports.string().min(1).max(128)
+}).strict();
 var rpcMethodSchema = external_exports.enum(rpcMethods);
 var messageTypeSchema = external_exports.enum(messageTypes);
 var controlFrameTypeSchema = external_exports.enum(controlFrameTypes);
@@ -138310,25 +138325,22 @@ function waitWithSignal(promise2, signal) {
 }
 
 // packages/plugin/src/harness-remote-bridge.ts
-var endpointSchema = external_exports.string().min(1).max(128).regex(/^(?:\$events(?:\/result)?|[A-Za-z0-9_$.-]+\/[A-Za-z0-9_$.-]+)$/);
-var archivedFilterSchema = external_exports.enum(sessionListArchivedFilters);
 var cardActionSchema = external_exports.object({ args: external_exports.object({
   agentId: external_exports.string().min(1).max(4096),
   cardId: external_exports.string().min(1).max(4096),
   verb: external_exports.enum(["enable", "dismiss"])
 }).strict() }).strict();
-var callSchema2 = external_exports.object({
-  endpoint: endpointSchema,
-  payload: external_exports.unknown(),
-  archivedFilter: archivedFilterSchema.optional()
-}).strict();
-var streamOpenSchema3 = external_exports.object({
-  streamId: external_exports.string().min(1).max(128),
-  endpoint: endpointSchema,
-  payload: external_exports.unknown(),
-  transferFrames: external_exports.boolean().optional()
-}).strict();
-var streamCloseSchema3 = external_exports.object({ streamId: external_exports.string().min(1).max(128) }).strict();
+function parseHarnessRemoteCall(input4) {
+  const result = harnessRemoteCallParamsSchema.safeParse(input4);
+  if (!result.success) {
+    const archivedFilterIssue = result.error.issues.find((issue2) => issue2.code === "custom" && issue2.message === "archivedFilter is only supported for session/list.");
+    if (archivedFilterIssue !== void 0) {
+      throw new RpcError("INVALID_MESSAGE", archivedFilterIssue.message);
+    }
+    throw result.error;
+  }
+  return result.data;
+}
 var commandExecuteArgsSchema = external_exports.object({
   agentId: external_exports.string().min(1).max(128),
   line: external_exports.string().min(1).max(2048),
@@ -138667,10 +138679,7 @@ var HarnessRemoteBridge = class {
     previous?.disable();
   }
   async call(input4, binaryWorkspaceRead = false, options) {
-    let params = callSchema2.parse(input4);
-    if (params.archivedFilter !== void 0 && params.endpoint !== "session/list") {
-      throw new RpcError("INVALID_MESSAGE", "archivedFilter is only supported for session/list.");
-    }
+    let params = parseHarnessRemoteCall(input4);
     if ((params.endpoint === "remoteUploads/upload" || params.endpoint === "remoteImages/upload") && this.uploadAttachment !== void 0) {
       const payload = external_exports.object({ args: external_exports.unknown() }).strict().parse(params.payload);
       return { ok: true, value: await this.uploadAttachment(payload.args) };
@@ -139040,7 +139049,7 @@ var HarnessRemoteBridge = class {
   }
   async commitTransfer(input4) {
     const params = transferIdSchema3.parse(input4);
-    const request2 = this.transfers.takeIncomingRequest(params.transferId, (raw) => callSchema2.parse(raw));
+    const request2 = this.transfers.takeIncomingRequest(params.transferId, (raw) => parseHarnessRemoteCall(raw));
     const response = await this.call(request2, false, { additional: false });
     return this.transfers.encodeResponse(params.transferId, response, this.completeWorkspaceResponseGuard(request2, response));
   }
@@ -139097,7 +139106,7 @@ var HarnessRemoteBridge = class {
     return { closed: this.transfers.close(params.transferId), transferId: params.transferId };
   }
   async openStream(input4) {
-    const params = streamOpenSchema3.parse(input4);
+    const params = harnessRemoteStreamOpenParamsSchema.parse(input4);
     const hive = params.endpoint === "agentBackends/watch" ? this.hive : void 0;
     if (!hive) this.assertAllowed(params.endpoint);
     if (unaryOnlyCalls.includes(params.endpoint) || MOVED_UNARY_ENDPOINTS.has(params.endpoint)) throw new RpcError("METHOD_NOT_ALLOWED", "This endpoint is not a stream.");
@@ -139207,7 +139216,7 @@ var HarnessRemoteBridge = class {
     this.logger?.warn(message);
   }
   closeStream(input4) {
-    const params = streamCloseSchema3.parse(input4);
+    const params = harnessRemoteStreamCloseParamsSchema.parse(input4);
     const active2 = this.streams.get(params.streamId);
     if (active2 !== void 0) {
       this.streams.delete(params.streamId);

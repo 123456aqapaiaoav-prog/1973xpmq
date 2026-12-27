@@ -13,6 +13,9 @@ import {
   encodeControlFrame,
   createTransferSchemas,
   deviceIdSchema,
+  harnessRemoteCallParamsSchema,
+  harnessRemoteStreamCloseParamsSchema,
+  harnessRemoteStreamOpenParamsSchema,
   hostRegistrationCodeRequestSchema,
   parseControlFrame,
   rpcErrorPayloadSchema,
@@ -95,6 +98,9 @@ function executeFixture(testCase: ProtocolFixtureCase): unknown {
     return browserAuthorizationExchangeResponseSchema.parse(testCase.input)
   }
   if (testCase.operation === 'parseRpcRequestPayload') return rpcRequestPayloadSchema.parse(testCase.input)
+  if (testCase.operation === 'parseHarnessRemoteCall') return harnessRemoteCallParamsSchema.parse(testCase.input)
+  if (testCase.operation === 'parseHarnessRemoteStreamOpen') return harnessRemoteStreamOpenParamsSchema.parse(testCase.input)
+  if (testCase.operation === 'parseHarnessRemoteStreamClose') return harnessRemoteStreamCloseParamsSchema.parse(testCase.input)
   if (testCase.operation === 'decodeBinaryWorkspaceFrame') {
     const prefix = Buffer.from(requiredString(input.prefixHex, 'prefixHex'), 'hex')
     const header = Buffer.from(requiredString(input.headerJson, 'headerJson'), 'utf8')

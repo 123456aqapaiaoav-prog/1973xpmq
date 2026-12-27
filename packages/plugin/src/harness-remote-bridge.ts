@@ -24,11 +24,13 @@ import {
   createEvent,
   encodeMessage,
   HARNESS_API_TRANSFER_CHUNK_BYTES,
+  harnessRemoteCallParamsSchema,
+  harnessRemoteStreamCloseParamsSchema,
+  harnessRemoteStreamOpenParamsSchema,
   MAX_ACTIVE_TRANSFERS_PER_DIRECTION,
   MAX_HARNESS_API_TRANSFER_BYTES,
   MAX_COMPLETE_WORKSPACE_READ_BYTES,
   MAX_SECURE_MESSAGE_BYTES,
-  sessionListArchivedFilters,
   TRANSFER_IDLE_MS,
   type WorkspaceGitTurnOutcome,
 } from '@ds-harness-remote/protocol'
@@ -73,25 +75,24 @@ interface ActiveRemoteStream {
   controller: AbortController
 }
 
-const endpointSchema = z.string().min(1).max(128).regex(/^(?:\$events(?:\/result)?|[A-Za-z0-9_$.-]+\/[A-Za-z0-9_$.-]+)$/)
-const archivedFilterSchema = z.enum(sessionListArchivedFilters)
 const cardActionSchema = z.object({ args: z.object({
   agentId: z.string().min(1).max(4096),
   cardId: z.string().min(1).max(4096),
   verb: z.enum(['enable', 'dismiss']),
 }).strict() }).strict()
-const callSchema = z.object({
-  endpoint: endpointSchema,
-  payload: z.unknown(),
-  archivedFilter: archivedFilterSchema.optional(),
-}).strict()
-const streamOpenSchema = z.object({
-  streamId: z.string().min(1).max(128),
-  endpoint: endpointSchema,
-  payload: z.unknown(),
-  transferFrames: z.boolean().optional(),
-}).strict()
-const streamCloseSchema = z.object({ streamId: z.string().min(1).max(128) }).strict()
+
+function parseHarnessRemoteCall(input: unknown): HarnessRemoteCallParams {
+  const result = harnessRemoteCallParamsSchema.safeParse(input)
+  if (!result.success) {
+    const archivedFilterIssue = result.error.issues.find(issue =>
+      issue.code === 'custom' && issue.message === 'archivedFilter is only supported for session/list.')
+    if (archivedFilterIssue !== undefined) {
+      throw new RpcError('INVALID_MESSAGE', archivedFilterIssue.message)
+    }
+    throw result.error
+  }
+  return result.data as HarnessRemoteCallParams
+}
 const commandExecuteArgsSchema = z.object({
   agentId: z.string().min(1).max(128),
   line: z.string().min(1).max(2048),
@@ -489,10 +490,7 @@ export class HarnessRemoteBridge {
   }
 
   async call(input: unknown, binaryWorkspaceRead = false, options?: { additional?: boolean }): Promise<TypertRpcResult> {
-    let params = callSchema.parse(input) as HarnessRemoteCallParams
-    if (params.archivedFilter !== undefined && params.endpoint !== 'session/list') {
-      throw new RpcError('INVALID_MESSAGE', 'archivedFilter is only supported for session/list.')
-    }
+    let params = parseHarnessRemoteCall(input)
     if ((params.endpoint === 'remoteUploads/upload' || params.endpoint === 'remoteImages/upload') && this.uploadAttachment !== undefined) {
       const payload = z.object({ args: z.unknown() }).strict().parse(params.payload)
       return { ok: true, value: await this.uploadAttachment(payload.args) }
@@ -910,7 +908,7 @@ export class HarnessRemoteBridge {
 
   async commitTransfer(input: unknown): Promise<HarnessApiTransferCommitResult> {
     const params = transferIdSchema.parse(input)
-    const request = this.transfers.takeIncomingRequest(params.transferId, raw => callSchema.parse(raw))
+    const request = this.transfers.takeIncomingRequest(params.transferId, raw => parseHarnessRemoteCall(raw))
     const response = await this.call(request, false, { additional: false })
     return this.transfers.encodeResponse(params.transferId, response, this.completeWorkspaceResponseGuard(request, response))
   }
@@ -980,7 +978,7 @@ export class HarnessRemoteBridge {
   }
 
   async openStream(input: unknown): Promise<{ opened: true; streamId: string }> {
-    const params = streamOpenSchema.parse(input) as HarnessRemoteStreamOpenParams
+    const params = harnessRemoteStreamOpenParamsSchema.parse(input) as HarnessRemoteStreamOpenParams
     const hive = params.endpoint === 'agentBackends/watch' ? this.hive : undefined
     if (!hive) this.assertAllowed(params.endpoint)
     if (unaryOnlyCalls.includes(params.endpoint) || MOVED_UNARY_ENDPOINTS.has(params.endpoint)) throw new RpcError('METHOD_NOT_ALLOWED', 'This endpoint is not a stream.')
@@ -1099,7 +1097,7 @@ export class HarnessRemoteBridge {
   }
 
   closeStream(input: unknown): { closed: boolean; streamId: string } {
-    const params = streamCloseSchema.parse(input)
+    const params = harnessRemoteStreamCloseParamsSchema.parse(input)
     const active = this.streams.get(params.streamId)
     if (active !== undefined) {
       this.streams.delete(params.streamId)
