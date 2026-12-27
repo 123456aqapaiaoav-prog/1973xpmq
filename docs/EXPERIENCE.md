@@ -46,4 +46,5 @@
 - 适用条件：`DSH_REMOTE_SECRET_STORE=auto` 在 Windows Electron Host 上的 OS 存储路径。
 - 置信度：高（Windows 本机真实运行时）。
 - 本地验证：通过；未验证 macOS/Linux，也未验证锁屏、系统凭据库不可用或密钥库重置场景。
-- 备注：探针是仓库外的临时工具，未提交；仓库内仍以 fake `safeStorage` 单元测试和 `DSH_REMOTE_SECRET_STORE` provider 测试覆盖跨平台逻辑。
+- 复现命令：安装 Electron 后运行 `ELECTRON_BIN=<electron executable> node scripts/verify-electron-safe-storage.mjs`（或把可执行文件路径作为第一个参数）。脚本会在临时目录打包实际的 `secret-store-provider.ts` / `secret-store.ts`，连续启动两个 Electron 进程并校验 `osStore`、`roundTrip`、`crossRestart`、`backingFile`、`noPlaintext`、`noErrors`。
+- 备注：验证工具已固化为 `scripts/verify-electron-safe-storage.mjs` 和 `scripts/electron-safe-storage-probe.mjs`；Electron 二进制是外部临时依赖，不提交到仓库。
