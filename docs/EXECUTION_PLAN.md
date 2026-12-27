@@ -43,10 +43,10 @@
 
 ## Current status
 
-- Latest pushed commit: `8329f77`
+- Latest pushed commit: `9c3d4a7`
 - Repository working tree: clean
-- Last verified: Windows plugin full suite (152 files / 1909 passed / 11 skipped), protocol (165), Server (133), Android check and production export
+- Last verified: Windows plugin full suite (152 files / 1909 passed / 11 skipped), protocol (165), Server (133), Android check and production export; SecretStore unit tests (5)
 - Completed tracks: A1 (dependency security), B1 (tunnel golden vectors), C1 (Windows Host lock/identity coverage)
-- Active pair: D1 (credential storage design) and E1 (Noise review/rekey)
+- Active pair: D1 (SecretStore abstraction implemented; credential wiring pending) and E1 (Noise review/rekey)
 - Next queued: F1 (localization audit)
 - Dependency audit: 49 → 13 advisories; remaining high/moderate items are documented upstream blockers (Metro `image-size`, react-native-svg `domutils` / `css-what`, `xcode` `uuid@7`, `glob@13`)
