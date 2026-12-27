@@ -53,7 +53,8 @@ Raw type-aware warnings include test doubles, library boundary types and intenti
 | Q3d | JS/TS server source unsafe type assertions (21) and package gate | completed | `9b374ea`; server check/test 133, full Oxlint 0 errors / 188 existing warnings |
 | Q3e | JS/TS p2p source unsafe type assertions (20) and package gate | completed | `1425122`; p2p/webrtc/plugin/app-core tests, full Oxlint 0 errors / 188 existing warnings |
 | Q3f | JS/TS tui-plugin source unsafe type assertions (2) and package gate | completed | `5fd79f6`; packages build, tui-plugin check/test, full Oxlint 0 errors / 188 existing warnings |
-| Q3g | JS/TS remaining source unsafe type assertions and type-aware unsafe access | queued | — |
+| Q3g | JS/TS client-core utility files type assertions (10) and file gates | completed | `ba172fb`; client-core/plugin tests, full Oxlint 0 errors / 188 existing warnings |
+| Q3h | JS/TS remaining source unsafe type assertions and type-aware unsafe access | queued | — |
 | Q4 | JS/TS file/function size and complexity hotspots | queued | — |
 | Q5 | JS/TS resource lifecycle, `no-await-in-loop`, `no-console`, unused variables, hook dependencies | queued | — |
 | Q6 | JS/TS test-suite quality debt (type-aware warnings, dead mocks, test-only patterns) | queued | — |
@@ -259,3 +260,24 @@ Verification for Q3f:
 - `node scripts/check-repository-contracts.mjs --manifests-only` — passed
 - `git diff --check` — passed
 - Commit: `5fd79f6`
+
+### Batch Q3g details
+
+- Cleared 10 `no-unsafe-type-assertion` findings across five client-core utility files:
+  - `packages/client-core/src/codex-client.ts` (5): error code, source-kind array, Codex app-frame payload, JSON decode, and turn-id narrowing.
+  - `packages/client-core/src/codex-subagent.ts` (1): record helper.
+  - `packages/client-core/src/harness-questions.ts` (1): record helper.
+  - `packages/client-core/src/push-target-client.ts` (1): AbortError name check.
+  - `packages/client-core/src/transport-upgrader.ts` (2): timer `unref` checks.
+- Added file-level `no-unsafe-type-assertion` gates for these five files; the remaining client-core files (about 28 assertions) stay in Q3h.
+- Rebuilt and committed `packages/plugin/dist/index.js`.
+
+Verification for Q3g:
+
+- `pnpm --filter './packages/**' -r build` — passed
+- `pnpm --filter '@ds-harness-remote/client-core' test` — 11 files / 144 tests passed
+- `pnpm --filter './packages/plugin' test` — 157 files / 1,941 passed / 11 skipped
+- `pnpm exec oxlint --type-aware --quiet packages apps scripts` — 0 errors / 188 existing warnings
+- `node scripts/check-repository-contracts.mjs --manifests-only` — passed
+- `git diff --check` — passed
+- Commit: `ba172fb`
