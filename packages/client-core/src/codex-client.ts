@@ -1,4 +1,4 @@
-import { imageFrameReceiver, codexImagePath, codexToolImageSources } from '@ds-harness-remote/protocol'
+import { imageFrameReceiver, imageFragmentSchema, codexImagePath, codexToolImageSources } from '@ds-harness-remote/protocol'
 import { codexSubagentActivity } from './codex-subagent.js'
 import { isImageBase64, isInlineImageUrl } from './inline-image.js'
 import type {
@@ -150,7 +150,7 @@ export class CodexRemoteClient {
     if (method === 'dsh/sessionHistory' && this.historyPreview && this.previewSupported) {
       try {return await this.core.rpc('codex.app.call', {method, params, previewHistory: true}, signal)}
       catch (error) {
-        const code = (error as {code?: string})?.code
+        const code = isRecord(error) && typeof error.code === 'string' ? error.code : undefined
         if (code !== 'INVALID_MESSAGE' && code !== 'RESPONSE_TOO_LARGE') throw error
         if (code === 'INVALID_MESSAGE') this.previewSupported = false
       }
@@ -200,9 +200,9 @@ export class CodexRemoteClient {
       return {
         result,
         useStateDbOnly: explicitStateDb ? params.useStateDbOnly === true : withStateDbDefault,
-        sourceKinds: (explicitSourceKinds
-          ? params.sourceKinds
-          : withSourceKindsDefault ? [...CODEX_THREAD_LIST_SOURCE_KINDS] : []) as readonly string[],
+        sourceKinds: explicitSourceKinds
+          ? stringArray(params.sourceKinds)
+          : withSourceKindsDefault ? [...CODEX_THREAD_LIST_SOURCE_KINDS] : [],
       }
     }
     const isFirstPage = params.cursor === undefined || params.cursor === null
@@ -347,7 +347,8 @@ export class CodexRemoteClient {
       }
       if (event.event !== 'codex.app.frame' || !isRecord(event.data.frame)
         || typeof event.data.frame.method !== 'string') return
-      const data = receive(event.data as unknown as CodexAppFrameData)
+      if (!isCodexAppFrameData(event.data)) return
+      const data = receive(event.data)
       if (data) onFrame(data.frame)
     })
     unsubscribeCoreClose = typeof this.core.onClose === 'function'
@@ -445,7 +446,8 @@ export class CodexRemoteClient {
         response.set(chunk, offset)
         offset += chunk.byteLength
       }
-      return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(response)) as unknown
+      const decoded: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(response))
+      return decoded
     } finally {
       if (opened) await this.core.rpc('codex.app.transfer.close', { transferId }).catch(() => undefined)
     }
@@ -857,9 +859,10 @@ export function projectCodexItem(
 }
 
 function projectTurn(turn: Record<string, unknown>, threadId: string): DisplayHistoryItem[] {
-  if (typeof turn.id !== 'string' || !Array.isArray(turn.items)) return []
+  const turnId = turn.id
+  if (typeof turnId !== 'string' || !Array.isArray(turn.items)) return []
   const sessionId = `codex:${threadId}`
-  return turn.items.map((item, index) => projectCodexItem(item, threadId, turn.id as string, sessionId, index))
+  return turn.items.map((item, index) => projectCodexItem(item, threadId, turnId, sessionId, index))
 }
 
 function upsertItems(current: DisplayHistoryItem[], incoming: DisplayHistoryItem[]): DisplayHistoryItem[] {
@@ -1247,4 +1250,20 @@ function createCodexTransferId(): string {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function stringArray(value: unknown): string[] {
+  if (!Array.isArray(value)) return []
+  const result: string[] = []
+  for (const item of value) {
+    if (typeof item !== 'string') return []
+    result.push(item)
+  }
+  return result
+}
+
+function isCodexAppFrameData(value: unknown): value is CodexAppFrameData {
+  if (!isRecord(value) || typeof value.streamId !== 'string' || !isRecord(value.frame)) return false
+  if (typeof value.frame.method !== 'string') return false
+  return value.imageFragment === undefined || imageFragmentSchema.safeParse(value.imageFragment).success
 }

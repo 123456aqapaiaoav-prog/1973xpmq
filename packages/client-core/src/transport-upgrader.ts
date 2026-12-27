@@ -143,7 +143,7 @@ export class ClientLiveTransportUpgrader {
         inFlight,
         new Promise<boolean>(resolve => {
           timer = setTimeout(() => resolve(false), windowMs)
-          ;(timer as { unref?: () => void }).unref?.()
+          if (typeof timer === 'object' && timer !== null && 'unref' in timer && typeof timer.unref === 'function') timer.unref()
         }),
       ])
     } finally {
@@ -385,7 +385,7 @@ async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T
       promise,
       new Promise<T>((_, reject) => {
         timer = setTimeout(() => reject(new Error('Operation timed out.')), timeoutMs)
-        ;(timer as { unref?: () => void }).unref?.()
+        if (typeof timer === 'object' && timer !== null && 'unref' in timer && typeof timer.unref === 'function') timer.unref()
       }),
     ])
   } finally {

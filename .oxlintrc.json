@@ -87,6 +87,11 @@
         "packages/webrtc/src/**/*.ts",
         "packages/p2p/src/**/*.ts",
         "packages/tui-plugin/src/**/*.ts",
+        "packages/client-core/src/codex-client.ts",
+        "packages/client-core/src/codex-subagent.ts",
+        "packages/client-core/src/harness-questions.ts",
+        "packages/client-core/src/push-target-client.ts",
+        "packages/client-core/src/transport-upgrader.ts",
         "apps/browser/src/**/*.ts",
         "apps/server/src/**/*.ts"
       ],
