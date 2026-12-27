@@ -15,13 +15,42 @@ const IDENTITY_KEY = 'dshRemote.identity.v1'
 const CREDENTIALS_KEY = 'dshRemote.credentials.v1'
 const DEFAULT_SERVER_URL = 'https://dsh.r2049.cn'
 
-async function storageGet<T>(key: string): Promise<T | undefined> {
+async function storageGet(key: string): Promise<unknown> {
   const result = await chrome.storage.local.get(key)
-  return result[key] as T | undefined
+  return result[key]
 }
 
 async function storageSet(key: string, value: unknown): Promise<void> {
   await chrome.storage.local.set({ [key]: value })
+}
+
+function parseDeviceIdentity(value: unknown): DeviceIdentity | undefined {
+  if (!isRecord(value)
+    || value.platform !== 'browser'
+    || typeof value.deviceId !== 'string'
+    || typeof value.name !== 'string'
+    || typeof value.publicKey !== 'string') return undefined
+  return { deviceId: value.deviceId, name: value.name, platform: 'browser', publicKey: value.publicKey }
+}
+
+function parseCredentials(value: unknown): Credentials | undefined {
+  if (!isRecord(value)
+    || value.serverUrl !== DEFAULT_SERVER_URL
+    || typeof value.deviceId !== 'string'
+    || typeof value.account !== 'string'
+    || typeof value.accessToken !== 'string'
+    || typeof value.refreshToken !== 'string'
+    || typeof value.accessTokenExpiresAt !== 'number'
+    || typeof value.refreshTokenExpiresAt !== 'number') return undefined
+  return {
+    serverUrl: DEFAULT_SERVER_URL,
+    deviceId: value.deviceId,
+    account: value.account,
+    accessToken: value.accessToken,
+    accessTokenExpiresAt: value.accessTokenExpiresAt,
+    refreshToken: value.refreshToken,
+    refreshTokenExpiresAt: value.refreshTokenExpiresAt,
+  }
 }
 
 class Background {
@@ -199,11 +228,11 @@ class Background {
   }
 
   private async loadIdentity(): Promise<DeviceIdentity> {
-    const stored = await storageGet<string>(IDENTITY_KEY)
-    if (stored !== undefined) {
+    const stored = await storageGet(IDENTITY_KEY)
+    if (typeof stored === 'string') {
       try {
-        const parsed = JSON.parse(stored) as DeviceIdentity
-        if (parsed.platform === 'browser' && typeof parsed.deviceId === 'string' && typeof parsed.publicKey === 'string') return parsed
+        const parsed = parseDeviceIdentity(JSON.parse(stored))
+        if (parsed !== undefined) return parsed
       } catch {
         // Replace malformed local state with a fresh launcher identity.
       }
@@ -220,17 +249,10 @@ class Background {
   }
 
   private async loadCredentials(): Promise<Credentials | undefined> {
-    const stored = await storageGet<string>(CREDENTIALS_KEY)
-    if (stored === undefined) return undefined
+    const stored = await storageGet(CREDENTIALS_KEY)
+    if (typeof stored !== 'string') return undefined
     try {
-      const parsed = JSON.parse(stored) as Credentials
-      return parsed.serverUrl === DEFAULT_SERVER_URL
-        && typeof parsed.deviceId === 'string'
-        && typeof parsed.account === 'string'
-        && typeof parsed.accessToken === 'string'
-        && typeof parsed.refreshToken === 'string'
-        ? parsed
-        : undefined
+      return parseCredentials(JSON.parse(stored))
     } catch {
       return undefined
     }

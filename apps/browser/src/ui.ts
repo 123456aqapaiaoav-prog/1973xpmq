@@ -1,5 +1,5 @@
 import { createIcons, ExternalLink, Laptop, LogOut, RefreshCw, Server, WifiOff } from 'lucide'
-import { emptyState, relativeTime, type AppState } from './common.js'
+import { emptyState, isAppState, isRecord, relativeTime, type AppState } from './common.js'
 
 const lucideIcons = { ExternalLink, Laptop, LogOut, RefreshCw, Server, WifiOff }
 const lucideNames: Record<keyof typeof lucideIcons, string> = {
@@ -16,8 +16,13 @@ function icon(name: keyof typeof lucideIcons, size = 16): string {
 }
 
 async function sendCommand(action: string, payload: Record<string, unknown> = {}): Promise<void> {
-  const response = await chrome.runtime.sendMessage({ type: 'command', action, payload }) as { ok?: unknown; error?: unknown } | undefined
-  if (response?.ok !== true) throw new Error(typeof response?.error === 'string' ? response.error : 'The launcher did not respond. Try again.')
+  const response: unknown = await chrome.runtime.sendMessage({ type: 'command', action, payload })
+  if (!isRecord(response) || response.ok !== true) {
+    const error = isRecord(response) && typeof response.error === 'string'
+      ? response.error
+      : 'The launcher did not respond. Try again.'
+    throw new Error(error)
+  }
 }
 
 export class Ui {
@@ -26,12 +31,12 @@ export class Ui {
 
   async start(): Promise<void> {
     chrome.runtime.onMessage.addListener((message: unknown) => {
-      if (typeof message !== 'object' || message === null || (message as { type?: string }).type !== 'state') return
-      this.state = (message as { state: AppState }).state
+      if (!isRecord(message) || message.type !== 'state' || !isAppState(message.state)) return
+      this.state = message.state
       this.render()
     })
-    const response = await chrome.runtime.sendMessage({ type: 'getState' }).catch(() => undefined)
-    if (response !== undefined && typeof response === 'object' && 'state' in response) this.state = (response as { state: AppState }).state
+    const response: unknown = await chrome.runtime.sendMessage({ type: 'getState' }).catch(() => undefined)
+    if (isRecord(response) && isAppState(response.state)) this.state = response.state
     this.render()
     if (this.state.authorized) void sendCommand('refresh').catch(error => this.showError(error))
     window.setInterval(() => {

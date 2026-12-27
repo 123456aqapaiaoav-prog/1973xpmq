@@ -47,9 +47,9 @@ export class ServerApi {
   async hosts(): Promise<RemoteHost[]> {
     const value = record(await this.request('/api/v1/devices'), 'device list')
     if (!Array.isArray(value.items)) throw new Error('Server returned an invalid device list.')
-    const hosts = value.items.filter(item => isRecord(item) && item.role === 'host' && typeof item.deviceId === 'string')
+    const hosts = value.items.filter(isHostListEntry)
     return Promise.all(hosts.map(async item => {
-      const deviceId = item.deviceId as string
+      const deviceId = item.deviceId
       const presence = await this.presence(deviceId).catch(() => undefined)
       return {
         deviceId,
@@ -112,3 +112,15 @@ function tokenPair(input: unknown): TokenPair {
 }
 function record(value: unknown, label: string): Record<string, unknown> { if (!isRecord(value)) throw new Error(`Server returned an invalid ${label}.`); return value }
 function isRecord(value: unknown): value is Record<string, unknown> { return typeof value === 'object' && value !== null && !Array.isArray(value) }
+
+interface HostListEntry {
+  deviceId: string
+  name?: unknown
+  platform?: unknown
+  lastSeenAt?: unknown
+  harnessVersion?: unknown
+}
+
+function isHostListEntry(value: unknown): value is HostListEntry {
+  return isRecord(value) && value.role === 'host' && typeof value.deviceId === 'string'
+}
