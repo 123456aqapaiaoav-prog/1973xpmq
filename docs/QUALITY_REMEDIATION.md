@@ -51,7 +51,8 @@ Raw type-aware warnings include test doubles, library boundary types and intenti
 | Q3b | JS/TS WebRTC source unsafe type assertions (19) and package gate | completed | `5959f00`; WebRTC/app-core/client-core/plugin tests, Android/iOS checks, full Oxlint 0 errors / 188 existing warnings |
 | Q3c | JS/TS browser source unsafe type assertions (8) and package gate | completed | `f578dbd`; browser check/build/test 4, full Oxlint 0 errors / 188 existing warnings |
 | Q3d | JS/TS server source unsafe type assertions (21) and package gate | completed | `9b374ea`; server check/test 133, full Oxlint 0 errors / 188 existing warnings |
-| Q3e | JS/TS remaining source unsafe type assertions and type-aware unsafe access | queued | — |
+| Q3e | JS/TS p2p source unsafe type assertions (20) and package gate | completed | `1425122`; p2p/webrtc/plugin/app-core tests, full Oxlint 0 errors / 188 existing warnings |
+| Q3f | JS/TS remaining source unsafe type assertions and type-aware unsafe access | queued | — |
 | Q4 | JS/TS file/function size and complexity hotspots | queued | — |
 | Q5 | JS/TS resource lifecycle, `no-await-in-loop`, `no-console`, unused variables, hook dependencies | queued | — |
 | Q6 | JS/TS test-suite quality debt (type-aware warnings, dead mocks, test-only patterns) | queued | — |
@@ -217,3 +218,26 @@ Verification for Q3d:
 - `node scripts/check-repository-contracts.mjs --manifests-only` — passed
 - `git diff --check` — passed
 - Commit: `9b374ea`
+
+### Batch Q3e details
+
+- Cleared all p2p-source `no-unsafe-type-assertion` findings (20 assertion sites) in `packages/p2p/src/rtc-adapter.ts`:
+  - Replaced peer/data-channel handler getter/setter casts with stored callbacks and typed DOM wrappers.
+  - Normalized `createOffer` / `createAnswer`, ICE candidates, data-channel message data, and WebRTC stats instead of asserting raw DOM results.
+  - Replaced `raw.send(data as never)` with branch-specific send calls and `binaryType` with a runtime value check.
+- Added `packages/p2p/tests/rtc-adapter.test.ts` (3 tests) for event normalization, offer/answer, messages, candidates, and stats conversion.
+- Added `packages/p2p/src/**/*.ts` to the per-package `no-unsafe-type-assertion` error gate.
+- Rebuilt and committed `packages/plugin/dist/index.js`.
+
+Verification for Q3e:
+
+- `pnpm --filter './packages/**' -r build` — passed
+- `pnpm --filter './packages/p2p' test` — 8 files / 75 tests passed
+- `pnpm --filter './packages/webrtc' test` — 4 files / 57 tests passed
+- `pnpm --filter '@ds-harness-remote/app-core' check` — passed
+- `pnpm --filter '@ds-harness-remote/app-core' test` — 138 files / 1,228 tests passed
+- `pnpm --filter './packages/plugin' test` — 157 files / 1,941 passed / 11 skipped
+- `pnpm exec oxlint --type-aware --quiet packages apps scripts` — 0 errors / 188 existing warnings
+- `node scripts/check-repository-contracts.mjs --manifests-only` — passed
+- `git diff --check` — passed
+- Commit: `1425122`
