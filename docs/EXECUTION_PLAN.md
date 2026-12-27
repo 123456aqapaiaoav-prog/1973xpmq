@@ -43,7 +43,7 @@
 
 ## Current status
 
-- Latest pushed commit: `9c3d4a7`
+- Latest pushed commit: see `git log -1` on `origin/main` (plan avoids self-referential hashes)
 - Repository working tree: clean
 - Last verified: Windows plugin full suite (152 files / 1909 passed / 11 skipped), protocol (165), Server (133), Android check and production export; SecretStore unit tests (5)
 - Completed tracks: A1 (dependency security), B1 (tunnel golden vectors), C1 (Windows Host lock/identity coverage)
