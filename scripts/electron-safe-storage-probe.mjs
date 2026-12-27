@@ -8,7 +8,8 @@ const out = String(process.env.PROBE_OUT)
 const key = 'ds-harness-remote.credentials.refreshToken.platform-probe'
 const value = 'platform-probe-refresh-value'
 
-app.whenReady().then(async () => {
+async function main() {
+  await app.whenReady()
   const result = {
     electron: process.versions.electron,
     platform: process.platform,
@@ -47,5 +48,17 @@ app.whenReady().then(async () => {
     result.error = String(error && error.stack ? error.stack : error)
   }
   fs.writeFileSync(out, JSON.stringify(result, null, 2))
-  app.quit()
-})
+}
+
+main()
+  .catch((error) => {
+    try {
+      fs.writeFileSync(out, JSON.stringify({ error: String(error && error.stack ? error.stack : error) }, null, 2))
+    } catch (writeError) {
+      process.stderr.write(`${String(writeError)}\n`)
+    }
+    process.exitCode = 1
+  })
+  .finally(() => {
+    app.quit()
+  })
