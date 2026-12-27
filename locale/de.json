@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "DS Harness Remote",
+    "description": "P2P-basierter, Ende-zu-Ende-verschlüsselter Remote-Zugriff auf DeepSeek Harness, CodeX, Claude Code, Pi und weitere Arbeitsbereiche von Web- und Mobilclients.",
+    "detail": "locale/README.de.md"
+  }
+}

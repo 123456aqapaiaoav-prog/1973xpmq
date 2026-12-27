@@ -16,7 +16,6 @@
 - [ ] 核定旧 Harness 的维护期限，维护 peer range、开发基线与实际运行组合；不再按退役 alpha/rc 版本重复列待验收任务。
 - [ ] 当前 Desktop 的侧栏、插件更新页、设置、Remote Header、限时问答/补答与 Mods 回归；带路径前缀代理下验证 SSE 恢复。
 - [ ] 检查 headless / 自定义 profile 缺少 `$events` 时的 Desktop 提示与降级。独立 TUI 包已有服务装配与启动校验；真实审批、全部命令及其他 TUI 版本组合仍需覆盖。
-- [ ] 核查 Harness 新增界面语言的 Remote 文案与 `locale/*.json` 元信息。
 - [ ] 真实 npm 安装下验证本机/远程允许的第三方插件更新、失败回滚及断网后的状态恢复；拥有当前 Remote 的组合包仍不得经远程替换。
 - [ ] 验证 Linux 干净 x64/arm64 安装的 runtime 引导、一次性注册、systemd 启动/重启/自启与客户端在线状态。检查 installer helper 直接 import 时官方 peer 的解析，不以模拟 systemctl 代替实装。
 - [ ] Windows Host 双实例、异常退出锁恢复、身份迁移与权限错误；锁支持范围仍限[接入指南](plugin-integration.md)。

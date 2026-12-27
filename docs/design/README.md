@@ -10,6 +10,7 @@
 | [DSH Web 局域网交接](dsh-web-lan.md) | Noise 发票、Host 局域网直连与 hostc 路由 |
 | [系统凭证存储](credential-storage.md) | Desktop Host 私钥与 refresh token 的 Keychain / Secret Service / DPAPI 迁移设计 |
 | [Noise 安全审查](noise-review.md) | Noise 密钥生命周期、rekey / 最大生命周期与断线清理决策 |
+| [本地化覆盖与回退](localization.md) | Harness 语言、插件 UI 字典和插件市场元数据的映射与回退 |
 
 线协议统一维护在 [protocol.md](../protocol.md)，账号和凭据维护在 [Host 接入指南](../plugin-integration.md)，加密与网络分别见[端到端加密](../end-to-end-encryption.md)和[网络与传输](../network.md)。不在设计目录重复维护同一组协议字段、版本矩阵或测试数量。
 

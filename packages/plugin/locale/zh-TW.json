@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "DS Harness Remote",
+    "description": "以 P2P 網路與端對端加密，從網頁與行動用戶端遠端存取 DeepSeek Harness、CodeX、Claude Code、Pi 等工作區。",
+    "detail": "locale/README.zh-TW.md"
+  }
+}
