@@ -47,7 +47,8 @@ Raw type-aware warnings include test doubles, library boundary types and intenti
 | --- | --- | --- | --- |
 | Q1 | JS/TS source empty catch/block diagnostics: 18 `no-empty` findings in 10 files; enable `eslint/no-empty` gate | completed | `4c1f40a`; app-core check/test, client-core test, plugin test, full Oxlint 0 errors / 188 existing warnings |
 | Q2 | JS/TS source explicit `any`: 47 source + 1 script hit fixed; enable source/script gate (tests temporarily exempt) | completed | `473d946`; build, app-core/client-core/p2p/plugin tests, Android/iOS checks, full Oxlint 0 errors / 188 existing warnings |
-| Q3 | JS/TS unsafe type assertions and type-aware unsafe access (source first) | queued | — |
+| Q3a | JS/TS protocol/crypto source unsafe type assertions (11) and per-package gate | completed | `7060b82`; protocol/crypto/server/plugin/app-core tests, Android/iOS checks, full Oxlint 0 errors / 188 existing warnings |
+| Q3b | JS/TS remaining source unsafe type assertions and type-aware unsafe access | queued | — |
 | Q4 | JS/TS file/function size and complexity hotspots | queued | — |
 | Q5 | JS/TS resource lifecycle, `no-await-in-loop`, `no-console`, unused variables, hook dependencies | queued | — |
 | Q6 | JS/TS test-suite quality debt (type-aware warnings, dead mocks, test-only patterns) | queued | — |
@@ -114,3 +115,33 @@ Verification for Q2:
 - `node scripts/check-repository-contracts.mjs --manifests-only` — passed
 - `git diff --check` — passed
 - Commit: `473d946`
+
+### Batch Q3a details
+
+- Removed unsafe type assertions in:
+  - `packages/protocol/src/base64url.ts`
+  - `packages/protocol/src/binary-workspace-read.ts`
+  - `packages/protocol/src/ice-servers.ts`
+  - `packages/protocol/src/index.ts` (gateway route, Zod schemas, relay payload)
+  - `packages/protocol/src/transport-upgrade.ts`
+  - `packages/crypto/src/node-chacha-poly.ts`
+- Added record guards / typed Zod annotations / runtime `in` checks instead of narrowing casts; replaced the Node process global cast with `Reflect.get` plus a type guard.
+- Added a per-package `no-unsafe-type-assertion` error gate for `packages/protocol/src/**/*.ts` and `packages/crypto/src/**/*.ts`.
+- Rebuilt and committed `packages/plugin/dist/index.js`.
+- Remaining `no-unsafe-type-assertion` and type-aware unsafe access in the rest of the source tree stays in Q3b; this batch is not a claim that the whole type-safety debt is gone.
+
+Verification for Q3a:
+
+- `pnpm --filter './packages/**' -r build` — passed
+- `pnpm --filter '@ds-harness-remote/protocol' test` — 19 files / 166 tests passed
+- `pnpm --filter '@ds-harness-remote/crypto' test` — 5 files / 28 tests passed
+- `pnpm --filter './apps/server' test` — 6 files / 133 tests passed
+- `pnpm --filter '@ds-harness-remote/app-core' check` — passed
+- `pnpm --filter '@ds-harness-remote/app-core' test` — 138 files / 1,228 tests passed
+- `pnpm --filter './packages/plugin' test` — 157 files / 1,941 passed / 11 skipped
+- `pnpm --dir apps/android check` — passed
+- `pnpm --dir apps/ios check` — passed
+- `pnpm exec oxlint --type-aware --quiet packages apps scripts` — 0 errors / 188 existing warnings
+- `node scripts/check-repository-contracts.mjs --manifests-only` — passed
+- `git diff --check` — passed
+- Commit: `7060b82`

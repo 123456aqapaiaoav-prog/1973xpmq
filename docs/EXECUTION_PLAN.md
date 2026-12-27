@@ -73,7 +73,7 @@
 
 - Latest pushed commit: see `git log -1` on `origin/main` (plan avoids self-referential hashes)
 - Repository working tree: clean
-- Last verified: repository contracts (localized metadata), app-core full tests (138 files / 1228 passed), app-core `check`, client-core tests (11 files / 144 passed), p2p tests (7 files / 72 passed), Android and iOS `check`, full Oxlint (0 errors / 188 existing warnings after Q1 `no-empty` and Q2 `no-explicit-any` gates), mobile SecureStore contract tests (5), crypto Noise tests (28), Windows plugin full suite (157 files / 1941 passed / 11 skipped), protocol (166), WebRTC (57), Server (133), Android check and production export; SecretStore unit tests (5); credential secret-store tests (9); identity secret-store tests (7); secret-store provider tests (6); server-credentials tests (16); Windows Electron 45.8.2 real `safeStorage` probe (actual `DSH_REMOTE_SECRET_STORE=auto` provider selection, DPAPI round-trip, cross-restart decrypt, actual `SafeStorageSecretStore`, no plaintext in backing file)
+- Last verified: repository contracts (localized metadata), app-core full tests (138 files / 1228 passed), app-core `check`, client-core tests (11 files / 144 passed), p2p tests (7 files / 72 passed), Android and iOS `check`, full Oxlint (0 errors / 188 existing warnings after Q1 `no-empty`, Q2 `no-explicit-any` and Q3a protocol/crypto `no-unsafe-type-assertion` gates), mobile SecureStore contract tests (5), crypto Noise tests (28), Windows plugin full suite (157 files / 1941 passed / 11 skipped), protocol (166), WebRTC (57), Server (133), Android check and production export; SecretStore unit tests (5); credential secret-store tests (9); identity secret-store tests (7); secret-store provider tests (6); server-credentials tests (16); Windows Electron 45.8.2 real `safeStorage` probe (actual `DSH_REMOTE_SECRET_STORE=auto` provider selection, DPAPI round-trip, cross-restart decrypt, actual `SafeStorageSecretStore`, no plaintext in backing file)
 - Completed tracks: A1 (dependency security), B1 (tunnel golden vectors), C1 (Windows Host lock/identity coverage), D1 (SecretStore wiring, migration, production selection and mobile SecureStore contract), E1 (Noise limits and cleanup), F1 (localization coverage and fallback)
 - Active pair: none
 - Next queued: none; X1–X7 remain blocked; X6 Windows portion validated, macOS/Linux and default enablement remain
@@ -84,4 +84,4 @@
 
 - Active plan: [QUALITY_REMEDIATION.md](QUALITY_REMEDIATION.md)
 - Scope: the Go, JavaScript, Kotlin and Rust quality files.
-- Batch Q1: completed (`4c1f40a`); Batch Q2: completed (`473d946`); Q3 (JS/TS unsafe type assertions) queued.
+- Batch Q1: completed (`4c1f40a`); Batch Q2: completed (`473d946`); Batch Q3a: completed (`7060b82`); Q3b (remaining JS/TS unsafe type assertions) queued.
