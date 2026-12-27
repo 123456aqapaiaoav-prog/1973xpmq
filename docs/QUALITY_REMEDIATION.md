@@ -48,7 +48,8 @@ Raw type-aware warnings include test doubles, library boundary types and intenti
 | Q1 | JS/TS source empty catch/block diagnostics: 18 `no-empty` findings in 10 files; enable `eslint/no-empty` gate | completed | `4c1f40a`; app-core check/test, client-core test, plugin test, full Oxlint 0 errors / 188 existing warnings |
 | Q2 | JS/TS source explicit `any`: 47 source + 1 script hit fixed; enable source/script gate (tests temporarily exempt) | completed | `473d946`; build, app-core/client-core/p2p/plugin tests, Android/iOS checks, full Oxlint 0 errors / 188 existing warnings |
 | Q3a | JS/TS protocol/crypto source unsafe type assertions (11) and per-package gate | completed | `7060b82`; protocol/crypto/server/plugin/app-core tests, Android/iOS checks, full Oxlint 0 errors / 188 existing warnings |
-| Q3b | JS/TS remaining source unsafe type assertions and type-aware unsafe access | queued | — |
+| Q3b | JS/TS WebRTC source unsafe type assertions (19) and package gate | completed | `5959f00`; WebRTC/app-core/client-core/plugin tests, Android/iOS checks, full Oxlint 0 errors / 188 existing warnings |
+| Q3c | JS/TS remaining source unsafe type assertions and type-aware unsafe access | queued | — |
 | Q4 | JS/TS file/function size and complexity hotspots | queued | — |
 | Q5 | JS/TS resource lifecycle, `no-await-in-loop`, `no-console`, unused variables, hook dependencies | queued | — |
 | Q6 | JS/TS test-suite quality debt (type-aware warnings, dead mocks, test-only patterns) | queued | — |
@@ -145,3 +146,30 @@ Verification for Q3a:
 - `node scripts/check-repository-contracts.mjs --manifests-only` — passed
 - `git diff --check` — passed
 - Commit: `7060b82`
+
+### Batch Q3b details
+
+- Cleared all WebRTC source `no-unsafe-type-assertion` findings (19 assertion sites) in:
+  - `packages/webrtc/src/adaptive-transport.ts`
+  - `packages/webrtc/src/index.ts`
+  - `packages/webrtc/src/upgraded-rtc-transport.ts`
+  - `packages/webrtc/src/websocket-backpressure.ts`
+- Replaced frame-payload casts with runtime object guards, explicit field validation, lease acknowledgement validation, and local narrowed values; replaced timer `unref` casts with `'unref' in` checks and used `in` narrowing for the sequenced transport predicate.
+- Added `packages/webrtc/src/**/*.ts` to the per-package `no-unsafe-type-assertion` error gate in `.oxlintrc.json`.
+- Enabling the package gate surfaced assertions that the earlier broad scan had not reported; the per-package gate is authoritative for the WebRTC package.
+- Rebuilt and committed `packages/plugin/dist/index.js`.
+
+Verification for Q3b:
+
+- `pnpm --filter './packages/**' -r build` — passed
+- `pnpm --filter './packages/webrtc' test` — 4 files / 57 tests passed
+- `pnpm --filter '@ds-harness-remote/app-core' check` — passed
+- `pnpm --filter '@ds-harness-remote/app-core' test` — 138 files / 1,228 tests passed
+- `pnpm --filter '@ds-harness-remote/client-core' test` — 11 files / 144 tests passed
+- `pnpm --filter './packages/plugin' test` — 157 files / 1,941 passed / 11 skipped
+- `pnpm --dir apps/android check` — passed
+- `pnpm --dir apps/ios check` — passed
+- `pnpm exec oxlint --type-aware --quiet packages apps scripts` — 0 errors / 188 existing warnings
+- `node scripts/check-repository-contracts.mjs --manifests-only` — passed
+- `git diff --check` — passed
+- Commit: `5959f00`
