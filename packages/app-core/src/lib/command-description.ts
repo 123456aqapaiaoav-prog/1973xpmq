@@ -1,3 +1,7 @@
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
 export function isCommandTool(key: string): boolean {
   const name = key.toLowerCase().split(/[./]/).at(-1)!
   return key === 'codex.command' || name.startsWith('terminal_') || [
@@ -8,8 +12,8 @@ export function isCommandTool(key: string): boolean {
 
 /** Select the first nonblank explanation in backend field priority order. */
 export function commandDescription(input: unknown): string | undefined {
-  if (input === null || typeof input !== 'object' || Array.isArray(input)) return undefined
-  const fields = input as Record<string, unknown>
+  if (!isRecord(input)) return undefined
+  const fields = input
   for (const key of [
     'description', // Harness Bash and Kimi Bash. Also supports Claude Code's Bash input shape.
     'toolSummary', // Native Antigravity (AGY) run_command, alongside CommandLine.

@@ -53,14 +53,14 @@ function sanitizeAttentionItem(item: AttentionItem): AttentionItem {
   return nextTitle === item.sessionTitle ? item : { ...item, sessionTitle: nextTitle }
 }
 
-export function sanitizeAttentionItems(items: readonly AttentionItem[]): AttentionItem[] {
+export function sanitizeAttentionItems(items: AttentionItem[]): AttentionItem[] {
   let changed = false
   const next = items.map(item => {
     const clean = sanitizeAttentionItem(item)
     if (clean !== item) changed = true
     return clean
   })
-  return changed ? next : (items as AttentionItem[])
+  return changed ? next : items
 }
 
 export function trimSnippet(value: unknown, maxChars: number): string | undefined {

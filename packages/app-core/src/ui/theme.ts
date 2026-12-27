@@ -1468,11 +1468,15 @@ export function isChatCodeTheme(value: unknown): value is ChatCodeTheme {
   return value === 'auto' || value === 'dark' || value === 'light'
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
 export function normalizeChatAppearance(raw: unknown): ChatAppearance {
-  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+  if (!isRecord(raw)) {
     return { ...DEFAULT_CHAT_APPEARANCE }
   }
-  const obj = raw as Record<string, unknown>
+  const obj = raw
   return {
     fontScale: isChatFontScale(obj.fontScale) ? obj.fontScale : DEFAULT_CHAT_APPEARANCE.fontScale,
     accent: parseThemePaletteId(obj.accent) ?? DEFAULT_CHAT_APPEARANCE.accent,

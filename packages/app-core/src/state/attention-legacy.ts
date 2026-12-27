@@ -432,7 +432,7 @@ function resolveSessionUpdatedAt(session: RemoteSession, now: number): number {
 function deriveAgentSessionItem(session: RemoteSession, ctx: AgentDerivationContext): AttentionItem | undefined {
   const sessionMessages = ctx.messagesMap[session.sessionId] ?? []
   const isBotSession = (ctx.botIndex?.botSessionIds.has(session.sessionId) ?? false) || session.backend === 'ds-bot'
-  const mapped = isBotSession ? { backend: 'ds-bot' as AttentionBackend } : mapSessionBackend(session.backend)
+  const mapped: { backend: AttentionBackend; acpAdapter?: string } = isBotSession ? { backend: 'ds-bot' } : mapSessionBackend(session.backend)
   const mode = isBotSession ? 'bot' as const : 'agent' as const
   const botSummary = isBotSession && ctx.botIndex !== undefined ? botSessionPreview(ctx.botIndex, session.sessionId) : undefined
 

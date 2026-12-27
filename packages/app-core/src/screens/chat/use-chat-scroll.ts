@@ -37,6 +37,13 @@ const SHORT_TAIL_FILL_DELAY_MS = 180
 const PROGRAMMATIC_SCROLL_GUARD_MS = 180
 const MOMENTUM_START_GRACE_MS = 120
 const MAX_BOTTOM_SETTLE_RETRIES = 3
+
+type ScrollResponder = { scrollToEnd?: (options?: { animated?: boolean }) => void }
+
+function isScrollResponder(value: unknown): value is ScrollResponder {
+  return typeof value === 'object' && value !== null
+    && 'scrollToEnd' in value && typeof value.scrollToEnd === 'function'
+}
 /**
  * Distance from the end that still counts as the real bottom for follow mode.
  * `LATEST_EDGE_PX` is only the "leave the latest turn" threshold (button /
@@ -357,14 +364,14 @@ export function useChatScroll({
     const list = listRef.current
     if (!list) return
     markProgrammaticScroll()
-    const responder = typeof list.getScrollResponder === 'function'
-      ? (list.getScrollResponder() as { scrollToEnd?: (options?: { animated?: boolean }) => void } | null | undefined)
+    const responder: unknown = typeof list.getScrollResponder === 'function'
+      ? list.getScrollResponder()
       : undefined
     // On Android, FlatList.scrollToEnd() relies on VirtualizedList's approximate
     // cell metrics which go stale across reused sessions and unmeasured tails;
     // the underlying ScrollView's scrollToEnd uses the real child height.
-    if (Platform?.OS !== 'ios' && typeof responder?.scrollToEnd === 'function') {
-      responder.scrollToEnd({ animated: false })
+    if (Platform?.OS !== 'ios' && isScrollResponder(responder)) {
+      responder.scrollToEnd?.({ animated: false })
       return
     }
     const measuredContentHeight = contentMeasuredForKeyRef.current === memoryKeyRef.current
@@ -383,8 +390,8 @@ export function useChatScroll({
       })
       return
     }
-    if (typeof responder?.scrollToEnd === 'function') {
-      responder.scrollToEnd({ animated: false })
+    if (isScrollResponder(responder)) {
+      responder.scrollToEnd?.({ animated: false })
       return
     }
     list.scrollToEnd({ animated: false })

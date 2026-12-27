@@ -1,4 +1,8 @@
 /** One-shot admission for the native confirmation -> Session Prompt boundary. */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
 export interface UiActionTicket { readonly id: number }
 
 export class UiActionGuard {
@@ -41,8 +45,8 @@ export function parseUiBridgeMessage(raw: string, token: string): Record<string,
   if (raw.length > 32_768) return undefined
   try {
     const value: unknown = JSON.parse(raw)
-    if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined
-    const message = value as Record<string, unknown>
+    if (!isRecord(value)) return undefined
+    const message = value
     return message.token === token ? message : undefined
   } catch { return undefined }
 }

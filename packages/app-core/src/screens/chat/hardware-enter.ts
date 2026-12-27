@@ -28,10 +28,15 @@ type IosHardwareEnterModule = {
 
 let nextComposerToken = 1
 
+function isAndroidHardwareEnterModule(value: unknown): value is AndroidHardwareEnterModule {
+  return typeof value === 'object' && value !== null
+    && 'setActive' in value && typeof value.setActive === 'function'
+}
+
 function androidHardwareEnterModule(): AndroidHardwareEnterModule | undefined {
   if (Platform.OS !== 'android') return undefined
-  const mod = NativeModules?.DshRemoteHardwareEnter as AndroidHardwareEnterModule | undefined
-  return mod && typeof mod.setActive === 'function' ? mod : undefined
+  const mod: unknown = NativeModules?.DshRemoteHardwareEnter
+  return isAndroidHardwareEnterModule(mod) ? mod : undefined
 }
 
 function iosHardwareEnterModule(): IosHardwareEnterModule | undefined {

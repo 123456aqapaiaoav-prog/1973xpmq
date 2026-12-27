@@ -1,6 +1,10 @@
 export const HANDOFF_COMMENT_PREFIX = '<!-- dsh-handoff:v1 '
 export const HANDOFF_MARKER_PREFIX = '<!-- dsh-handoff:'
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
 export interface SessionHandoffOrigin {
   sourceBackend: string
   targetBackend?: string
@@ -107,8 +111,8 @@ export function parseHandoffPreview(preview: string): HandoffPreviewInfo | undef
   const header = trimmed.slice(HANDOFF_COMMENT_PREFIX.length, 4096).split(/ -->|[\r\n]/u, 1)[0]!
   try {
     const parsed: unknown = JSON.parse(header)
-    if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
-      const record = parsed as Record<string, unknown>
+    if (isRecord(parsed)) {
+      const record = parsed
       const sourceBackend = typeof record.sourceBackend === 'string' && record.sourceBackend.trim()
         ? record.sourceBackend.trim() : undefined
       const targetBackend = typeof record.targetBackend === 'string' && record.targetBackend.trim()

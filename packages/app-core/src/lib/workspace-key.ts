@@ -1,5 +1,9 @@
 import type { AgentBackend, RemoteSession, WorkspaceView } from '../types'
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
 export type AcpManagedBackend = Exclude<AgentBackend, 'harness' | 'codex'>
 
 export interface AcpCatalogFilterOptions {
@@ -64,7 +68,7 @@ export function isDeletedAcpWorkspace(
 }
 
 export function isMissingHostDirectoryError(error: unknown): boolean {
-  return typeof error === 'object' && error !== null && (error as { code?: unknown }).code === 'CURSOR_PATH_NOT_ALLOWED'
+  return isRecord(error) && error.code === 'CURSOR_PATH_NOT_ALLOWED'
 }
 
 export function isAbsoluteHostPath(path: string): boolean {
@@ -94,8 +98,8 @@ export function collectAcpWorkspaceMap(
     if (!workspaces.has(key)) workspaces.set(key, item)
   }
   for (const root of roots) {
-    if (typeof root !== 'object' || root === null || Array.isArray(root)) continue
-    const entry = root as Record<string, unknown>
+    if (!isRecord(root)) continue
+    const entry = root
     if (typeof entry.path !== 'string' || !isAbsoluteHostPath(entry.path)) continue
     const key = normalizeAcpWorkspacePath(entry.path, effectivePlatform)
     if (key !== warmKey && isDeletedAcpWorkspace(options?.deletedKeys, backend, entry.path, effectivePlatform)) continue
