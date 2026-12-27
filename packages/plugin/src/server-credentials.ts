@@ -6,6 +6,7 @@ import { GATEWAY_CACHE_MS, isGatewayOrigin } from '@ds-harness-remote/protocol'
 import { uuidV7 } from './ids.js'
 import { CREDENTIALS_LOCK_DIRECTORY_MESSAGE, CREDENTIALS_LOCK_UNSUPPORTED_MESSAGE, SafeCodedError } from './safe-error.js'
 import type { SecretStore } from './secret-store.js'
+import { getDefaultSecretStore } from './secret-store-provider.js'
 
 const storedCredentialSchema = z.object({
   schemaVersion: z.literal(1),
@@ -70,7 +71,7 @@ export class ServerCredentialStore {
   private readonly secretStore?: SecretStore
 
   constructor(directory: string, options: ServerCredentialStoreOptions = {}) {
-    this.secretStore = options.secretStore
+    this.secretStore = options.secretStore ?? getDefaultSecretStore()
     this.path = join(directory, 'server-credentials.json')
     this.legacyGenerationPath = join(directory, 'authorization-generation.json')
     const coordination = defaultCredentialCoordination(directory)

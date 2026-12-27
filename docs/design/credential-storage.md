@@ -1,6 +1,6 @@
 # 系统凭证存储设计
 
-状态：部分实现；`SecretStore` 抽象、文件/内存实现与 Electron `safeStorage` 适配器已实现；`ServerCredentialStore` 与 `IdentityStore` 已支持可选 SecretStore，refresh token 与 `device.key` 的写入、旧文件迁移、失败回滚和注销/重置清理已实现并有测试。生产 Electron 注入与平台验收仍待完成。Android/iOS 的移动端实现已经使用系统安全存储；本设计重点是 Desktop Host Plugin 的身份私钥与 refresh token。
+状态：代码实现已完成主要部分；`SecretStore` 抽象、文件/内存实现、Electron `safeStorage` 适配器、`ServerCredentialStore` 与 `IdentityStore` 的可选 SecretStore 写入/迁移/回滚/清理均已实现并有测试。Host、TUI 和 CLI 入口已通过 `DSH_REMOTE_SECRET_STORE` 显式选择并注入进程级 SecretStore；默认 `off` 保持现有文件格式。平台验收与默认启用仍待完成。Android/iOS 的移动端实现已经使用系统安全存储；本设计重点是 Desktop Host Plugin 的身份私钥与 refresh token。
 
 ## 现状
 
@@ -76,6 +76,19 @@ CLI、TUI、独立测试和安装器进程没有可靠的系统密钥库注入�
 
 继续使用 `expo-secure-store`。核对 `DeviceIdentity`、`DeviceCredentials`、Server 会话设备 token 都只走 SecureStore；普通文件仅存放可公开的 UI 偏好和缓存。需要防止以后新增字段时把 token 拼进 JSON 文件。
 
+## 生产入口选择
+
+Host 插件 `apply`、TUI `applyTuiHost` 和 CLI `runCli` 在启动时根据 `DSH_REMOTE_SECRET_STORE` 选择进程级默认 SecretStore：
+
+- 未设置、`off`、`0`：保持现有明文文件格式，不迁移；这是默认行为。
+- `file`：使用 `FileSecretStore`，refresh token / 私钥写入独立的 `0600` 文件 store，并在凭证中标记 `secretStorage: 'file'`。
+- `auto`、`1`：优先 Electron `safeStorage`；不可用时使用 `FileSecretStore`，启动日志记录 `kind: 'file'` 的降级状态。
+- `system`、`os`：只允许 Electron `safeStorage`；启动时不可用则失败，不降级到文件。
+
+SecretStore 数据目录默认为 `$DSH_HOME/.ds-harness-remote-secrets`；若 `DSH_REMOTE_STORAGE_HOME` 为绝对路径，则使用其下的 `.ds-harness-remote-secrets`。该目录位于 Remote identity/credential 树之外，不参与旧的存储所有权扫描。启动日志只记录选中的 `kind`，不记录 key、目录、token 或私钥。
+
+平台验收前默认保持 `off`；设置上述变量后，第一次身份读取/创建或凭据刷新锁会触发迁移。迁移失败保留旧文件，不生成新身份，也不覆盖旧 token。
+
 ## 迁移流程
 
 1. 读取现有文件并完成 schema、身份和权限校验。
@@ -114,9 +127,9 @@ CLI、TUI、独立测试和安装器进程没有可靠的系统密钥库注入�
 ## 实施顺序
 
 1. 增加 `SecretStore` 接口和文件/内存实现及单元测试。
-2. 增加 Electron `safeStorage` 适配器与注册选择逻辑。
-3. 已迁移 `server-credentials` 的 refresh token 和 `device.key` 私钥（可选 SecretStore 写入、旧文件迁移、失败回滚和注销/重置清理已实现）；生产注入仍待接入。
-4. 更新 [Host 接入指南](../plugin-integration.md)、[隐私说明](../PRIVACY.md) 和 [TODO](../TODO.md)。
+2. 已增加 Electron `safeStorage` 适配器与 `DSH_REMOTE_SECRET_STORE` 注册选择逻辑；Host、TUI 和 CLI 入口已注入进程级默认 SecretStore。
+3. 已迁移 `server-credentials` 的 refresh token 和 `device.key` 私钥（可选 SecretStore 写入、旧文件迁移、失败回滚和注销/重置清理已实现）；生产入口已接入显式选择，默认 `off`。
+4. 更新 [Host 接入指南](../plugin-integration.md) 和 [TODO](../TODO.md)；浏览器扩展 `docs/PRIVACY.md` 仅覆盖扩展本地存储，不受 Desktop Host 凭证存储设计影响。
 5. 在真实 Windows/macOS/Linux 版本上补平台验收后再默认启用。
 
 本设计不改变现有协议字段、Server origin 隔离、身份恢复流程或移动端 SecureStore 契约。

@@ -23,7 +23,7 @@ export class SecretStoreInvalidError extends SafeCodedError<'SECRET_STORE_INVALI
   }
 }
 
-interface SafeStorageLike {
+export interface SafeStorageLike {
   isEncryptionAvailable(): boolean
   encryptString(plainText: string): Buffer
   decryptString(encrypted: Buffer): string

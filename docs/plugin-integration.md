@@ -390,6 +390,8 @@ Android / Termux 上，若 SELinux 拒绝创建硬链接（`EACCES` 或 `EPERM`�
 其他平台无法创建硬链接时，Plugin 返回 `SERVER_CREDENTIALS_LOCK_UNSUPPORTED`，停止自动重连。若文件系统支持硬链接，检查目录写权限后可手动重连。若 `DSH_HOME` 位于 HMFS/HMDFS 等无法创建硬链接或无法保留 `0600` 文件权限的文件系统，可通过 `DSH_REMOTE_STORAGE_HOME` 给 Remote 单独指定存储位置。
 
 默认凭据根目录为 `$DSH_HOME/ds-harness-remote`（日志前缀统一为 `ds-harness-remote`；自定义 `IdentityStore.directory` 保持原路径）。默认目录迁移与刷新共用凭据树外的 `.ds-harness-remote-migration/` 闸门串行执行：迁移等待活跃刷新并清理死亡 Holder，识别队列写入留下的 `.tmp` 文件（这些文件不授予队列所有权）。迁移前只读全验旧 `remote` 目录白名单、设备公私钥配对、信任指纹与 Server scope 哈希；容忍 `trusted-peers.json.<pid>.<UUIDv7>.tmp` 及普通 `.DS_Store`/`desktop.ini`/`Thumbs.db`，拒绝 `._*`、符号链接、硬链接与未知文件。若目录 `rename` 失败（如权限、占用或跨文件系统），在凭据树外写入 `legacy-root.json` 固定原目录的 `dev/inode` 沿用，禁止合并覆盖或另建替代身份。
+`DSH_REMOTE_SECRET_STORE` 默认未设置/`off`，保持上述文件格式。设置为 `file` 时，refresh token 与 `device.key` 写入 `$DSH_HOME/.ds-harness-remote-secrets`（绝对 `DSH_REMOTE_STORAGE_HOME` 时使用其下）的 0600 文件 store；`auto` 优先 Electron `safeStorage`，不可用时使用该文件 store；`system` 只允许 `safeStorage`，不可用时启动失败。启用后首次读取/创建身份或刷新持锁会执行迁移，旧 `device.key` 在写入并校验新 store 后删除。平台验收前建议保持 `off`。
+
 刷新失败日志只标记 `phase: credential_refresh` 与错误码，不记录响应正文或 token。
 
 设置 `DSH_REMOTE_STORAGE_HOME` 时，使用工作区外、持久的本地目录绝对路径。目录须提前创建，归当前用户所有，POSIX 模式为 `0700`。所在文件系统须支持硬链接（Android 上述场景可用排他创建）、原子重命名和 `0600` 文件权限。Harness 自己的数据仍使用 `DSH_HOME`。

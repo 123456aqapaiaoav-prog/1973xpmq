@@ -30,6 +30,7 @@ import {
   ServerCredentialsInvalidError,
   type ServerCredentials,
 } from './server-credentials.js'
+import { configureDefaultSecretStore } from './secret-store-provider.js'
 // Policy store and command helpers.
 import {
   ModelShareStoreFile,
@@ -91,6 +92,7 @@ export async function runCli(
   args: readonly string[] = process.argv.slice(2),
   dependencies: RemoteCliDependencies = {},
 ): Promise<number> {
+  configureDefaultSecretStore({ env: dependencies.env })
   const runtime = resolveDependencies(dependencies)
   const [command, ...rest] = args
   try {

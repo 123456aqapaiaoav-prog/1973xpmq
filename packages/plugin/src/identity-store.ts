@@ -12,6 +12,7 @@ import { uuidV7 } from './ids.js'
 import { REMOTE_STORAGE_HOME_INVALID_MESSAGE, REMOTE_STORAGE_HOME_MOVE_MESSAGE, SafeCodedError } from './safe-error.js'
 import { type AuthorizationReset, SERVER_CREDENTIALS_QUEUE_MARKER, ServerCredentialStore, ServerCredentialsBusyError, ServerCredentialsLockDirectoryError, assertRefreshQueueIdle, withDefaultCredentialMigrationGate } from './server-credentials.js'
 import type { SecretStore } from './secret-store.js'
+import { getDefaultSecretStore } from './secret-store-provider.js'
 
 const identitySchema = z.object({
   schemaVersion: z.literal(1),
@@ -164,9 +165,9 @@ export class IdentityStore {
 
   constructor(options: IdentityStoreOptions = {}) {
     this.storageDirectory = options.directory ?? join(remoteStorageHome(options), 'ds-harness-remote')
-    this.defaultOptions = options.directory === undefined ? options : undefined
     this.role = options.role
-    this.secretStore = options.secretStore
+    this.secretStore = options.secretStore ?? getDefaultSecretStore()
+    this.defaultOptions = options.directory === undefined ? { ...options, secretStore: this.secretStore } : undefined
   }
 
   async loadOrCreate(deviceName: string): Promise<HostIdentity> {
@@ -514,6 +515,7 @@ export async function resolveExistingDefaultIdentityDirectory(
   options: IdentityStoreOptions = {},
 ): Promise<string> {
   if (options.directory !== undefined) return options.directory
+  const secretStore = options.secretStore ?? getDefaultSecretStore()
   const home = remoteStorageHome(options)
   if ((options.env ?? process.env).DSH_REMOTE_STORAGE_HOME) {
     await validateRemoteStorageHome(home, harnessHome(options))
@@ -529,12 +531,12 @@ export async function resolveExistingDefaultIdentityDirectory(
   if (old !== undefined) {
     if (current !== undefined) {
       if (await isUnownedStorageRoot(source)) {
-        await assertOwnedRemoteStorage(target, { secretStore: options.secretStore })
+        await assertOwnedRemoteStorage(target, { secretStore })
         return target
       }
       throw new IdentityInvalidError('Both Remote storage directories exist; stop all Harness instances and resolve them manually. No credentials were overwritten.', 'STORAGE_CONFLICT')
     }
-    await assertOwnedRemoteStorage(source, { isLegacyRoot: true, secretStore: options.secretStore })
+    await assertOwnedRemoteStorage(source, { isLegacyRoot: true, secretStore })
     if (pin !== undefined) {
       if (pin.dev !== old.dev || pin.ino !== old.ino) {
         throw new IdentityInvalidError('Legacy Remote storage changed after fallback; inspect it before reconnecting.', 'STORAGE_CONFLICT')
@@ -549,7 +551,7 @@ export async function resolveExistingDefaultIdentityDirectory(
     if (current === undefined) {
       throw new IdentityInvalidError('Pinned Remote storage is missing; no replacement identity was created.', 'STORAGE_CONFLICT')
     }
-    await assertOwnedRemoteStorage(target, { secretStore: options.secretStore })
+    await assertOwnedRemoteStorage(target, { secretStore })
   }
   return target
 }
@@ -595,7 +597,7 @@ async function withDefaultStorageTransaction<T>(
   await storageDirectoryStat(lockDirectory)
   await ensureDirectory(lockDirectory)
   return withIdentityLock(lockDirectory, () => withDefaultCredentialMigrationGate(home,
-    () => operation({ source, target, lockDirectory, secretStore: options.secretStore })))
+    () => operation({ source, target, lockDirectory, secretStore: options.secretStore ?? getDefaultSecretStore() })))
 }
 
 async function validateRemoteStorageHome(home: string, originalHome: string): Promise<void> {
@@ -694,13 +696,13 @@ export async function resetDefaultIdentityRoles(
   const resetRolesInRoot = async (root: string): Promise<void> => {
     if (serverUrl === undefined) {
       if (!roles.includes('host')) return
-      const identities = createStore({ directory: root, env: options.env, homeDirectory: options.homeDirectory, role: 'host', secretStore: options.secretStore })
+      const identities = createStore({ directory: root, env: options.env, homeDirectory: options.homeDirectory, role: 'host', secretStore: options.secretStore ?? getDefaultSecretStore() })
       await identities.reset(deviceName, { clearPairingPolicy: true, migrationGateHeld: options.directory === undefined })
       return
     }
     for (const role of roles) {
       const directory = serverStorageDirectory(root, serverUrl, role)
-      const identities = createStore({ directory, env: options.env, homeDirectory: options.homeDirectory, role, secretStore: options.secretStore })
+      const identities = createStore({ directory, env: options.env, homeDirectory: options.homeDirectory, role, secretStore: options.secretStore ?? getDefaultSecretStore() })
       await identities.reset(deviceName, { clearPairingPolicy: true, migrationGateHeld: options.directory === undefined })
     }
   }
@@ -749,7 +751,7 @@ export async function initializeCleanDefaultIdentityDirectory(
       throw new IdentityInvalidError('Pinned Remote storage is missing; no replacement identity was created.', 'STORAGE_CONFLICT')
     }
     if (old !== undefined && !(await isUnownedStorageRoot(paths.source))) {
-      await assertOwnedRemoteStorage(paths.source, { isLegacyRoot: true, secretStore: options.secretStore })
+      await assertOwnedRemoteStorage(paths.source, { isLegacyRoot: true, secretStore: options.secretStore ?? getDefaultSecretStore() })
       throw new IdentityInvalidError(STORAGE_CONFLICT_MESSAGE, 'STORAGE_CONFLICT')
     }
     const role: RemoteDeviceRole = options.role ?? 'host'
@@ -761,7 +763,7 @@ export async function initializeCleanDefaultIdentityDirectory(
       env: options.env,
       homeDirectory: options.homeDirectory,
       role,
-      secretStore: options.secretStore,
+      secretStore: options.secretStore ?? getDefaultSecretStore(),
     }).loadOrCreate(options.deviceName)
     return paths.target
   })
@@ -775,6 +777,7 @@ export async function assertOwnedRemoteStorage(
   root: string,
   options: { isLegacyRoot?: boolean; secretStore?: SecretStore } = {},
 ): Promise<void> {
+  const secretStore = options.secretStore ?? getDefaultSecretStore()
   let failureCode: IdentityErrorCode = 'STORAGE_CONFLICT'
   const rejected = (code: IdentityErrorCode = failureCode, entryNames?: string | readonly string[]) => {
     const list = entryNames === undefined
@@ -862,7 +865,7 @@ export async function assertOwnedRemoteStorage(
     try {
       record = identitySchema.parse(JSON.parse(await readFile(join(directory, 'device.json'), 'utf8')))
       secretBacked = record.secretStorage !== undefined
-      const key = await readPrivateKeyMaterial(directory, record, options.secretStore)
+      const key = await readPrivateKeyMaterial(directory, record, secretStore)
       if (key === undefined) throw new IdentityInvalidError('device identity is incomplete')
       if (generateKeyPair(fromBase64Url(key)).publicKey !== record.publicKey) {
         throw new IdentityInvalidError('device public and private keys do not match')
@@ -889,7 +892,7 @@ export async function assertOwnedRemoteStorage(
       const expectedDeviceId = role === 'client' && typeof raw.deviceId === 'string' && z.string().uuid().safeParse(raw.deviceId).success
         ? raw.deviceId
         : record.deviceId
-      const credentials = await new ServerCredentialStore(directory, { secretStore: options.secretStore }).load(raw.serverUrl, expectedDeviceId)
+      const credentials = await new ServerCredentialStore(directory, { secretStore }).load(raw.serverUrl, expectedDeviceId)
       if (credentials === undefined) throw rejected('IDENTITY_INVALID')
       const origin = new URL(credentials.serverUrl)
       if (!['http:', 'https:'].includes(origin.protocol)) throw rejected('IDENTITY_INVALID')

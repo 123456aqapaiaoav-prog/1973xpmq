@@ -43,6 +43,7 @@ import { BorrowerCoordinator } from './model-share/borrower-coordinator.js'
 import type { ScheduleCreateService } from './harness-remote-bridge.js'
 import { ClientServerApi } from './server-api.js'
 import { ServerCredentialStore } from './server-credentials.js'
+import { configureDefaultSecretStore, getDefaultSecretStore } from './secret-store-provider.js'
 import type { LocalTypertGateway, TypertGatewayLike } from './typert-gateway-contract.js'
 import { subprocessTerminalSpawner, type HostSubprocessLike } from './codex-workspace-bridge.js'
 import { TypertGatewaySwitch } from './typert-gateway-switch.js'
@@ -124,6 +125,7 @@ interface DshWebServerPortLike {
 
 
 export function apply(ctx: Context, entry: EntryConfig | ConfigShape | undefined = undefined): void {
+  configureDefaultSecretStore()
   ctx.inject(['webServer'], observeWebRoutes)
   const readConfig = (): ConfigInput => readEntryConfig(entry)
   const entryId = locateEntryId(ctx)
@@ -212,6 +214,7 @@ export function applyTuiHost(
   ctx: Context,
   entry: EntryConfig | ConfigShape | undefined,
 ): void {
+  configureDefaultSecretStore()
   const readConfig = (): ConfigInput => readEntryConfig(entry)
   const entryId = locateEntryId(ctx)
   ctx.inject(['settings', 'typertGateway'], async runtimeContext => {
@@ -239,6 +242,10 @@ async function activate(
     () => settingsBinding?.get() ?? readConfig(),
     fallbackLogLevel,
   ))
+  const selectedSecretStore = getDefaultSecretStore()
+  if (selectedSecretStore !== undefined) {
+    logger.info('Remote credential storage selected', { kind: selectedSecretStore.kind })
+  }
   let defaultIdentityDirectory = new IdentityStore().directory
   let storageAvailable = false
 

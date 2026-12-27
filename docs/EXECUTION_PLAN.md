@@ -45,8 +45,8 @@
 
 - Latest pushed commit: see `git log -1` on `origin/main` (plan avoids self-referential hashes)
 - Repository working tree: clean
-- Last verified: repository contracts (localized metadata), crypto Noise tests (28), Windows plugin full suite (155 files / 1932 passed / 11 skipped), protocol (166), WebRTC (57), Server (133), Android check and production export; SecretStore unit tests (5); credential secret-store tests (9); identity secret-store tests (7); server-credentials tests (16)
+- Last verified: repository contracts (localized metadata), crypto Noise tests (28), Windows plugin full suite (156 files / 1938 passed / 11 skipped), protocol (166), WebRTC (57), Server (133), Android check and production export; SecretStore unit tests (5); credential secret-store tests (9); identity secret-store tests (7); secret-store provider tests (6); server-credentials tests (16)
 - Completed tracks: A1 (dependency security), B1 (tunnel golden vectors), C1 (Windows Host lock/identity coverage), E1 (Noise limits and cleanup), F1 (localization coverage and fallback)
-- Active pair: D1 (refresh-token and device.key optional SecretStore wiring, migration, rollback and reset/clear implemented; production injection and platform acceptance pending)
-- Next queued: none; D1 production injection and platform acceptance remain
+- Active pair: D1 (refresh-token/device.key SecretStore wiring, migration, rollback, cleanup and `DSH_REMOTE_SECRET_STORE` production entry selection implemented; platform acceptance and default enablement pending)
+- Next queued: none; D1 platform acceptance and default enablement remain
 - Dependency audit: 49 → 13 advisories; remaining high/moderate items are documented upstream blockers (Metro `image-size`, react-native-svg `domutils` / `css-what`, `xcode` `uuid@7`, `glob@13`)
