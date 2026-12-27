@@ -6,20 +6,21 @@ import {
   ATTENTION_SIGNAL_CAPABILITY,
   ICE_PREFETCH_CAPABILITY,
   FAST_LAN_CAPABILITY,
+  connectRequestPayloadSchema,
   createControlFrame,
   decodeControlFrame,
   deviceIdSchema,
+  helloPayloadSchema,
   hostAttentionSignalPayloadSchema,
+  relayPayloadSchema,
+  secureHandshakePayloadSchema,
+  transportSelectedPayloadSchema,
   MAX_CONTROL_FRAME_BYTES,
   MAX_RELAY_FRAME_BYTES,
   SERVER_SHUTDOWN_CLOSE_CODE,
   SERVER_SHUTDOWN_CLOSE_REASON,
   type AttentionDigest,
   type ControlFrame,
-  type HelloPayload,
-  type ConnectRequestPayload,
-  type SecureHandshakePayload,
-  type RelayPayload,
   type TransportSelectedPayload,
 } from '@ds-harness-remote/protocol'
 import { ApiError, Store } from './store.js'
@@ -81,6 +82,15 @@ const SUPPORTED_TRANSPORTS = ['transport.lan', 'transport.p2p', 'transport.turn'
 const TRANSPORT_NAMES = ['lan', 'p2p', 'turn', 'relay'] as const
 type TransportName = (typeof TRANSPORT_NAMES)[number]
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function first<T>(iterator: Iterator<T>): T | undefined {
+  const result = iterator.next()
+  return result.done ? undefined : result.value
+}
+
 const MODERN_HOST_CAPABILITIES = new Set([
   'transport.relay.attach',
   'transport.webrtc.resume.v1',
@@ -125,7 +135,7 @@ function requestPath(rawUrl: string | undefined): string {
 
 function socketAddress(socket: unknown): string | undefined {
   try {
-    const address = (socket as { remoteAddress?: unknown } | null)?.remoteAddress
+    const address = isRecord(socket) ? socket.remoteAddress : undefined
     return typeof address === 'string' && SAFE_ADDRESS.test(address) ? address : undefined
   } catch {
     return undefined
@@ -143,7 +153,8 @@ function errorName(error: unknown): string {
 
 function errorCode(error: unknown): string | undefined {
   try {
-    const code = (error as { code?: unknown } | null | undefined)?.code
+    if (!isRecord(error)) return undefined
+    const code = error.code
     return typeof code === 'string' && SAFE_ERROR_CODE.test(code) ? code : undefined
   } catch {
     return undefined
@@ -307,7 +318,7 @@ export class Gateway {
       this.evictDroppedLink(oldestForHost[0], oldestForHost[1], now)
     }
     while (this.droppedLinks.size >= MAX_DROPPED_LINKS) {
-      const oldest = this.droppedLinks.entries().next().value as [string, DroppedLink] | undefined
+      const oldest = first(this.droppedLinks.entries())
       if (oldest === undefined) break
       this.evictDroppedLink(oldest[0], oldest[1], now)
     }
@@ -321,7 +332,7 @@ export class Gateway {
 
   private isDroppedLinkFrame(peer: Peer, frame: ControlFrame): boolean {
     if (frame.type === 'ping' || frame.type === 'pong' || frame.type === 'connect.request' || frame.type === 'host.attention.signal') return false
-    const p = frame.payload as Record<string, unknown>
+    const p = isRecord(frame.payload) ? frame.payload : {}
     const id = p.connectionId
     if (typeof id !== 'string' || this.links.has(id)) return false
     const now = Date.now()
@@ -389,7 +400,7 @@ export class Gateway {
       this.clientSockets.delete(peer.id)
       this.peers.delete(peer.id)
     } else if (this.peers.get(peer.id) === peer) {
-      const next = sockets.values().next().value as Peer | undefined
+      const next = first(sockets.values())
       if (next) this.peers.set(peer.id, next)
       else this.peers.delete(peer.id)
     }
@@ -563,12 +574,14 @@ export class Gateway {
         if (state === 'awaiting_hello' && (++frames > this.maxFramesPerSec || (bytes += frameBytes) > 16 * MAX_RELAY_FRAME_BYTES)) {
           throw new ApiError('RATE_LIMITED')
         }
-        const envelope = JSON.parse(text) as { v?: unknown }
-        if (envelope && envelope.v !== 1) throw new ApiError('UNSUPPORTED_VERSION')
+        const envelope: unknown = JSON.parse(text)
+        if (!isRecord(envelope) || envelope.v !== 1) throw new ApiError('UNSUPPORTED_VERSION')
         frame = decodeControlFrame(text)
         if (state === 'awaiting_hello') {
           if (frame.type !== 'hello') throw new ApiError('AUTH_REQUIRED')
-          const p = frame.payload as HelloPayload
+          const parsedHello = helloPayloadSchema.safeParse(frame.payload)
+          if (!parsedHello.success) throw new ApiError('AUTH_INVALID')
+          const p = parsedHello.data
           if (!deviceIdSchema.safeParse(p.deviceId).success) throw new ApiError('AUTH_INVALID')
           const device = this.store.authenticate(p.accessToken).descriptor
           if (device.deviceId !== p.deviceId || device.role !== p.role) throw new ApiError('AUTH_INVALID')
@@ -663,7 +676,8 @@ export class Gateway {
           errorName: errorName(error),
         })
         // Valid connection-scoped failures must not close the Host's other clients.
-        const connectionId = (frame?.payload as { connectionId?: unknown } | undefined)?.connectionId
+        const failurePayload = frame?.payload
+        const connectionId = isRecord(failurePayload) ? failurePayload.connectionId : undefined
         if (peer && typeof connectionId === 'string' && code !== 'RATE_LIMITED') {
           const link = this.links.get(connectionId)
           if (link && (link.hostPeer === peer || link.clientPeer === peer)) { this.drop(link, code); return }
@@ -684,7 +698,7 @@ export class Gateway {
     })
   }
   private handle(peer: Peer, frame: ControlFrame): void {
-    const p = frame.payload as Record<string, unknown>
+    const p = isRecord(frame.payload) ? frame.payload : {}
     if (frame.type === 'ping') { this.send(peer, createControlFrame('pong', { nonce: p.nonce })); return }
     if (frame.type === 'pong') {
       const nonce = typeof p.nonce === 'string' ? p.nonce : undefined
@@ -698,7 +712,9 @@ export class Gateway {
       return
     }
     if (frame.type === 'connect.request') {
-      const request = frame.payload as ConnectRequestPayload
+      const parsedRequest = connectRequestPayloadSchema.safeParse(frame.payload)
+      if (!parsedRequest.success) throw new ApiError('INVALID_MESSAGE')
+      const request = parsedRequest.data
       if (peer.role !== 'client') throw new ApiError('MEMBERSHIP_REQUIRED')
       const targetDevice = this.store.getRaw(request.hostDeviceId)
       if (targetDevice && !this.store.membershipFor(peer.id, request.hostDeviceId)) {
@@ -810,11 +826,15 @@ export class Gateway {
       return
     }
     if (frame.type === 'transport.selected') {
-      this.forwardTransportSelected(link, peer, other, frame.payload as TransportSelectedPayload)
+      const parsed = transportSelectedPayloadSchema.safeParse(frame.payload)
+      if (!parsed.success) throw new ApiError('INVALID_MESSAGE')
+      this.forwardTransportSelected(link, peer, other, parsed.data)
       return
     }
     if (frame.type === 'secure.handshake') {
-      const step = (frame.payload as SecureHandshakePayload).step
+      const parsed = secureHandshakePayloadSchema.safeParse(frame.payload)
+      if (!parsed.success) throw new ApiError('INVALID_MESSAGE')
+      const step = parsed.data.step
       if (step === 1 && peer === link.clientPeer && link.stage === 'accepted') link.stage = 'handshake'
       else if (step === 2 && peer === link.hostPeer && link.stage === 'handshake') {
         link.stage = 'ready'
@@ -827,7 +847,9 @@ export class Gateway {
         }
       } else throw new ApiError('INVALID_MESSAGE')
     } else if (frame.type === 'relay') {
-      const counter = (frame.payload as RelayPayload).counter
+      const parsed = relayPayloadSchema.safeParse(frame.payload)
+      if (!parsed.success) throw new ApiError('INVALID_MESSAGE')
+      const counter = parsed.data.counter
       if (link.stage !== 'ready' || counter <= (link.counters.get(peer.id) ?? -1)) throw new ApiError('INVALID_MESSAGE')
       link.counters.set(peer.id, counter)
     } else throw new ApiError('INVALID_MESSAGE')

@@ -38,10 +38,13 @@ function safeErrorName(error: unknown): string {
 
 function safeErrorCode(error: unknown): string | undefined {
   try {
-    const direct = (error as { code?: unknown } | null | undefined)?.code
-    if (typeof direct === 'string' && SAFE_ERROR_CODE.test(direct)) return direct
-    const causeCode = (error as { cause?: { code?: unknown } } | null | undefined)?.cause?.code
-    if (typeof causeCode === 'string' && SAFE_ERROR_CODE.test(causeCode)) return causeCode
+    if (typeof error !== 'object' || error === null) return undefined
+    if ('code' in error && typeof error.code === 'string' && SAFE_ERROR_CODE.test(error.code)) return error.code
+    if ('cause' in error) {
+      const cause = error.cause
+      if (typeof cause === 'object' && cause !== null && 'code' in cause
+        && typeof cause.code === 'string' && SAFE_ERROR_CODE.test(cause.code)) return cause.code
+    }
     return undefined
   } catch {
     return undefined

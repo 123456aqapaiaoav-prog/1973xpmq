@@ -11,6 +11,10 @@ const TOUCH_DEBOUNCE_MS = 250
 const SAFE_ERROR_NAME = /^[A-Za-z][A-Za-z0-9]{0,31}$/
 const SAFE_ERROR_CODE = /^[A-Z0-9_]{1,32}$/
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
 export function redactPersistError(error: unknown): { errorName: string; errorCode?: string } {
   let errorName = 'Error'
   try {
@@ -21,8 +25,10 @@ export function redactPersistError(error: unknown): { errorName: string; errorCo
   }
   let errorCode: string | undefined
   try {
-    const code = (error as { code?: unknown } | null | undefined)?.code
-    if (typeof code === 'string' && SAFE_ERROR_CODE.test(code)) errorCode = code
+    if (isRecord(error) && 'code' in error) {
+      const code = error.code
+      if (typeof code === 'string' && SAFE_ERROR_CODE.test(code)) errorCode = code
+    }
   } catch {
     errorCode = undefined
   }
@@ -96,6 +102,68 @@ export interface PairingSideCredentials {
   inboundOnly: boolean
   pairingRestricted: boolean
   tokens: IssuedTokens
+}
+
+function isIssuedTokens(value: unknown): value is IssuedTokens {
+  return isRecord(value)
+    && typeof value.accessToken === 'string'
+    && typeof value.refreshToken === 'string'
+    && typeof value.accessTokenExpiresAt === 'number'
+    && typeof value.refreshTokenExpiresAt === 'number'
+}
+
+function isPairingDevice(value: unknown): value is PairingDeviceInput {
+  return isRecord(value)
+    && typeof value.deviceId === 'string'
+    && typeof value.name === 'string'
+    && (value.role === 'host' || value.role === 'client')
+    && typeof value.platform === 'string'
+    && typeof value.identityKey === 'string'
+    && (value.clientVersion === null || typeof value.clientVersion === 'string')
+    && (value.harnessVersion === null || typeof value.harnessVersion === 'string')
+}
+
+function isPairingSideCredentials(value: unknown): value is PairingSideCredentials {
+  return isRecord(value)
+    && typeof value.account === 'string'
+    && (value.accountKind === 'standard' || value.accountKind === 'device_only')
+    && isPairingDevice(value.device)
+    && typeof value.inboundOnly === 'boolean'
+    && typeof value.pairingRestricted === 'boolean'
+    && isIssuedTokens(value.tokens)
+}
+
+function isPairingState(value: unknown): value is PairingSession['state'] {
+  return value === 'created'
+    || value === 'claimed'
+    || value === 'approved'
+    || value === 'completed'
+    || value === 'failed'
+    || value === 'cancelled'
+    || value === 'expired'
+}
+
+function isPairingSession(value: unknown): value is PairingSession {
+  if (!isRecord(value)) return false
+  return typeof value.sessionId === 'string'
+    && isPairingState(value.state)
+    && typeof value.createdAt === 'number'
+    && typeof value.expiresAt === 'number'
+    && typeof value.recoverUntil === 'number'
+    && typeof value.serverPrivateKey === 'string'
+    && typeof value.serverPublicKey === 'string'
+    && typeof value.scanSecretHash === 'string'
+    && isPairingDevice(value.host)
+    && (value.mobile === null || isPairingDevice(value.mobile))
+    && (value.claimBodyHash === null || typeof value.claimBodyHash === 'string')
+    && (value.verificationCode === undefined || typeof value.verificationCode === 'string')
+    && typeof value.attemptConsumed === 'boolean'
+    && (value.submissionId === null || typeof value.submissionId === 'string')
+    && (value.confirmBodyHash === null || typeof value.confirmBodyHash === 'string')
+    && (value.failureReason === null || typeof value.failureReason === 'string')
+    && (value.hostCredentials === null || isPairingSideCredentials(value.hostCredentials))
+    && (value.mobileCredentials === null || isPairingSideCredentials(value.mobileCredentials))
+    && (value.membershipId === undefined || typeof value.membershipId === 'string')
 }
 
 export type CompletePairingResult =
@@ -244,8 +312,8 @@ export class Store {
       decipher.setAuthTag(data.subarray(12, 28))
       const plaintext = Buffer.concat([decipher.update(data.subarray(28)), decipher.final()])
       try {
-        const session = JSON.parse(plaintext.toString()) as PairingSession
-        if (session.sessionId !== id) throw new Error('Invalid pairing record')
+        const session: unknown = JSON.parse(plaintext.toString())
+        if (!isPairingSession(session) || session.sessionId !== id) throw new Error('Invalid pairing record')
         return session
       } finally {
         plaintext.fill(0)

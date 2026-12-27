@@ -120,7 +120,8 @@ export function redactSensitive(data: unknown, seen: WeakSet<object> = new WeakS
         break
     }
     if (depth >= MAX_DEPTH) return DEPTH_LIMIT
-    const object = data as object
+    if (typeof data !== 'object') return UNSERIALIZABLE
+    const object = data
     if (seen.has(object)) return CIRCULAR
     seen.add(object)
 
@@ -144,7 +145,7 @@ export function redactSensitive(data: unknown, seen: WeakSet<object> = new WeakS
         result[key] = REDACTED
         continue
       }
-      const value = readSafely(() => (object as Record<string, unknown>)[key], UNSERIALIZABLE)
+      const value: unknown = readSafely(() => Reflect.get(object, key), UNSERIALIZABLE)
       result[key] = redactSensitive(value, seen, depth + 1)
     }
     return result
@@ -173,6 +174,10 @@ function safeLabel(value: unknown, fallback: string): string {
 
 function isLogLevel(value: unknown): value is LogLevel {
   return typeof value === 'string' && Object.prototype.hasOwnProperty.call(LOG_LEVEL_SEVERITY, value)
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 function severityOf(level: string): number {
@@ -215,8 +220,8 @@ export class Logger {
     let cleanMeta: Record<string, unknown> = {}
     try {
       const redacted = meta === undefined ? {} : redactSensitive(meta)
-      cleanMeta = redacted !== null && typeof redacted === 'object' && !Array.isArray(redacted)
-        ? redacted as Record<string, unknown>
+      cleanMeta = isRecord(redacted)
+        ? redacted
         : { value: redacted }
     } catch {
       cleanMeta = { redactionFailed: true }
@@ -259,7 +264,7 @@ export function parseLogLevel(val: string | undefined, fallback: LogLevel = 'inf
   const normalized = val.trim().toLowerCase()
   // hasOwnProperty guards against prototype members ('constructor', '__proto__',
   // 'toString') being accepted as log levels.
-  if (Object.prototype.hasOwnProperty.call(LOG_LEVEL_SEVERITY, normalized)) return normalized as LogLevel
+  if (isLogLevel(normalized)) return normalized
   console.warn(`[config] Invalid DSH_SERVER_LOG_LEVEL. Must be one of ${Object.keys(LOG_LEVEL_SEVERITY).join(', ')}. Falling back to ${effectiveFallback}.`)
   return effectiveFallback
 }

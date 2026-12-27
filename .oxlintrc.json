@@ -85,7 +85,8 @@
         "packages/protocol/src/**/*.ts",
         "packages/crypto/src/**/*.ts",
         "packages/webrtc/src/**/*.ts",
-        "apps/browser/src/**/*.ts"
+        "apps/browser/src/**/*.ts",
+        "apps/server/src/**/*.ts"
       ],
       "rules": {
         "typescript/no-unsafe-type-assertion": "error"
