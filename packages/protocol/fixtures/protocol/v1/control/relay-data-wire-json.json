@@ -1,0 +1,137 @@
+{
+  "name": "relay-data-wire-json",
+  "cases": [
+    {
+      "name": "accept-canonical-relay-data",
+      "operation": "decodeRelayDataFrameWithLimits",
+      "input": {
+        "data": "{\"v\":1,\"id\":\"data-vector-1\",\"timestamp\":1786000000000,\"type\":\"relay\",\"payload\":{\"connectionId\":\"0198abc8-1001-7abc-8123-123456789abc\",\"targetDeviceId\":\"0198abc8-2001-7abc-8123-123456789abc\",\"counter\":0,\"ciphertext\":\"AQ\"}}",
+        "limits": {}
+      },
+      "expect": {
+        "accepted": true
+      }
+    },
+    {
+      "name": "accept-canonical-relay-attach",
+      "operation": "decodeRelayDataFrameWithLimits",
+      "input": {
+        "data": "{\"v\":1,\"id\":\"data-vector-attach\",\"timestamp\":1786000000000,\"type\":\"relay.attach\",\"payload\":{\"connectionId\":\"0198abc8-1001-7abc-8123-123456789abc\",\"deviceId\":\"0198abc8-3001-7abc-8123-123456789abc\",\"peerDeviceId\":\"0198abc8-2001-7abc-8123-123456789abc\",\"ticket\":\"dshrt.payload.signature\"}}",
+        "limits": {}
+      },
+      "expect": {
+        "accepted": true
+      }
+    },
+    {
+      "name": "reject-relay-attach-with-missing-ticket",
+      "operation": "decodeRelayDataFrameWithLimits",
+      "input": {
+        "data": "{\"v\":1,\"id\":\"data-vector-attach\",\"timestamp\":1786000000000,\"type\":\"relay.attach\",\"payload\":{\"connectionId\":\"0198abc8-1001-7abc-8123-123456789abc\",\"deviceId\":\"0198abc8-3001-7abc-8123-123456789abc\",\"peerDeviceId\":\"0198abc8-2001-7abc-8123-123456789abc\"}}",
+        "limits": {}
+      },
+      "expect": {
+        "accepted": false
+      }
+    },
+    {
+      "name": "accept-canonical-relay-ready",
+      "operation": "decodeRelayDataFrameWithLimits",
+      "input": {
+        "data": "{\"v\":1,\"id\":\"data-vector-ready\",\"timestamp\":1786000000000,\"type\":\"relay.ready\",\"payload\":{\"connectionId\":\"0198abc8-1001-7abc-8123-123456789abc\",\"epoch\":1}}",
+        "limits": {}
+      },
+      "expect": {
+        "accepted": true
+      }
+    },
+    {
+      "name": "reject-relay-ready-with-missing-connection-id",
+      "operation": "decodeRelayDataFrameWithLimits",
+      "input": {
+        "data": "{\"v\":1,\"id\":\"data-vector-ready\",\"timestamp\":1786000000000,\"type\":\"relay.ready\",\"payload\":{\"epoch\":1}}",
+        "limits": {}
+      },
+      "expect": {
+        "accepted": false
+      }
+    },
+    {
+      "name": "accept-canonical-relay-detach",
+      "operation": "decodeRelayDataFrameWithLimits",
+      "input": {
+        "data": "{\"v\":1,\"id\":\"data-vector-detach\",\"timestamp\":1786000000000,\"type\":\"relay.detach\",\"payload\":{}}",
+        "limits": {}
+      },
+      "expect": {
+        "accepted": true
+      }
+    },
+    {
+      "name": "reject-unknown-relay-data-type",
+      "operation": "decodeRelayDataFrameWithLimits",
+      "input": {
+        "data": "{\"v\":1,\"id\":\"data-vector-unknown\",\"timestamp\":1786000000000,\"type\":\"relay.unknown\",\"payload\":{}}",
+        "limits": {}
+      },
+      "expect": {
+        "accepted": false
+      }
+    },
+    {
+      "name": "reject-noncanonical-relay-data-ciphertext",
+      "operation": "decodeRelayDataFrameWithLimits",
+      "input": {
+        "data": "{\"v\":1,\"id\":\"data-vector-1\",\"timestamp\":1786000000000,\"type\":\"relay\",\"payload\":{\"connectionId\":\"0198abc8-1001-7abc-8123-123456789abc\",\"targetDeviceId\":\"0198abc8-2001-7abc-8123-123456789abc\",\"counter\":0,\"ciphertext\":\"AR\"}}",
+        "limits": {}
+      },
+      "expect": {
+        "accepted": false
+      }
+    },
+    {
+      "name": "reject-negative-relay-data-counter",
+      "operation": "decodeRelayDataFrameWithLimits",
+      "input": {
+        "data": "{\"v\":1,\"id\":\"data-vector-1\",\"timestamp\":1786000000000,\"type\":\"relay\",\"payload\":{\"connectionId\":\"0198abc8-1001-7abc-8123-123456789abc\",\"targetDeviceId\":\"0198abc8-2001-7abc-8123-123456789abc\",\"counter\":-1,\"ciphertext\":\"AQ\"}}",
+        "limits": {}
+      },
+      "expect": {
+        "accepted": false
+      }
+    },
+    {
+      "name": "reject-duplicate-relay-data-counter",
+      "operation": "decodeRelayDataFrameWithLimits",
+      "input": {
+        "data": "{\"v\":1,\"id\":\"data-vector-1\",\"timestamp\":1786000000000,\"type\":\"relay\",\"payload\":{\"connectionId\":\"0198abc8-1001-7abc-8123-123456789abc\",\"targetDeviceId\":\"0198abc8-2001-7abc-8123-123456789abc\",\"counter\":1,\"counter\":0,\"ciphertext\":\"AQ\"}}",
+        "limits": {}
+      },
+      "expect": {
+        "accepted": false
+      }
+    },
+    {
+      "name": "reject-handshake-on-relay-data-socket",
+      "operation": "decodeRelayDataFrameWithLimits",
+      "input": {
+        "data": "{\"v\":1,\"id\":\"data-vector-1\",\"timestamp\":1786000000000,\"type\":\"secure.handshake\",\"payload\":{\"connectionId\":\"0198abc8-1001-7abc-8123-123456789abc\",\"targetDeviceId\":\"0198abc8-2001-7abc-8123-123456789abc\",\"step\":1,\"data\":\"AQ\"}}",
+        "limits": {}
+      },
+      "expect": {
+        "accepted": false
+      }
+    },
+    {
+      "name": "reject-noncanonical-handshake-data",
+      "operation": "decodeRelayDataFrameWithLimits",
+      "input": {
+        "data": "{\"v\":1,\"id\":\"data-vector-1\",\"timestamp\":1786000000000,\"type\":\"secure.handshake\",\"payload\":{\"connectionId\":\"0198abc8-1001-7abc-8123-123456789abc\",\"targetDeviceId\":\"0198abc8-2001-7abc-8123-123456789abc\",\"step\":1,\"data\":\"AR\"}}",
+        "limits": {}
+      },
+      "expect": {
+        "accepted": false
+      }
+    }
+  ]
+}

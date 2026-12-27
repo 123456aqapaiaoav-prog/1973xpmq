@@ -1,0 +1,197 @@
+{
+  "name": "tunnel-transfer",
+  "cases": [
+    {
+      "name": "accept-transfer-open",
+      "operation": "parseTransferOpen",
+      "input": {
+        "maxBytes": 301989888,
+        "params": {
+          "transferId": "0198abc9-1001-7abc-8123-123456789abc",
+          "totalBytes": 301989888,
+          "totalChunks": 576
+        }
+      },
+      "expect": {
+        "accepted": true
+      }
+    },
+    {
+      "name": "reject-transfer-open-with-zero-total-bytes",
+      "operation": "parseTransferOpen",
+      "input": {
+        "maxBytes": 301989888,
+        "params": {
+          "transferId": "0198abc9-1001-7abc-8123-123456789abc",
+          "totalBytes": 0,
+          "totalChunks": 1
+        }
+      },
+      "expect": {
+        "accepted": false
+      }
+    },
+    {
+      "name": "reject-transfer-open-above-domain-limit",
+      "operation": "parseTransferOpen",
+      "input": {
+        "maxBytes": 301989888,
+        "params": {
+          "transferId": "0198abc9-1001-7abc-8123-123456789abc",
+          "totalBytes": 301989889,
+          "totalChunks": 577
+        }
+      },
+      "expect": {
+        "accepted": false
+      }
+    },
+    {
+      "name": "reject-transfer-open-with-extra-field",
+      "operation": "parseTransferOpen",
+      "input": {
+        "maxBytes": 301989888,
+        "params": {
+          "transferId": "0198abc9-1001-7abc-8123-123456789abc",
+          "totalBytes": 1048576,
+          "totalChunks": 2,
+          "path": "/tmp/escape"
+        }
+      },
+      "expect": {
+        "accepted": false
+      }
+    },
+    {
+      "name": "accept-transfer-chunk-at-base64-limit",
+      "operation": "parseTransferChunk",
+      "input": {
+        "maxBytes": 301989888,
+        "maxChunkBase64Length": 8,
+        "params": {
+          "transferId": "0198abc9-1001-7abc-8123-123456789abc",
+          "index": 0,
+          "data": "AAAAAAAA"
+        }
+      },
+      "expect": {
+        "accepted": true
+      }
+    },
+    {
+      "name": "reject-transfer-chunk-negative-index",
+      "operation": "parseTransferChunk",
+      "input": {
+        "maxBytes": 301989888,
+        "maxChunkBase64Length": 8,
+        "params": {
+          "transferId": "0198abc9-1001-7abc-8123-123456789abc",
+          "index": -1,
+          "data": "AAAAAAAA"
+        }
+      },
+      "expect": {
+        "accepted": false
+      }
+    },
+    {
+      "name": "reject-transfer-chunk-above-base64-limit",
+      "operation": "parseTransferChunk",
+      "input": {
+        "maxBytes": 301989888,
+        "maxChunkBase64Length": 8,
+        "params": {
+          "transferId": "0198abc9-1001-7abc-8123-123456789abc",
+          "index": 0,
+          "data": "AAAAAAAAA"
+        }
+      },
+      "expect": {
+        "accepted": false
+      }
+    },
+    {
+      "name": "reject-transfer-chunk-with-extra-field",
+      "operation": "parseTransferChunk",
+      "input": {
+        "maxBytes": 301989888,
+        "maxChunkBase64Length": 8,
+        "params": {
+          "transferId": "0198abc9-1001-7abc-8123-123456789abc",
+          "index": 0,
+          "data": "AAAAAAAA",
+          "encoding": "base64"
+        }
+      },
+      "expect": {
+        "accepted": false
+      }
+    },
+    {
+      "name": "accept-transfer-read",
+      "operation": "parseTransferRead",
+      "input": {
+        "maxBytes": 301989888,
+        "params": {
+          "transferId": "0198abc9-1001-7abc-8123-123456789abc",
+          "index": 0
+        }
+      },
+      "expect": {
+        "accepted": true
+      }
+    },
+    {
+      "name": "reject-transfer-read-negative-index",
+      "operation": "parseTransferRead",
+      "input": {
+        "maxBytes": 301989888,
+        "params": {
+          "transferId": "0198abc9-1001-7abc-8123-123456789abc",
+          "index": -1
+        }
+      },
+      "expect": {
+        "accepted": false
+      }
+    },
+    {
+      "name": "accept-transfer-id",
+      "operation": "parseTransferId",
+      "input": {
+        "maxBytes": 301989888,
+        "params": {
+          "transferId": "0198abc9-1001-7abc-8123-123456789abc"
+        }
+      },
+      "expect": {
+        "accepted": true
+      }
+    },
+    {
+      "name": "reject-transfer-id-missing-transfer-id",
+      "operation": "parseTransferId",
+      "input": {
+        "maxBytes": 301989888,
+        "params": {}
+      },
+      "expect": {
+        "accepted": false
+      }
+    },
+    {
+      "name": "reject-transfer-id-with-extra-field",
+      "operation": "parseTransferId",
+      "input": {
+        "maxBytes": 301989888,
+        "params": {
+          "transferId": "0198abc9-1001-7abc-8123-123456789abc",
+          "path": "/tmp/escape"
+        }
+      },
+      "expect": {
+        "accepted": false
+      }
+    }
+  ]
+}
