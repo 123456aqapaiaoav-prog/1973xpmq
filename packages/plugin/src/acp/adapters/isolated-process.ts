@@ -10,6 +10,48 @@ import {
   acpHistoryLimitsForBackend,
 } from '../history-events.js'
 
+interface AcpModelOption {
+  modelId: string
+  name: string
+}
+
+interface AcpModeOption {
+  id: string
+  name: string
+  description?: string
+}
+
+interface AcpSessionConfiguration extends Record<string, unknown> {
+  models?: {
+    currentModelId?: string
+    availableModels?: AcpModelOption[]
+  }
+  modes?: {
+    currentModeId?: string
+    availableModes?: AcpModeOption[]
+  }
+  sessionModes?: {
+    currentModeId?: string
+    availableModes?: AcpModeOption[]
+  }
+  sessionModeConfigId?: string
+  configOptions?: unknown
+}
+
+interface AcpOptionValue extends Record<string, unknown> {
+  value: string
+  name: string
+  description?: unknown
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function isOptionValue(value: unknown): value is AcpOptionValue {
+  return isRecord(value) && typeof value.value === 'string' && typeof value.name === 'string'
+}
+
 /** One process per session: Cursor shares model settings within a process; Pi also needs isolated wrappers. */
 export class IsolatedAcpClient implements CursorAcpLike {
   private catalog?: CursorAcpLike
@@ -24,7 +66,7 @@ export class IsolatedAcpClient implements CursorAcpLike {
   private readonly all = new Set<CursorAcpLike>()
   private readonly callbacks = new Map<string, { client: CursorAcpLike; id: string | number }>()
   private nextCallback = 0
-  private readonly configurations = new Map<string, Record<string, any>>()
+  private readonly configurations = new Map<string, AcpSessionConfiguration>()
   private readonly busy = new Set<string>()
   private readonly loading = new Map<string, Promise<unknown>>()
   private readonly historyMetadata = new Map<string, AcpHistoryMetadata>()
@@ -157,7 +199,7 @@ export class IsolatedAcpClient implements CursorAcpLike {
       let boundId = typeof p.sessionId === 'string' ? p.sessionId : undefined
       const queued: CursorAcpInbound[] = []
       let replaying = method === 'session/load'
-      const replayConfiguration: Record<string, any> = {}
+      const replayConfiguration: AcpSessionConfiguration = {}
       const receive = (message: CursorAcpInbound) => {
         // Initial load replays history, not a live turn. Keep only configuration
         // state and reject callbacks before this wrapper has a committed session.
@@ -237,7 +279,7 @@ export class IsolatedAcpClient implements CursorAcpLike {
     if (method === 'dsh/selectModel') {
       if (this.busy.has(id)) throw new CursorAcpError('PROMPT_IN_PROGRESS', `Stop the ${this.label} reply before changing its model.`)
       const config = this.configurations.get(id)!
-      if (!config?.models?.availableModels?.some((item: any) => item.modelId === p.model)) {
+      if (!config?.models?.availableModels?.some(item => item.modelId === p.model)) {
         throw new CursorAcpError('INVALID_MESSAGE', `The ${this.label} model is not available.`)
       }
       this.busy.add(id)
@@ -248,7 +290,7 @@ export class IsolatedAcpClient implements CursorAcpLike {
           if (this.configurations.get(id)?.models?.currentModelId !== p.model) throw new CursorAcpError('ACP_MODEL_NOT_CONFIRMED', `${this.label} did not confirm the model change.`)
         }
         if (p.reasoningEffort !== undefined) {
-          if (!this.configurations.get(id)?.modes?.availableModes?.some((item: any) => item.id === p.reasoningEffort)) throw new CursorAcpError('INVALID_MESSAGE', 'The selected model does not support this thinking level.')
+          if (!this.configurations.get(id)?.modes?.availableModes?.some(item => item.id === p.reasoningEffort)) throw new CursorAcpError('INVALID_MESSAGE', 'The selected model does not support this thinking level.')
           const thinkingResult = await client.call('session/set_config_option', { sessionId: id, configId: 'thought_level', value: p.reasoningEffort })
           this.updateConfiguration(id, { kind: 'notification', method: 'session/update', params: { update: { sessionUpdate: 'config_option_update', configOptions: (thinkingResult as { configOptions?: unknown }).configOptions } } })
           if (this.configurations.get(id)?.modes?.currentModeId !== p.reasoningEffort) throw new CursorAcpError('ACP_MODEL_NOT_CONFIRMED', `${this.label} did not confirm the thinking change.`)
@@ -263,16 +305,22 @@ export class IsolatedAcpClient implements CursorAcpLike {
     }
     return client.call(method, params, timeoutMs)
   }
-  private sessionConfiguration(id: string, result: unknown, replayConfiguration: Record<string, any>) {
-    const config = { ...(result as Record<string, any>) }
+  private sessionConfiguration(id: string, result: unknown, replayConfiguration: AcpSessionConfiguration): AcpSessionConfiguration {
+    const config: AcpSessionConfiguration = isRecord(result) ? { ...result } : {}
     if (config.modes && Array.isArray(config.modes.availableModes) && !config.sessionModes) {
       config.sessionModes = { ...config.modes }
     }
     this.updateConfiguration(id, { kind: 'notification', method: 'session/update', params: {
       update: { sessionUpdate: 'config_option_update', configOptions: config.configOptions },
     } }, config)
-    for (const key of ['models', 'modes', 'sessionModes']) {
-      if (replayConfiguration[key]) config[key] = { ...config[key], ...replayConfiguration[key] }
+    if (replayConfiguration.models !== undefined) {
+      config.models = { ...(config.models ?? {}), ...replayConfiguration.models }
+    }
+    if (replayConfiguration.modes !== undefined) {
+      config.modes = { ...(config.modes ?? {}), ...replayConfiguration.modes }
+    }
+    if (replayConfiguration.sessionModes !== undefined) {
+      config.sessionModes = { ...(config.sessionModes ?? {}), ...replayConfiguration.sessionModes }
     }
     if (typeof replayConfiguration.sessionModeConfigId === 'string') {
       config.sessionModeConfigId = replayConfiguration.sessionModeConfigId
@@ -280,29 +328,32 @@ export class IsolatedAcpClient implements CursorAcpLike {
     return config
   }
 
-  private updateConfiguration(id: string, message: CursorAcpInbound, initial?: Record<string, any>) {
+  private updateConfiguration(id: string, message: CursorAcpInbound, initial?: AcpSessionConfiguration) {
     if (message.method !== 'session/update') return
-    const update = (message.params as { update?: Record<string, any> }).update
+    const update = isRecord(message.params) ? message.params.update : undefined
     const config = initial ?? this.configurations.get(id)
-    if (!update || !config) return
+    if (!isRecord(update) || !config) return
     if (update.sessionUpdate === 'current_mode_update' && typeof update.currentModeId === 'string') {
-      config.modes = { ...config.modes, currentModeId: update.currentModeId }
+      config.modes = { ...(config.modes ?? {}), currentModeId: update.currentModeId }
       if (config.sessionModes) config.sessionModes.currentModeId = update.currentModeId
     }
     if (update.sessionUpdate === 'config_option_update' && Array.isArray(update.configOptions)) {
-      for (const option of update.configOptions) {
-        if (option?.type !== 'select' || !Array.isArray(option.options)) continue
-        const options = option.options.flatMap((item: any) => Array.isArray(item?.options) ? item.options : [item])
-          .filter((item: any) => typeof item?.value === 'string' && typeof item?.name === 'string')
-        if (option.id === 'model') config.models = { currentModelId: option.currentValue,
-          availableModels: options.map((item: any) => ({ modelId: item.value, name: item.name })) }
-        if (option.id === 'thought_level') config.modes = { currentModeId: option.currentValue,
-          availableModes: options.map((item: any) => ({ id: item.value, name: item.name })) }
+      for (const rawOption of update.configOptions) {
+        if (!isRecord(rawOption) || rawOption.type !== 'select') continue
+        const option = rawOption
+        if (!Array.isArray(option.options)) continue
+        const options = option.options.flatMap((item: unknown) => isRecord(item) && Array.isArray(item.options) ? item.options : [item])
+          .filter(isOptionValue)
+        const currentValue = typeof option.currentValue === 'string' ? option.currentValue : undefined
+        if (option.id === 'model') config.models = { currentModelId: currentValue,
+          availableModels: options.map(item => ({ modelId: item.value, name: item.name })) }
+        if (option.id === 'thought_level') config.modes = { currentModeId: currentValue,
+          availableModes: options.map(item => ({ id: item.value, name: item.name })) }
         if (option.id === 'mode' || option.category === 'mode') {
-          config.sessionModeConfigId = option.id
+          if (typeof option.id === 'string') config.sessionModeConfigId = option.id
           config.sessionModes = {
-            currentModeId: option.currentValue,
-            availableModes: options.map((item: any) => ({
+            currentModeId: currentValue,
+            availableModes: options.map(item => ({
               id: item.value,
               name: item.name,
               ...(typeof item.description === 'string' ? { description: item.description } : {}),
@@ -312,11 +363,11 @@ export class IsolatedAcpClient implements CursorAcpLike {
       }
     }
   }
-  private models(config?: Record<string, any>) {
+  private models(config?: AcpSessionConfiguration) {
     const modes = config?.modes
     return { current: { provider: 'pi', model: config?.models?.currentModelId ?? '', reasoningEffort: modes?.currentModeId },
-      routable: true, failures: [], groups: [{ id: 'pi', name: `${this.label}`, models: (config?.models?.availableModels ?? []).map((model: any) => ({
-        id: model.modelId, name: model.name, ...(modes?.availableModes?.length ? { reasoning: { efforts: modes.availableModes.map((mode: any) => ({ id: mode.id, name: mode.name })), defaultEffort: modes.currentModeId } } : {}),
+      routable: true, failures: [], groups: [{ id: 'pi', name: `${this.label}`, models: (config?.models?.availableModels ?? []).map(model => ({
+        id: model.modelId, name: model.name, ...(modes?.availableModes?.length ? { reasoning: { efforts: modes.availableModes.map(mode => ({ id: mode.id, name: mode.name })), defaultEffort: modes.currentModeId } } : {}),
       })) }] }
   }
 
@@ -426,7 +477,7 @@ export class IsolatedAcpClient implements CursorAcpLike {
       }
       const reader = client
       const stopReader = currentStop!
-      const replayConfiguration: Record<string, any> = {}
+      const replayConfiguration: AcpSessionConfiguration = {}
       unsubscribe = reader.onInbound(message => {
         if (message.kind === 'request') {
           void reader.respondError(message.id, -32601, 'History reader does not support requests.').catch(() => undefined)

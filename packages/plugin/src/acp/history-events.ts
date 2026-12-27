@@ -6,6 +6,21 @@ import { piToolResult } from './pi-tool-result.js'
 
 type Block = Record<string, unknown>
 
+interface AcpHistoryUpdate extends Record<string, unknown> {
+  sessionUpdate?: unknown
+  content?: unknown
+  text?: unknown
+  messageId?: unknown
+  toolCallId?: unknown
+  callId?: unknown
+  title?: unknown
+  name?: unknown
+  rawInput?: unknown
+  args?: unknown
+  rawOutput?: unknown
+  status?: unknown
+}
+
 interface Tool {
   id: string
   /** ACP `title` (or legacy `name`): the user-facing call label. */
@@ -139,7 +154,7 @@ export class AcpHistoryAccumulator {
   push(message: CursorAcpInbound): boolean {
     if (this.overflowed) return false
     if (this.reachedPageEnd) return true
-    const params = message.params as { sessionId?: string; update?: Record<string, any> } | undefined
+    const params = message.params as { sessionId?: string; update?: AcpHistoryUpdate } | undefined
     if (message.kind !== 'notification' || message.method !== 'session/update' || params?.sessionId !== this.sessionId) {
       return true
     }

@@ -32,6 +32,10 @@ const results: unknown[] = []
 let productionRouter: RpcRouter | undefined
 const productionConnectionId=`production-${randomBytes(12).toString('hex')}`
 type BenchChannel = {binaryType:string;send(data:ArrayBuffer):void;onmessage:((event:{data:ArrayBuffer|string})=>void)|null;close():void}
+interface BenchRequestParams extends Record<string, unknown> {
+  uploadId: string
+  totalBytes: number
+}
 function attachSession(publicKey: string) {
   const upload = new WorkspaceUploadHost(async session => session === 'bench' ? root : undefined, 120000, () => 'LAN'); uploads.push(upload)
   const noise = new NoiseIkSession({role:'responder', localPrivateKey:identity.privateKey,localPublicKey:identity.publicKey,remotePublicKey:publicKey,prologue:new TextEncoder().encode('dsh-isolated-bench-v1')})
@@ -75,7 +79,7 @@ function attachSession(publicKey: string) {
       return
      }
      const plain = secureIn.decode(decrypted); if(!plain) return
-     const message = decodeMessage(plain), payload = message.payload as {method:string;params:any}
+     const message = decodeMessage(plain), payload = message.payload as {method:string;params:BenchRequestParams}
      if(message.type !== 'rpc.request') throw new Error('Expected request')
      void (async () => {
       try {

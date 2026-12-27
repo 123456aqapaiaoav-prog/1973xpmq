@@ -486,7 +486,7 @@ function toolScope(endpoint: string, args: Record<string, unknown>): unknown {
   }
   return session
 }
-function isRecord(value: unknown): value is Record<string, any> { return typeof value === 'object' && value !== null && !Array.isArray(value) }
+function isRecord(value: unknown): value is Record<string, unknown> { return typeof value === 'object' && value !== null && !Array.isArray(value) }
 function byteOrLineRange(args: Record<string, unknown>): Record<string, unknown> {
   const options = isRecord(args.options) ? args.options : undefined
   if (options !== undefined && isRecord(options.range)) return options.range

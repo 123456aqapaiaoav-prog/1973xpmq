@@ -28,6 +28,7 @@
         }
       }
     ],
+    "typescript/no-explicit-any": "error",
     "eslint/no-unused-vars": [
       "warn",
       {
@@ -67,6 +68,16 @@
       "rules": {
         "react/rules-of-hooks": "off",
         "typescript/no-misused-promises": "off"
+      }
+    },
+    {
+      "files": [
+        "**/tests/**",
+        "**/*.test.ts",
+        "**/*.test.tsx"
+      ],
+      "rules": {
+        "typescript/no-explicit-any": "off"
       }
     }
   ]

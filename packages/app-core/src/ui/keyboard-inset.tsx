@@ -2,6 +2,9 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { Animated, AppState, Keyboard, LayoutAnimation, NativeEventEmitter, NativeModules, Platform, useWindowDimensions, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+type LayoutAnimationType = (typeof LayoutAnimation.Types)[keyof typeof LayoutAnimation.Types]
+const LAYOUT_ANIMATION_TYPES: Record<string, LayoutAnimationType> = LayoutAnimation.Types
+
 const KeyboardInsetActiveContext = createContext(false)
 
 type KeyboardInsetsNativeModule = {
@@ -132,7 +135,7 @@ function FallbackKeyboardInset({ children }: { children: ReactNode }) {
       const willShow = Keyboard.addListener('keyboardWillShow', (event: { duration?: number; easing?: string; endCoordinates: { screenY: number } }) => {
         const duration = event.duration ?? 250
         if (duration > 0) {
-          const animationType = ((event.easing ? (LayoutAnimation.Types as Record<string, any>)[event.easing] : undefined) ?? LayoutAnimation.Types.keyboard)
+          const animationType = (event.easing ? LAYOUT_ANIMATION_TYPES[event.easing] : undefined) ?? LayoutAnimation.Types.keyboard
           LayoutAnimation.configureNext(
             LayoutAnimation.create(
               duration,
@@ -146,7 +149,7 @@ function FallbackKeyboardInset({ children }: { children: ReactNode }) {
       const willHide = Keyboard.addListener('keyboardWillHide', (event: { duration?: number; easing?: string }) => {
         const duration = event.duration ?? 250
         if (duration > 0) {
-          const animationType = ((event.easing ? (LayoutAnimation.Types as Record<string, any>)[event.easing] : undefined) ?? LayoutAnimation.Types.keyboard)
+          const animationType = (event.easing ? LAYOUT_ANIMATION_TYPES[event.easing] : undefined) ?? LayoutAnimation.Types.keyboard
           LayoutAnimation.configureNext(
             LayoutAnimation.create(
               duration,

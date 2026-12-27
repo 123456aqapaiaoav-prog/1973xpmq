@@ -6,13 +6,42 @@ import { deriveLegacyAttentionItems, useAttentionStore } from '../state/attentio
 import { isBareSessionId } from '../state/attention-text'
 import { useBotTeamStore } from '../state/bot-store'
 import { useAppStore } from '../state/store'
-import type { AgentBackend } from '../types'
+import type { AgentBackend, ChatItem, RemoteSession } from '../types'
 import { browseKey, browseScope, getHandoffOrigin, useBrowseMemory, updateBrowseEntry, saveBrowseCatalog, browsePreference, flushBrowseMemory } from './browse-memory'
 import { foregroundService } from './foreground-service'
 import { createLiveSurfaceController } from './live-surface'
 
-function isItemWaitingInput(session: { backend?: AgentBackend }, item: any): boolean {
-  if (!item || item.outcome !== undefined) return false
+interface LiveTaskMessage {
+  id?: string
+  kind?: string
+  role?: string
+  text?: string
+  outcome?: unknown
+  frameRpcId?: string
+  questionState?: string
+  turnEnd?: unknown
+  turn?: string
+  state?: string
+  toolKey?: string
+  streaming?: boolean
+  streamingPhase?: string
+}
+
+interface LiveTaskSession extends Partial<RemoteSession> {
+  sessionId: string
+}
+
+interface LiveTaskEvaluationState {
+  selectedDevice?: { deviceId: string }
+  connection: { phase: string }
+  sessions: LiveTaskSession[]
+  sessionLifecycles?: Record<string, { running?: boolean; startedAt?: number; turn?: string }>
+  messages?: Record<string, LiveTaskMessage[]>
+  selectedSession?: { sessionId: string }
+}
+
+function isItemWaitingInput(session: { backend?: AgentBackend }, item: LiveTaskMessage): boolean {
+  if (item.outcome !== undefined) return false
   if (item.kind === 'approval') {
     return session.backend === 'codex'
       || isAcpManagedBackend(session.backend)
@@ -54,23 +83,14 @@ export interface LiveTaskSummary {
   countText: string
 }
 
-interface LiveTaskEvaluationState {
-  selectedDevice?: { deviceId: string }
-  connection: { phase: string }
-  sessions: any[]
-  sessionLifecycles?: Record<string, any>
-  messages?: Record<string, any[]>
-  selectedSession?: { sessionId: string }
-}
-
 function taskPhase(state: LiveTaskEvaluationState, session: { sessionId: string; backend?: AgentBackend }) {
   const lifecycle = state.sessionLifecycles?.[session.sessionId]
   const sessionMessages = state.messages?.[session.sessionId] ?? []
-  const pending = sessionMessages.find((item: any) => isItemWaitingInput(session, item))
-  const current = sessionMessages.filter((item: any) => !item.turnEnd
+  const pending = sessionMessages.find(item => isItemWaitingInput(session, item))
+  const current = sessionMessages.filter(item => !item.turnEnd
     && (lifecycle?.turn === undefined || item.turn === lifecycle.turn))
-  const tool = current.reverse().find((item: any) => item.kind === 'tool' && item.state === 'running')
-  const thinking = current.some((item: any) => item.kind === 'message' && item.streaming && item.streamingPhase === 'reasoning')
+  const tool = current.reverse().find(item => item.kind === 'tool' && item.state === 'running')
+  const thinking = current.some(item => item.kind === 'message' && item.streaming && item.streamingPhase === 'reasoning')
   const collaborating = state.sessions.some(child => child.parentSessionId === session.sessionId
     && (state.sessionLifecycles?.[child.sessionId]?.running ?? child.running))
   const labels = strings.comfort
@@ -80,7 +100,8 @@ function taskPhase(state: LiveTaskEvaluationState, session: { sessionId: string;
   else if (collaborating || tool?.toolKey === 'codex.subagent') statusText = labels.liveTaskCollaboration
   else if (tool) statusText = labels.liveTaskTool
   else if (thinking) statusText = labels.liveTaskThinking
-  return { statusText, isWaitingInput: Boolean(pending), startedAtMs: lifecycle?.running && lifecycle.startedAt > 0 ? lifecycle.startedAt : 0 }
+  const startedAt = lifecycle?.startedAt ?? 0
+  return { statusText, isWaitingInput: Boolean(pending), startedAtMs: lifecycle?.running && startedAt > 0 ? startedAt : 0 }
 }
 
 export function pickActiveLiveTask(state: LiveTaskEvaluationState): LiveTaskSummary | undefined {
@@ -93,7 +114,7 @@ export function pickActiveLiveTask(state: LiveTaskEvaluationState): LiveTaskSumm
   const messagesMap = state.messages ?? {}
 
   const candidates: {
-    session: any
+    session: LiveTaskSession
     isWaitingInput: boolean
     active: boolean
     isSelected: boolean
@@ -104,7 +125,7 @@ export function pickActiveLiveTask(state: LiveTaskEvaluationState): LiveTaskSumm
     if (!session || typeof session.sessionId !== 'string') continue
     const active = Boolean(lifecycles[session.sessionId]?.running ?? session.running)
     const sessionMessages = messagesMap[session.sessionId] ?? []
-    const isWaitingInput = sessionMessages.some((item: any) => isItemWaitingInput(session, item))
+    const isWaitingInput = sessionMessages.some(item => isItemWaitingInput(session, item))
 
     if (active || isWaitingInput) {
       candidates.push({
@@ -136,7 +157,7 @@ export function pickActiveLiveTask(state: LiveTaskEvaluationState): LiveTaskSumm
   const sessionMessages = messagesMap[top.session.sessionId] ?? []
   let summary = ''
   for (let index = sessionMessages.length - 1; index >= 0; index -= 1) {
-    const item: any = sessionMessages[index]
+    const item = sessionMessages[index]
     if (item?.kind === 'message' && item.role === 'assistant' && typeof item.text === 'string' && item.text.trim().length > 0) {
       summary = item.text.trim()
       break
@@ -157,14 +178,18 @@ export function pickActiveLiveTask(state: LiveTaskEvaluationState): LiveTaskSumm
     ? undefined
     : browseScope({ config: storeState.config, selectedDevice: scopeDevice })
   const storedOrigin = originScope === undefined ? undefined : getHandoffOrigin(originScope, top.session.sessionId)
+  // Store snapshots carry full records; lightweight notification fixtures use
+  // structural partials. The casts are limited to read-only title helpers.
+  const fullSession = top.session as RemoteSession
+  const fullSessionMessages = sessionMessages as unknown as readonly ChatItem[]
   const resolvedTitle = resolveSessionDisplayTitle(
-    top.session,
+    fullSession,
     storedOrigin,
-    sessionMessages,
+    fullSessionMessages,
   )
   const rosterTitle = resolvedTitle && resolvedTitle.length > 0 && !isBareSessionId(resolvedTitle, top.session.sessionId)
     ? undefined
-    : resolveSubagentRosterTitle(top.session, state.sessions)
+    : resolveSubagentRosterTitle(fullSession, state.sessions as readonly RemoteSession[])
   const title = resolvedTitle && resolvedTitle.length > 0 && !isBareSessionId(resolvedTitle, top.session.sessionId)
     ? resolvedTitle
     : rosterTitle ?? strings.comfort.liveTaskDefaultTitle

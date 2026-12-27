@@ -111,12 +111,10 @@ export function browserRtcFactory(options: { sendBinary?: RtcBinarySender } = {}
   const binarySender = options.sendBinary
   return {
     create(configuration) {
-      // `any` keeps the DOM handler `this`/event typing out of the adapter.
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const raw = new RTCPeerConnection({
         iceServers: configuration.iceServers,
         iceTransportPolicy: configuration.iceTransportPolicy,
-      }) as any
+      })
       return {
         get connectionState(): string { return raw.connectionState as string },
         get iceConnectionState(): string { return raw.iceConnectionState as string },
@@ -130,15 +128,15 @@ export function browserRtcFactory(options: { sendBinary?: RtcBinarySender } = {}
         get onicegatheringstatechange() { return raw.onicegatheringstatechange as (() => void) | null },
         set onicecandidate(value) { raw.onicecandidate = value },
         get onicecandidate() { return raw.onicecandidate as ((event: { candidate: RtcIceCandidateInit | null }) => void) | null },
-        set ondatachannel(value) { raw.ondatachannel = value },
+        set ondatachannel(value) { raw.ondatachannel = value as unknown as RTCPeerConnection['ondatachannel'] },
         get ondatachannel() { return raw.ondatachannel as ((event: { channel: RtcDataChannel }) => void) | null },
         createDataChannel(label, options) { return adaptDataChannel(raw.createDataChannel(label, options), binarySender) },
-        createOffer() { return raw.createOffer() },
-        createAnswer() { return raw.createAnswer() },
+        createOffer() { return raw.createOffer() as unknown as Promise<RtcSessionDescriptionInit> },
+        createAnswer() { return raw.createAnswer() as unknown as Promise<RtcSessionDescriptionInit> },
         setLocalDescription(description) { return raw.setLocalDescription(description) },
         setRemoteDescription(description) { return raw.setRemoteDescription(description) },
         addIceCandidate(candidate) { return raw.addIceCandidate(candidate) },
-        async getStats() { return await raw.getStats() },
+        async getStats() { return await raw.getStats() as unknown as RtcStats },
         close() { raw.close() },
       }
     },

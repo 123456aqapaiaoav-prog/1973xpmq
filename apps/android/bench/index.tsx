@@ -15,10 +15,50 @@ import { RtcChunkCodec } from '../../../packages/webrtc/src/rtc-chunking'
 import { encodeBulkFrame, BULK_DATA_BYTES } from '../../../scripts/transport-bench/stream-codec'
 import { nativeChaChaDecryptor, nativeChaChaEncryptor } from '@ds-harness-remote/app-core/services/native-chacha-poly'
 import { createNativeRtcSender } from '@ds-harness-remote/app-core/services/native-rtc-binary'
+import type { RemoteDevice } from '@ds-harness-remote/app-core/types'
+import type { AdaptiveConnectionDetails } from '@ds-harness-remote/webrtc'
+
+interface BenchConfig {
+  production?: boolean
+  publicKey: string
+  size: number
+  sha256?: string
+  transport?: string
+  wsUrl?: string
+  nativeSocket?: boolean
+  largeRtcFrames?: boolean
+  experiment?: boolean
+  lanAddress?: string
+}
+
+interface KeepAwakeModule {
+  activate(tag: string): Promise<void>
+  deactivate(tag: string): Promise<void>
+}
+
+type NativeRtcModule = NonNullable<Parameters<typeof createNativeRtcSender>[0]>
+
+interface BenchChannel {
+  binaryType: string
+  bufferedAmount: number
+  onopen: (() => void) | null
+  onerror: (() => void) | null
+  onclose: (() => void) | null
+  onmessage: ((event: { data: ArrayBuffer | string }) => void) | null
+  send(data: ArrayBuffer): void
+  close(): void
+}
+
+interface BenchPayload {
+  requestId?: string
+  message?: string
+  code?: string
+  result?: { receivedBytes?: unknown }
+}
 
 registerGlobals()
 const url = process.env.EXPO_PUBLIC_DSH_BENCH_URL!
-const awake = requireOptionalNativeModule<any>('ExpoKeepAwake')
+const awake = requireOptionalNativeModule<KeepAwakeModule>('ExpoKeepAwake')
 const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 async function run(log: (line: string) => void) {
  if (!url) throw new Error('EXPO_PUBLIC_DSH_BENCH_URL required')
@@ -32,7 +72,7 @@ async function run(log: (line: string) => void) {
  const file = new File(Paths.cache, 'dsh-isolated-bench.bin')
  const pc = new RTCPeerConnection({iceServers:[]})
  const identity = generateKeyPair()
- const config = await (await fetch(`${url}/config`)).json()
+ const config = await (await fetch(`${url}/config`)).json() as BenchConfig
  if(config.production) {
   let active=true
   let routes:LanUploadRoutes | undefined
@@ -43,12 +83,12 @@ async function run(log: (line: string) => void) {
    const control={rpc:async<T=unknown>(method:string,params:unknown,signal?:AbortSignal):Promise<T>=>{
     if(method.startsWith('workspace.upload.') && method!=='workspace.upload.lan.open') throw new Error('Production benchmark unexpectedly fell back to the control path')
     const result=await fetch(`${url}/production/rpc`,{method:'POST',signal,headers:{'Content-Type':'application/json'},body:JSON.stringify({data:bytesToBase64(encodeMessage(createRpcRequest(method as RpcMethod,params)))})})
-    const response=decodeMessage(fromBase64Url((await result.json()).data)),payload=response.payload as any
+    const response=decodeMessage(fromBase64Url((await result.json()).data)),payload=response.payload as BenchPayload
     if(response.type==='rpc.error') throw Object.assign(new Error(payload.message),{code:payload.code})
     return payload.result as T
    }}
-   routes=new LanUploadRoutes({control,identity:{...identity,deviceId:'fixture-phone',name:'fixture',platform:'android'},host:{identityKey:config.publicKey} as any,sender,
-    current:()=>active,mode:()=> 'LAN',connectionId:()=>connectionId,details:async()=>({webRtc:{mode:'LAN',remoteAddress:config.lanAddress}} as any)})
+   routes=new LanUploadRoutes({control,identity:{...identity,deviceId:'fixture-phone',name:'fixture',platform:'android'},host:{deviceId:'bench-host',name:'bench-host',platform:'android',identityKey:config.publicKey,membershipId:'bench',online:true,trusted:true} satisfies RemoteDevice,sender,
+    current:()=>active,mode:()=> 'LAN',connectionId:()=>connectionId,details:async()=>({webRtc:{mode:'LAN',remoteAddress:config.lanAddress}} as unknown as AdaptiveConnectionDetails)})
    const manager=routes
    const rpc=Object.assign((method:string,params:unknown,signal?:AbortSignal)=>manager.rpc(method,params,signal),{supportsBinaryUpload:true})
    if(file.exists) file.delete()
@@ -69,15 +109,15 @@ async function run(log: (line: string) => void) {
  }
  const cipher = nativeChaChaEncryptor()
  const decryptCipher = nativeChaChaDecryptor()
- const nativeSend = createNativeRtcSender(requireOptionalNativeModule<any>('RemoteWebRtcBinary') ?? undefined)
+ const nativeSend = createNativeRtcSender(requireOptionalNativeModule<NativeRtcModule>('RemoteWebRtcBinary') ?? undefined)
  const noise = new NoiseIkSession({role:'initiator',localPrivateKey:identity.privateKey,localPublicKey:identity.publicKey,remotePublicKey:config.publicKey,prologue:new TextEncoder().encode('dsh-isolated-bench-v1'),encryptChaChaPoly:cipher,decryptChaChaPoly:decryptCipher})
  const websocket=config.transport === 'websocket'
- const channel: any = websocket ? new WebSocket(`${config.wsUrl}/${identity.publicKey}`) : pc.createDataChannel('bench',{ordered:true})
+ const channel = (websocket ? new WebSocket(`${config.wsUrl}/${identity.publicKey}`) : pc.createDataChannel('bench',{ordered:true})) as unknown as BenchChannel
  const nativeSocket = websocket && config.nativeSocket ? nativeWebSocketSender() : undefined
  if(websocket && config.nativeSocket && !nativeSocket) throw new Error('Native WebSocket benchmark bridge unavailable')
  channel.binaryType = 'arraybuffer'
  const rtcOut = new RtcChunkCodec(), rtcIn = new RtcChunkCodec(), secureOut = new SecureMessageCodec(), secureIn = new SecureMessageCodec()
- const waiting = new Map<string,{resolve:(value:any)=>void;reject:(error:Error)=>void;timer:ReturnType<typeof setTimeout>}>()
+ const waiting = new Map<string,{resolve:(value:unknown)=>void;reject:(error:Error)=>void;timer:ReturnType<typeof setTimeout>}>()
  let bulkState: {uploadId:string;sent:number;acked:number;error?:Error;wake?:()=>void} | undefined
  let ready!: () => void
  const handshake = new Promise<void>(resolve => { ready = resolve })
@@ -94,29 +134,31 @@ async function run(log: (line: string) => void) {
    const frame = rtcIn.decode(new Uint8Array(data)); if(!frame) return
    if(!noise.complete) { noise.readHandshake(frame); ready(); return }
    const plain = secureIn.decode(noise.decrypt(frame)); if(!plain) return
-   const message = decodeMessage(plain), payload = message.payload as any
-   if (bulkState && payload.requestId === `stream:${bulkState.uploadId}`) {
+   const message = decodeMessage(plain), payload = message.payload as BenchPayload
+   const requestId = payload.requestId
+   if (typeof requestId !== 'string') return
+   if (bulkState && requestId === `stream:${bulkState.uploadId}`) {
     if (message.type === 'rpc.error') bulkState.error = new Error(payload.message)
     else {
      const offset=payload.result?.receivedBytes
-     if(!Number.isSafeInteger(offset) || offset < bulkState.acked || offset > bulkState.sent) throw new Error('Invalid cumulative acknowledgement')
+     if(typeof offset !== 'number' || !Number.isSafeInteger(offset) || offset < bulkState.acked || offset > bulkState.sent) throw new Error('Invalid cumulative acknowledgement')
      bulkState.acked=offset
     }
     bulkState.wake?.(); return
    }
-   const pending = waiting.get(payload.requestId); if(!pending) return
-   clearTimeout(pending.timer); waiting.delete(payload.requestId)
+   const pending = waiting.get(requestId); if(!pending) return
+   clearTimeout(pending.timer); waiting.delete(requestId)
    if(message.type === 'rpc.error') pending.reject(new Error(payload.message)); else pending.resolve(payload.result)
   } catch(error) { log(String(error)); if(bulkState){bulkState.error=error as Error;bulkState.wake?.()}; for(const item of waiting.values()) item.reject(error as Error) }
  }
  let metrics = {readMs:0,encodeMs:0,encryptMs:0,sendMs:0,frames:0,maxBuffered:0}
  let sendTail = Promise.resolve()
  let sequence = 0
- const rpc = (method: string, params: unknown): Promise<any> => {
+ const rpc = <T = unknown>(method: string, params: unknown): Promise<T> => {
   const id = `bench-${++sequence}`
-  const response = new Promise((resolve,reject) => {
+  const response = new Promise<T>((resolve,reject) => {
    const timer = setTimeout(() => { waiting.delete(id); reject(new Error(`RPC timeout: ${method}`)) },60000)
-   waiting.set(id,{resolve,reject,timer})
+   waiting.set(id,{resolve: value => resolve(value as T),reject,timer})
   })
   // Serialize nonce/framing just as SecureTransport does, without waiting for RPC ACKs.
   sendTail = sendTail.then(async () => {
@@ -191,7 +233,7 @@ async function run(log: (line: string) => void) {
    const pending: Promise<void>[]=[]
    let failed: unknown, received=0, offset=0
    try {
-    const opened = await rpc(stream ? 'bench.stream.open' : 'workspace.upload.open',{sessionId:'bench',uploadId,name,totalBytes:file.size,...(binary ? {encoding:'binary-v1'} : {})})
+    const opened = await rpc<{ chunkBytes: number }>(stream ? 'bench.stream.open' : 'workspace.upload.open',{sessionId:'bench',uploadId,name,totalBytes:file.size,...(binary ? {encoding:'binary-v1'} : {})})
     if(stream) {
      bulkState={uploadId,sent:0,acked:0}
      const credit=1024*1024
@@ -214,7 +256,7 @@ async function run(log: (line: string) => void) {
       const t=performance.now(), data=binary ? handle.readBytes(count) : await readAsStringAsync(file.uri,{encoding:EncodingType.Base64,position:offset,length:count}); metrics.readMs+=performance.now()-t
       if(typeof data!=='string' && data.length!==count) throw new Error('Short fixture read')
       const sent=performance.now(),end=offset+count
-      pending.push(rpc(binary ? 'workspace.upload.chunk.binary' : 'workspace.upload.chunk',{sessionId:'bench',uploadId,offset,data}).then(ack=>{
+      pending.push(rpc<{ receivedBytes: number }>(binary ? 'workspace.upload.chunk.binary' : 'workspace.upload.chunk',{sessionId:'bench',uploadId,offset,data}).then(ack=>{
        if(ack.receivedBytes!==end) throw new Error('Bad offset acknowledgement')
        received+=count; latencies.push(performance.now()-sent)
       }).catch(error=>{failed=error}))
@@ -223,7 +265,7 @@ async function run(log: (line: string) => void) {
      if(pending.length) await pending.shift()
      if(failed) throw failed
     }
-    const result=await rpc('workspace.upload.commit',{sessionId:'bench',uploadId})
+    const result=await rpc<{ verified: boolean; sha256: string }>('workspace.upload.commit',{sessionId:'bench',uploadId})
     const elapsedMs=performance.now()-started
     if(!result.verified || result.sha256!==config.sha256 || received!==file.size) throw new Error('Checksum mismatch')
     latencies.sort((a,b)=>a-b)
@@ -231,8 +273,8 @@ async function run(log: (line: string) => void) {
    } finally { await Promise.all(pending); handle.close() }
    await pause(1500)
   }
-  const stats = websocket ? new Map() : await pc.getStats()
-  await report({phase:'complete',transport:config.transport,stats:[...stats.values()].filter((s:any)=>s.type==='candidate-pair' || s.type==='local-candidate' || s.type==='remote-candidate')})
+  const stats: Array<{ type?: string }> = websocket ? [] : Array.from((await pc.getStats()).values())
+  await report({phase:'complete',transport:config.transport,stats:stats.filter(stat=>stat.type==='candidate-pair' || stat.type==='local-candidate' || stat.type==='remote-candidate')})
  } catch(error) { await report({phase:'error',error:String(error)}).catch(()=>log(String(error))); throw error }
  finally { channel.close(); pc.close(); noise.destroy(); for(const item of waiting.values()){clearTimeout(item.timer);item.reject(new Error('Benchmark closed'))}; if(file.exists)file.delete(); await awake?.deactivate('isolated-bench') }
 }
