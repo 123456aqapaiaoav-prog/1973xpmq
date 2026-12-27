@@ -79273,6 +79273,11 @@ function browserRtcFactory(options = {}) {
         iceServers: configuration.iceServers,
         iceTransportPolicy: configuration.iceTransportPolicy
       });
+      let onconnectionstatechange = null;
+      let oniceconnectionstatechange = null;
+      let onicegatheringstatechange = null;
+      let onicecandidate = null;
+      let ondatachannel = null;
       return {
         get connectionState() {
           return raw.connectionState;
@@ -79287,43 +79292,60 @@ function browserRtcFactory(options = {}) {
           return raw.signalingState;
         },
         set onconnectionstatechange(value) {
-          raw.onconnectionstatechange = value;
+          onconnectionstatechange = value;
+          raw.onconnectionstatechange = value === null ? null : () => {
+            value();
+          };
         },
         get onconnectionstatechange() {
-          return raw.onconnectionstatechange;
+          return onconnectionstatechange;
         },
         set oniceconnectionstatechange(value) {
-          raw.oniceconnectionstatechange = value;
+          oniceconnectionstatechange = value;
+          raw.oniceconnectionstatechange = value === null ? null : () => {
+            value();
+          };
         },
         get oniceconnectionstatechange() {
-          return raw.oniceconnectionstatechange;
+          return oniceconnectionstatechange;
         },
         set onicegatheringstatechange(value) {
-          raw.onicegatheringstatechange = value;
+          onicegatheringstatechange = value;
+          raw.onicegatheringstatechange = value === null ? null : () => {
+            value();
+          };
         },
         get onicegatheringstatechange() {
-          return raw.onicegatheringstatechange;
+          return onicegatheringstatechange;
         },
         set onicecandidate(value) {
-          raw.onicecandidate = value;
+          onicecandidate = value;
+          raw.onicecandidate = value === null ? null : (event2) => {
+            value({ candidate: adaptIceCandidate(event2.candidate) });
+          };
         },
         get onicecandidate() {
-          return raw.onicecandidate;
+          return onicecandidate;
         },
         set ondatachannel(value) {
-          raw.ondatachannel = value;
+          ondatachannel = value;
+          raw.ondatachannel = value === null ? null : (event2) => {
+            value({ channel: adaptDataChannel(event2.channel, binarySender) });
+          };
         },
         get ondatachannel() {
-          return raw.ondatachannel;
+          return ondatachannel;
         },
         createDataChannel(label, options2) {
           return adaptDataChannel(raw.createDataChannel(label, options2), binarySender);
         },
-        createOffer() {
-          return raw.createOffer();
+        async createOffer() {
+          const offer = await raw.createOffer();
+          return { type: "offer", sdp: offer.sdp };
         },
-        createAnswer() {
-          return raw.createAnswer();
+        async createAnswer() {
+          const answer = await raw.createAnswer();
+          return { type: "answer", sdp: answer.sdp };
         },
         setLocalDescription(description) {
           return raw.setLocalDescription(description);
@@ -79335,7 +79357,12 @@ function browserRtcFactory(options = {}) {
           return raw.addIceCandidate(candidate);
         },
         async getStats() {
-          return await raw.getStats();
+          const report = await raw.getStats();
+          const entries = [];
+          report.forEach((stat17, id7) => {
+            entries.push([id7, toRtcStatsEntry(stat17)]);
+          });
+          return entries;
         },
         close() {
           raw.close();
@@ -79445,7 +79472,41 @@ function summarizeIpv6Scope(address2) {
     return "reserved";
   return "public";
 }
+function adaptIceCandidate(candidate) {
+  if (candidate === null)
+    return null;
+  return {
+    candidate: candidate.candidate,
+    sdpMid: candidate.sdpMid,
+    sdpMLineIndex: candidate.sdpMLineIndex,
+    usernameFragment: candidate.usernameFragment
+  };
+}
+function toRtcStatsEntry(value) {
+  if (typeof value !== "object" || value === null)
+    return {};
+  const entry2 = {};
+  for (const [key, item] of Object.entries(value)) {
+    if (key === "type") {
+      if (typeof item === "string")
+        entry2.type = item;
+    } else {
+      entry2[key] = item;
+    }
+  }
+  return entry2;
+}
+function adaptMessageData(data2) {
+  if (typeof data2 === "string" || data2 instanceof ArrayBuffer)
+    return data2;
+  throw new Error("Unsupported data channel message data");
+}
 function adaptDataChannel(raw, sendBinary) {
+  let onopen = null;
+  let onmessage = null;
+  let onclose = null;
+  let onerror = null;
+  let onbufferedamountlow = null;
   return {
     get label() {
       return raw.label;
@@ -79469,42 +79530,61 @@ function adaptDataChannel(raw, sendBinary) {
       return raw.binaryType;
     },
     set binaryType(value) {
-      raw.binaryType = value;
+      if (value === "arraybuffer" || value === "blob")
+        raw.binaryType = value;
     },
     set onopen(value) {
-      raw.onopen = value;
+      onopen = value;
+      raw.onopen = value === null ? null : () => {
+        value();
+      };
     },
     get onopen() {
-      return raw.onopen;
+      return onopen;
     },
     set onmessage(value) {
-      raw.onmessage = value;
+      onmessage = value;
+      raw.onmessage = value === null ? null : (event2) => {
+        value({ data: adaptMessageData(event2.data) });
+      };
     },
     get onmessage() {
-      return raw.onmessage;
+      return onmessage;
     },
     set onclose(value) {
-      raw.onclose = value;
+      onclose = value;
+      raw.onclose = value === null ? null : () => {
+        value();
+      };
     },
     get onclose() {
-      return raw.onclose;
+      return onclose;
     },
     set onerror(value) {
-      raw.onerror = value;
+      onerror = value;
+      raw.onerror = value === null ? null : () => {
+        value();
+      };
     },
     get onerror() {
-      return raw.onerror;
+      return onerror;
     },
     set onbufferedamountlow(value) {
-      raw.onbufferedamountlow = value;
+      onbufferedamountlow = value;
+      raw.onbufferedamountlow = value === null ? null : () => {
+        value();
+      };
     },
     get onbufferedamountlow() {
-      return raw.onbufferedamountlow;
+      return onbufferedamountlow;
     },
     send(data2) {
       if (data2 instanceof ArrayBuffer && sendBinary?.(raw, data2))
         return;
-      raw.send(data2);
+      if (typeof data2 === "string")
+        raw.send(data2);
+      else
+        raw.send(data2);
     },
     close() {
       raw.close();

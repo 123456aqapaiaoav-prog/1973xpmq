@@ -115,28 +115,63 @@ export function browserRtcFactory(options: { sendBinary?: RtcBinarySender } = {}
         iceServers: configuration.iceServers,
         iceTransportPolicy: configuration.iceTransportPolicy,
       })
+      let onconnectionstatechange: (() => void) | null = null
+      let oniceconnectionstatechange: (() => void) | null = null
+      let onicegatheringstatechange: (() => void) | null = null
+      let onicecandidate: ((event: { candidate: RtcIceCandidateInit | null }) => void) | null = null
+      let ondatachannel: ((event: { channel: RtcDataChannel }) => void) | null = null
       return {
-        get connectionState(): string { return raw.connectionState as string },
-        get iceConnectionState(): string { return raw.iceConnectionState as string },
-        get iceGatheringState(): string { return raw.iceGatheringState as string },
-        get signalingState(): string { return raw.signalingState as string },
-        set onconnectionstatechange(value) { raw.onconnectionstatechange = value },
-        get onconnectionstatechange() { return raw.onconnectionstatechange as (() => void) | null },
-        set oniceconnectionstatechange(value) { raw.oniceconnectionstatechange = value },
-        get oniceconnectionstatechange() { return raw.oniceconnectionstatechange as (() => void) | null },
-        set onicegatheringstatechange(value) { raw.onicegatheringstatechange = value },
-        get onicegatheringstatechange() { return raw.onicegatheringstatechange as (() => void) | null },
-        set onicecandidate(value) { raw.onicecandidate = value },
-        get onicecandidate() { return raw.onicecandidate as ((event: { candidate: RtcIceCandidateInit | null }) => void) | null },
-        set ondatachannel(value) { raw.ondatachannel = value as unknown as RTCPeerConnection['ondatachannel'] },
-        get ondatachannel() { return raw.ondatachannel as ((event: { channel: RtcDataChannel }) => void) | null },
+        get connectionState(): string { return raw.connectionState },
+        get iceConnectionState(): string { return raw.iceConnectionState },
+        get iceGatheringState(): string { return raw.iceGatheringState },
+        get signalingState(): string { return raw.signalingState },
+        set onconnectionstatechange(value) {
+          onconnectionstatechange = value
+          raw.onconnectionstatechange = value === null ? null : () => { value() }
+        },
+        get onconnectionstatechange() { return onconnectionstatechange },
+        set oniceconnectionstatechange(value) {
+          oniceconnectionstatechange = value
+          raw.oniceconnectionstatechange = value === null ? null : () => { value() }
+        },
+        get oniceconnectionstatechange() { return oniceconnectionstatechange },
+        set onicegatheringstatechange(value) {
+          onicegatheringstatechange = value
+          raw.onicegatheringstatechange = value === null ? null : () => { value() }
+        },
+        get onicegatheringstatechange() { return onicegatheringstatechange },
+        set onicecandidate(value) {
+          onicecandidate = value
+          raw.onicecandidate = value === null ? null : (event: RTCPeerConnectionIceEvent) => {
+            value({ candidate: adaptIceCandidate(event.candidate) })
+          }
+        },
+        get onicecandidate() { return onicecandidate },
+        set ondatachannel(value) {
+          ondatachannel = value
+          raw.ondatachannel = value === null ? null : (event: RTCDataChannelEvent) => {
+            value({ channel: adaptDataChannel(event.channel, binarySender) })
+          }
+        },
+        get ondatachannel() { return ondatachannel },
         createDataChannel(label, options) { return adaptDataChannel(raw.createDataChannel(label, options), binarySender) },
-        createOffer() { return raw.createOffer() as unknown as Promise<RtcSessionDescriptionInit> },
-        createAnswer() { return raw.createAnswer() as unknown as Promise<RtcSessionDescriptionInit> },
+        async createOffer() {
+          const offer = await raw.createOffer()
+          return { type: 'offer', sdp: offer.sdp }
+        },
+        async createAnswer() {
+          const answer = await raw.createAnswer()
+          return { type: 'answer', sdp: answer.sdp }
+        },
         setLocalDescription(description) { return raw.setLocalDescription(description) },
         setRemoteDescription(description) { return raw.setRemoteDescription(description) },
         addIceCandidate(candidate) { return raw.addIceCandidate(candidate) },
-        async getStats() { return await raw.getStats() as unknown as RtcStats },
+        async getStats() {
+          const report = await raw.getStats()
+          const entries: Array<readonly [string, RtcStatsEntry]> = []
+          report.forEach((stat, id) => { entries.push([id, toRtcStatsEntry(stat)]) })
+          return entries
+        },
         close() { raw.close() },
       }
     },
@@ -247,7 +282,40 @@ function summarizeIpv6Scope(address: string): RtcAddressScope {
   return 'public'
 }
 
+function adaptIceCandidate(candidate: RTCIceCandidate | null): RtcIceCandidateInit | null {
+  if (candidate === null) return null
+  return {
+    candidate: candidate.candidate,
+    sdpMid: candidate.sdpMid,
+    sdpMLineIndex: candidate.sdpMLineIndex,
+    usernameFragment: candidate.usernameFragment,
+  }
+}
+
+function toRtcStatsEntry(value: unknown): RtcStatsEntry {
+  if (typeof value !== 'object' || value === null) return {}
+  const entry: RtcStatsEntry = {}
+  for (const [key, item] of Object.entries(value)) {
+    if (key === 'type') {
+      if (typeof item === 'string') entry.type = item
+    } else {
+      entry[key] = item
+    }
+  }
+  return entry
+}
+
+function adaptMessageData(data: unknown): ArrayBuffer | string {
+  if (typeof data === 'string' || data instanceof ArrayBuffer) return data
+  throw new Error('Unsupported data channel message data')
+}
+
 function adaptDataChannel(raw: RTCDataChannel, sendBinary?: RtcBinarySender): RtcDataChannel {
+  let onopen: (() => void) | null = null
+  let onmessage: ((event: { data: ArrayBuffer | string }) => void) | null = null
+  let onclose: (() => void) | null = null
+  let onerror: (() => void) | null = null
+  let onbufferedamountlow: (() => void) | null = null
   return {
     get label(): string { return raw.label },
     get ordered(): boolean { return raw.ordered },
@@ -256,20 +324,40 @@ function adaptDataChannel(raw: RTCDataChannel, sendBinary?: RtcBinarySender): Rt
     get bufferedAmountLowThreshold(): number { return raw.bufferedAmountLowThreshold },
     set bufferedAmountLowThreshold(value: number) { raw.bufferedAmountLowThreshold = value },
     get binaryType(): string { return raw.binaryType },
-    set binaryType(value: string) { raw.binaryType = value as typeof raw.binaryType },
-    set onopen(value) { raw.onopen = value },
-    get onopen() { return raw.onopen as (() => void) | null },
-    set onmessage(value) { raw.onmessage = value },
-    get onmessage() { return raw.onmessage as ((event: { data: ArrayBuffer | string }) => void) | null },
-    set onclose(value) { raw.onclose = value },
-    get onclose() { return raw.onclose as (() => void) | null },
-    set onerror(value) { raw.onerror = value },
-    get onerror() { return raw.onerror as (() => void) | null },
-    set onbufferedamountlow(value) { raw.onbufferedamountlow = value },
-    get onbufferedamountlow() { return raw.onbufferedamountlow as (() => void) | null },
+    set binaryType(value: string) {
+      if (value === 'arraybuffer' || value === 'blob') raw.binaryType = value
+    },
+    set onopen(value) {
+      onopen = value
+      raw.onopen = value === null ? null : () => { value() }
+    },
+    get onopen() { return onopen },
+    set onmessage(value) {
+      onmessage = value
+      raw.onmessage = value === null ? null : (event: MessageEvent) => {
+        value({ data: adaptMessageData(event.data) })
+      }
+    },
+    get onmessage() { return onmessage },
+    set onclose(value) {
+      onclose = value
+      raw.onclose = value === null ? null : () => { value() }
+    },
+    get onclose() { return onclose },
+    set onerror(value) {
+      onerror = value
+      raw.onerror = value === null ? null : () => { value() }
+    },
+    get onerror() { return onerror },
+    set onbufferedamountlow(value) {
+      onbufferedamountlow = value
+      raw.onbufferedamountlow = value === null ? null : () => { value() }
+    },
+    get onbufferedamountlow() { return onbufferedamountlow },
     send(data) {
       if (data instanceof ArrayBuffer && sendBinary?.(raw, data)) return
-      raw.send(data as never)
+      if (typeof data === 'string') raw.send(data)
+      else raw.send(data)
     },
     close() { raw.close() },
   }
