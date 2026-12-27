@@ -1,5 +1,8 @@
 # Dependencies / build output
 node_modules/
+
+# Rust build output
+tools/protocol-codec/rust/target/
 .pnpm-store/
 dist/
 !packages/plugin/dist/

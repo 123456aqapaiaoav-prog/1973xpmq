@@ -1,0 +1,9 @@
+[package]
+name = "dsh-remote-protocol-codec"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+name = "dsh_remote_protocol_codec"
+path = "src/lib.rs"
