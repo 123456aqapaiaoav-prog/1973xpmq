@@ -18,6 +18,8 @@ interface Entry {
   socket?: WebSocket
   timer?: ReturnType<typeof setTimeout>
   handshakeTimer?: ReturnType<typeof setTimeout>
+  incoming?: SecureMessageCodec
+  outgoing?: SecureMessageCodec
   noise?: NoiseIkSession
   sessionId: string
   uploadId: string
@@ -108,7 +110,8 @@ export class LanUploadHost {
     const noise = new NoiseIkSession({ role:'responder', localPrivateKey:identity.privateKey, localPublicKey:identity.publicKey,
       remotePublicKey:this.owner.peerIdentityKey, prologue:createLanUploadPrologue(offer) })
     entry.noise = noise
-    const incoming = new SecureMessageCodec(), outgoing = new SecureMessageCodec()
+    const incoming = entry.incoming = new SecureMessageCodec()
+    const outgoing = entry.outgoing = new SecureMessageCodec()
     let tail = Promise.resolve()
     const send = async (message: ReturnType<typeof createRpcResponse> | ReturnType<typeof createRpcError>) => {
       for (const frame of outgoing.encode(encodeMessage(message))) {
@@ -169,8 +172,16 @@ export class LanUploadHost {
     entry.rejectBinding?.(); entry.rejectBinding=undefined
     this.entries.delete(entry)
     clearTimeout(entry.timer); clearTimeout(entry.handshakeTimer)
-    entry.socket?.terminate()
+    const socket = entry.socket
+    entry.socket = undefined
+    socket?.removeAllListeners()
+    socket?.terminate()
     entry.noise?.destroy()
+    entry.noise = undefined
+    entry.incoming?.reset()
+    entry.outgoing?.reset()
+    entry.incoming = undefined
+    entry.outgoing = undefined
     for (const socket of entry.wss.clients) socket.terminate()
     entry.wss.close()
     entry.server.closeAllConnections()

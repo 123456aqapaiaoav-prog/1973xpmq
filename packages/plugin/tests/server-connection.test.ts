@@ -1491,9 +1491,10 @@ describe('HostServerConnection', () => {
     expect(connections.closeConnection).toHaveBeenCalledOnce()
     const dataSocket = { close: vi.fn() }
     const draining = { close: vi.fn(async () => undefined) }
+    const replacementChannelClose = vi.fn(async () => undefined)
     const replacement = {
       connectionId,
-      channel: { close: vi.fn(async () => undefined) },
+      channel: { close: replacementChannelClose },
       rtc: { close: vi.fn(async () => { throw new Error('RTC already gone') }) },
       drainingRtcs: new Set([draining]),
       dataSocket,
@@ -1502,10 +1503,10 @@ describe('HostServerConnection', () => {
     completeClose()
     await dropping
     expect(connections.closeConnection).toHaveBeenCalledOnce()
-    expect(replacement.channel.close).not.toHaveBeenCalled()
+    expect(replacementChannelClose).not.toHaveBeenCalled()
     expect(internals.tunnels.get(connectionId)).toBe(replacement)
     await server.stop()
-    expect(replacement.channel.close).toHaveBeenCalledOnce()
+    expect(replacementChannelClose).toHaveBeenCalledOnce()
     expect(replacement.rtc.close).toHaveBeenCalledOnce()
     expect(draining.close).toHaveBeenCalledOnce()
     expect(replacement.drainingRtcs.size).toBe(0)

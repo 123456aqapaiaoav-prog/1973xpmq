@@ -363,9 +363,10 @@ export class SecureTransport implements RemoteTransport, UpgradeableSecureChanne
 
   private async failAndClose(error?: Error): Promise<void> {
     const wasClosed = this.closed
+    const handlers = [...this.closeHandlers]
     await this.close()
     if (!wasClosed) {
-      for (const cb of this.closeHandlers) cb(error)
+      for (const cb of handlers) cb(error)
     }
   }
 
@@ -391,6 +392,8 @@ export class SecureTransport implements RemoteTransport, UpgradeableSecureChanne
     this.outgoing.reset()
     this.noise?.destroy()
     this.noise = undefined
+    this.messageCb = undefined
+    this.closeHandlers.clear()
     await this.inner.close()
   }
 

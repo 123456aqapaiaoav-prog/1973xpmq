@@ -133649,7 +133649,8 @@ var LanUploadHost = class {
       prologue: createLanUploadPrologue(offer)
     });
     entry2.noise = noise;
-    const incoming = new SecureMessageCodec(), outgoing = new SecureMessageCodec();
+    const incoming = entry2.incoming = new SecureMessageCodec();
+    const outgoing = entry2.outgoing = new SecureMessageCodec();
     let tail = Promise.resolve();
     const send = async (message) => {
       for (const frame of outgoing.encode(encodeMessage(message))) {
@@ -133721,9 +133722,17 @@ var LanUploadHost = class {
     this.entries.delete(entry2);
     clearTimeout(entry2.timer);
     clearTimeout(entry2.handshakeTimer);
-    entry2.socket?.terminate();
+    const socket = entry2.socket;
+    entry2.socket = void 0;
+    socket?.removeAllListeners();
+    socket?.terminate();
     entry2.noise?.destroy();
-    for (const socket of entry2.wss.clients) socket.terminate();
+    entry2.noise = void 0;
+    entry2.incoming?.reset();
+    entry2.outgoing?.reset();
+    entry2.incoming = void 0;
+    entry2.outgoing = void 0;
+    for (const socket2 of entry2.wss.clients) socket2.terminate();
     entry2.wss.close();
     entry2.server.closeAllConnections();
     entry2.server.close();
@@ -136943,6 +136952,8 @@ var HostServerConnection = class {
     tunnel.lease?.stop();
     tunnel.abortDataSocketOpen?.();
     tunnel.relayPacer?.close();
+    tunnel.pendingHandshake = void 0;
+    tunnel.pendingIce = void 0;
     const dataSocket = tunnel.dataSocket;
     tunnel.dataSocket = void 0;
     tunnel.dataReady = false;
@@ -136976,6 +136987,7 @@ var HostServerConnection = class {
       if (tunnel.channel !== void 0) await tunnel.channel.close();
       else tunnel.noise.destroy();
       await closing;
+      tunnel.channel = void 0;
     }));
     await this.connections.close();
   }
@@ -137000,6 +137012,7 @@ var HostServerConnection = class {
       tunnel.noise.destroy();
     }
     await closing;
+    tunnel.channel = void 0;
   }
   async readStoredAuthorizationRevision() {
     if (typeof this.api.storedAuthorizationRevision !== "function") return { captured: false };

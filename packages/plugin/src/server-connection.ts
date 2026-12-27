@@ -1885,6 +1885,8 @@ export class HostServerConnection {
     tunnel.lease?.stop()
     tunnel.abortDataSocketOpen?.()
     tunnel.relayPacer?.close()
+    tunnel.pendingHandshake = undefined
+    tunnel.pendingIce = undefined
     const dataSocket = tunnel.dataSocket
     tunnel.dataSocket = undefined
     tunnel.dataReady = false
@@ -1921,6 +1923,7 @@ export class HostServerConnection {
       if (tunnel.channel !== undefined) await tunnel.channel.close()
       else tunnel.noise.destroy()
       await closing
+      tunnel.channel = undefined
     }))
     await this.connections.close()
   }
@@ -1954,6 +1957,7 @@ export class HostServerConnection {
       tunnel.noise.destroy()
     }
     await closing
+    tunnel.channel = undefined
   }
 
   private async readStoredAuthorizationRevision(): Promise<StoredAuthorizationRevision> {

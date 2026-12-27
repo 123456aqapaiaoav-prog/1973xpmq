@@ -57,14 +57,14 @@
 
 - `packages/webrtc/src/serial-send.ts` 增加 `abort()`；排队项立即拒绝，后续 `run()` 拒绝，活动项允许自然 settle。
 - `ServerNoiseChannel.close()`、`ClientSecureTransport.close()` 和移动端 `LanUploadTransport.fail()` 调用 `abort()`。
+- Host tunnel drop 清理 `pendingHandshake` / `pendingIce` 和 channel 引用；移动端 `SecureTransport.close()` 释放 message/close 处理器。
+- Host LAN upload dispose 释放 socket 监听、Noise session 和 codec 引用。
 - protocol 增加 `SecureMessageCodec.reset()` 丢弃未完成分片装配的回归测试。
 
 待完成：
 
 - `NoiseIkSession` 的 age/frame/byte 计数与限额错误；
 - Host/Client/移动端限额触发、重连分类与 host tunnel-only close；
-- Host `pendingHandshake`、LAN upload 本地 codec/socket 引用清理；
-- 移动端 close 后消息/关闭处理器释放；
 - v2 能力协商与 transport rekey 实现（暂不进入本次 v1）。
 
 ## 验证要求
