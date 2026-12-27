@@ -32,4 +32,17 @@
 - 来源：`docs/design/credential-storage.md`、`packages/plugin/src/secret-store-provider.ts`、相关测试。
 - 关键结论：`DSH_REMOTE_SECRET_STORE=off|file|auto|system` 才启用 SecretStore；默认 `off` 保持旧文件格式；`auto/system` 的 Electron `safeStorage` 通过运行时 require 加载，Node/CLI 没有 Electron 时只能验证文件 fallback。
 - 本地验证：provider 6 项测试通过；生产入口注入、身份/凭据迁移和注销清理测试通过。
-- 未验证范围：真实 Windows/macOS/Linux Electron `safeStorage`、跨重启读取、密钥库不可用/锁屏场景；因此默认仍为 `off`，并记录为计划阻塞项 X6。
+- 未验证范围：当轮只验证 fake `safeStorage` 和文件 fallback；Windows 真实验证见下方记录；macOS/Linux、密钥库不可用/锁屏场景仍待验证。因此默认仍为 `off`，并记录为计划阻塞项 X6。
+
+## 2026-12-27 · Windows Electron 真实 safeStorage 验证
+
+- 来源：本机 Windows 运行 Electron 45.8.2；探针在临时目录中使用实际的 `SafeStorageSecretStore` + `FileSecretStore` 源码（esbuild 打包后在 Electron 主进程运行），不使用 fake `safeStorage`。
+- 关键结论：
+  - `safeStorage.isEncryptionAvailable()` 返回 `true`，`SafeStorageSecretStore.kind` 为 `os`。
+  - 同一进程加密/解密成功；第二个 Electron 进程读取并解密前一次持久化的密文成功。
+  - 后端 `.secret` 文件不包含明文值；探针没有暴露密钥或 token。
+  - 这验证了 Windows DPAPI 路径、实际 store 包装器、文件落盘与跨重启读取。
+- 适用条件：`DSH_REMOTE_SECRET_STORE=auto` 在 Windows Electron Host 上的 OS 存储路径。
+- 置信度：高（Windows 本机真实运行时）。
+- 本地验证：通过；未验证 macOS/Linux，也未验证锁屏、系统凭据库不可用或密钥库重置场景。
+- 备注：探针是仓库外的临时工具，未提交；仓库内仍以 fake `safeStorage` 单元测试和 `DSH_REMOTE_SECRET_STORE` provider 测试覆盖跨平台逻辑。
