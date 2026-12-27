@@ -5,7 +5,7 @@
 ## 协议与安全
 
 - [ ] 评估 Noise transport `rekey` 的 v2 能力协商；v1 继续使用完整重连轮换密钥，见 [Noise 安全审查](design/noise-review.md)（计划阻塞 X7）。
-- [ ] 在真实 macOS/Linux 上完成剩余验收；Windows 已用 Electron 45.8.2 实测 `safeStorage`、实际 `SafeStorageSecretStore` 与跨重启读取，默认仍保持 `off`（计划阻塞 X6）。
+- [ ] 在真实 macOS/Linux 上完成剩余验收；Windows 已用 Electron 45.8.2 实测 `safeStorage`、实际 `DSH_REMOTE_SECRET_STORE=auto` provider 选择、`SafeStorageSecretStore` 与跨重启读取，默认仍保持 `off`（计划阻塞 X6）。
 - [ ] 复查构建链依赖安全公告并做兼容升级；当前残余生产依赖公告集中在 Metro 的 `image-size@1`、`react-native-svg` 的 `domutils@3` / `css-what@6`、`xcode` 的 `uuid@7` 与 `glob@13`，这些需要 Expo/React Native 上游 major 升级或 iOS 兼容验证。使用当次 audit 结果，不沿用旧漏洞数量。Plugin bundle 不包含某个构建依赖不表示该依赖无风险（上游阻塞）。
 
 协议变更必须同步文档、schema 和实际消费端。共享场景使用 `packages/protocol/fixtures/protocol/v1` 与 `packages/protocol/fixtures/crypto/v1`；Android 原生 conformance 必须在目标 runtime 执行，不能用 Node 测试替代。

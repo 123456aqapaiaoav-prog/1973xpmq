@@ -1,6 +1,6 @@
 # 系统凭证存储设计
 
-状态：代码实现已完成主要部分；`SecretStore` 抽象、文件/内存实现、Electron `safeStorage` 适配器、`ServerCredentialStore` 与 `IdentityStore` 的可选 SecretStore 写入/迁移/回滚/清理均已实现并有测试。Host、TUI 和 CLI 入口已通过 `DSH_REMOTE_SECRET_STORE` 显式选择并注入进程级 SecretStore；默认 `off` 保持现有文件格式。Windows 已用真实 Electron 45.8.2 验证 `safeStorage`、实际 `SafeStorageSecretStore` 和跨重启读取；macOS/Linux 平台验收与默认启用仍待完成。Android/iOS 的移动端实现已经使用系统安全存储，并由 `packages/app-core/tests/storage-secure-store-contract.test.ts` 覆盖；本设计重点是 Desktop Host Plugin 的身份私钥与 refresh token。
+状态：代码实现已完成主要部分；`SecretStore` 抽象、文件/内存实现、Electron `safeStorage` 适配器、`ServerCredentialStore` 与 `IdentityStore` 的可选 SecretStore 写入/迁移/回滚/清理均已实现并有测试。Host、TUI 和 CLI 入口已通过 `DSH_REMOTE_SECRET_STORE` 显式选择并注入进程级 SecretStore；默认 `off` 保持现有文件格式。Windows 已用真实 Electron 45.8.2 验证 `safeStorage`、`DSH_REMOTE_SECRET_STORE=auto` provider 选择、实际 `SafeStorageSecretStore` 和跨重启读取；macOS/Linux 平台验收与默认启用仍待完成。Android/iOS 的移动端实现已经使用系统安全存储，并由 `packages/app-core/tests/storage-secure-store-contract.test.ts` 覆盖；本设计重点是 Desktop Host Plugin 的身份私钥与 refresh token。
 
 ## 现状
 

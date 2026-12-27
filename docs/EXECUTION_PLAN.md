@@ -48,12 +48,12 @@
 | X3 | HarmonyOS `entry@ohosTest` device runner | Requires HarmonyOS SDK/device runner and native test execution |
 | X4 | Real coturn, NAT/UDP, Relay fallback and container-restart matrix | Requires a deployment with real network paths |
 | X5 | Attention Inbox passive background subscription and DSH-Go Dart vectors | Requires official gateway/host implementation outside this repository |
-| X6 | macOS/Linux real Electron `safeStorage` acceptance and default enablement for `DSH_REMOTE_SECRET_STORE=auto/system` | Windows validated with Electron 45.8.2 (DPAPI round-trip, cross-restart decrypt, actual `SafeStorageSecretStore`); macOS/Linux still require those OSes; default remains `off` |
+| X6 | macOS/Linux real Electron `safeStorage` acceptance and default enablement for `DSH_REMOTE_SECRET_STORE=auto/system` | Windows validated with Electron 45.8.2 (actual provider auto selection, DPAPI round-trip, cross-restart decrypt, actual `SafeStorageSecretStore`); macOS/Linux still require those OSes; default remains `off` |
 | X7 | Noise transport `rekey` v2 capability negotiation and cross-version rollout | Requires protocol v2 capability/product decision; v1 remains full reconnect key rotation |
 
 ## Blocker probe log (2026-12-27)
 
-- X6 Windows: installed Electron 45.8.2 in a temporary directory outside the repository; `safeStorage.isEncryptionAvailable()` was true, actual `SafeStorageSecretStore` + `FileSecretStore` round-trip passed, a second Electron process decrypted the persisted ciphertext, and the backing file contained no plaintext. macOS/Linux remain unverified.
+- X6 Windows: installed Electron 45.8.2 in a temporary directory outside the repository; `safeStorage.isEncryptionAvailable()` was true, actual `SafeStorageSecretStore` + `FileSecretStore` round-trip passed, a second Electron process decrypted the persisted ciphertext, the backing file contained no plaintext, and the real `DSH_REMOTE_SECRET_STORE=auto` provider selected `kind: 'os'` through the runtime `require('electron')` path and passed cross-restart. macOS/Linux remain unverified.
 - X1/X2/X3: `adb`, `emulator`, `java`, `gradle`, `xcodebuild`, `hvigorw` and physical devices were unavailable; `ANDROID_HOME` / `ANDROID_SDK_ROOT` / `JAVA_HOME` were unset.
 - X4: `docker`, `podman`, `turnserver` and `coturn` were unavailable.
 - X5/X7: no DSH-Go Dart/Flutter toolchain was available; both require an upstream/product decision.
@@ -73,7 +73,7 @@
 
 - Latest pushed commit: see `git log -1` on `origin/main` (plan avoids self-referential hashes)
 - Repository working tree: clean
-- Last verified: repository contracts (localized metadata), app-core `check` and mobile SecureStore contract tests (5), crypto Noise tests (28), Windows plugin full suite (156 files / 1938 passed / 11 skipped), protocol (166), WebRTC (57), Server (133), Android check and production export; SecretStore unit tests (5); credential secret-store tests (9); identity secret-store tests (7); secret-store provider tests (6); server-credentials tests (16); Windows Electron 45.8.2 real `safeStorage` probe (DPAPI round-trip, cross-restart decrypt, actual `SafeStorageSecretStore`, no plaintext in backing file)
+- Last verified: repository contracts (localized metadata), app-core `check` and mobile SecureStore contract tests (5), crypto Noise tests (28), Windows plugin full suite (156 files / 1938 passed / 11 skipped), protocol (166), WebRTC (57), Server (133), Android check and production export; SecretStore unit tests (5); credential secret-store tests (9); identity secret-store tests (7); secret-store provider tests (6); server-credentials tests (16); Windows Electron 45.8.2 real `safeStorage` probe (actual `DSH_REMOTE_SECRET_STORE=auto` provider selection, DPAPI round-trip, cross-restart decrypt, actual `SafeStorageSecretStore`, no plaintext in backing file)
 - Completed tracks: A1 (dependency security), B1 (tunnel golden vectors), C1 (Windows Host lock/identity coverage), D1 (SecretStore wiring, migration, production selection and mobile SecureStore contract), E1 (Noise limits and cleanup), F1 (localization coverage and fallback)
 - Active pair: none
 - Next queued: none; X1–X7 remain blocked; X6 Windows portion validated, macOS/Linux and default enablement remain

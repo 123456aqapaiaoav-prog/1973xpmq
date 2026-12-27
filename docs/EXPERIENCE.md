@@ -40,8 +40,9 @@
 - 关键结论：
   - `safeStorage.isEncryptionAvailable()` 返回 `true`，`SafeStorageSecretStore.kind` 为 `os`。
   - 同一进程加密/解密成功；第二个 Electron 进程读取并解密前一次持久化的密文成功。
+  - 实际 provider 也验证通过：`DSH_REMOTE_SECRET_STORE=auto` 在 Electron 主进程中通过运行时 `require('electron')` 加载 `safeStorage`，`resolveDefaultSecretStore` 返回 `kind: 'os'`，跨重启读取成功。
   - 后端 `.secret` 文件不包含明文值；探针没有暴露密钥或 token。
-  - 这验证了 Windows DPAPI 路径、实际 store 包装器、文件落盘与跨重启读取。
+  - 这验证了 Windows DPAPI 路径、实际 store 包装器、provider 选择、文件落盘与跨重启读取。
 - 适用条件：`DSH_REMOTE_SECRET_STORE=auto` 在 Windows Electron Host 上的 OS 存储路径。
 - 置信度：高（Windows 本机真实运行时）。
 - 本地验证：通过；未验证 macOS/Linux，也未验证锁屏、系统凭据库不可用或密钥库重置场景。
