@@ -46,7 +46,7 @@ Raw type-aware warnings include test doubles, library boundary types and intenti
 | Batch | Scope | Status | Verification / record |
 | --- | --- | --- | --- |
 | Q1 | JS/TS source empty catch/block diagnostics: 18 `no-empty` findings in 10 files; enable `eslint/no-empty` gate | completed | `4c1f40a`; app-core check/test, client-core test, plugin test, full Oxlint 0 errors / 188 existing warnings |
-| Q2 | JS/TS source explicit `any` (47 source hits) | queued | — |
+| Q2 | JS/TS source explicit `any`: 47 source + 1 script hit fixed; enable source/script gate (tests temporarily exempt) | completed | `473d946`; build, app-core/client-core/p2p/plugin tests, Android/iOS checks, full Oxlint 0 errors / 188 existing warnings |
 | Q3 | JS/TS unsafe type assertions and type-aware unsafe access (source first) | queued | — |
 | Q4 | JS/TS file/function size and complexity hotspots | queued | — |
 | Q5 | JS/TS resource lifecycle, `no-await-in-loop`, `no-console`, unused variables, hook dependencies | queued | — |
@@ -83,3 +83,34 @@ Verification for Q1:
 - `node scripts/check-repository-contracts.mjs --manifests-only` — passed
 - `git diff --check` — passed
 - Commit: `4c1f40a`
+
+### Batch Q2 details
+
+- Fixed explicit `any` in:
+  - `apps/android/bench/index.tsx` (10)
+  - `packages/app-core/src/services/browse-tracking.ts` (11)
+  - `packages/app-core/src/ui/keyboard-inset.tsx` (2)
+  - `packages/p2p/src/rtc-adapter.ts` (1)
+  - `packages/plugin/src/acp/adapters/isolated-process.ts` (17)
+  - `packages/plugin/src/acp/history-events.ts` (1)
+  - `packages/plugin/src/acp/pi-tool-result.ts` (4)
+  - `packages/plugin/src/workspace-bridge.ts` (1)
+  - `scripts/transport-bench/host.ts` (1)
+- Added `typescript/no-explicit-any` as an error gate in `.oxlintrc.json`.
+- The test tree still contains 554 explicit-`any` findings; the gate has a temporary override for `**/tests/**`, `*.test.ts` and `*.test.tsx` until Q6. This is tracked debt, not full compliance.
+- Rebuilt and committed `packages/plugin/dist/index.js`; updated the ACP history/configuration helpers and benchmark fixtures to typed records instead of `any`.
+
+Verification for Q2:
+
+- `pnpm --filter './packages/**' -r build` — passed
+- `pnpm --filter @ds-harness-remote/app-core check` — passed
+- `pnpm --filter @ds-harness-remote/app-core test` — 138 files / 1,228 tests passed
+- `pnpm --filter @ds-harness-remote/client-core test` — 11 files / 144 tests passed
+- `pnpm --filter './packages/p2p' test` — 7 files / 72 tests passed
+- `pnpm --filter './packages/plugin' test` — 157 files / 1,941 passed / 11 skipped
+- `pnpm --dir apps/android check` — passed
+- `pnpm --dir apps/ios check` — passed
+- `pnpm exec oxlint --type-aware --quiet packages apps scripts` — 0 errors / 188 existing warnings
+- `node scripts/check-repository-contracts.mjs --manifests-only` — passed
+- `git diff --check` — passed
+- Commit: `473d946`
