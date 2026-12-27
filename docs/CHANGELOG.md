@@ -23,7 +23,7 @@ Android versionCode **81** · iOS buildNumber floor **81** · HarmonyOS versionC
 - **本地构建** · Android 的 `prepare:workspace` 改用双引号包裹 `pnpm --filter` 模式，在 Windows cmd/PowerShell 下也能直接执行；macOS/Linux 行为不变，可直接构建 production Android bundle。Android Metro 配置固定 `@noble/hashes/crypto` 的浏览器安全入口，消除 `@noble/hashes/crypto.js` package exports fallback 警告。
 - **Windows 兼容** · Antigravity 临时图片缓存改用原生 realpath，避免 Windows 8.3 短路径导致缓存根校验失败；凭据刷新锁的目录 fsync 容忍 `EPERM` / `EACCES`，Windows 原子替换在短暂文件占用时重试；深层会话 JSON 字节测量在栈溢出时按超限处理并安全截断；Windows Host 测试适配短/长路径、文件锁与实际 `git` 环境。
 - **依赖安全** · 通过 pnpm overrides 将 `cross-spawn`、`ws`、`zod@3` / `zod@4`、`minimatch@10`、`node-forge`、`dompurify`、`semver`、`glob`、`terser` 等生产依赖升级到修复版本；本次 `pnpm audit --prod` 从 49 项降至 13 项。剩余问题集中在 Metro 的 `image-size`、react-native-svg 的 `domutils` / `css-what`、`xcode` 的 `uuid@7` 和 `glob@13`，需上游兼容验证。
-- **凭证存储** · 新增 `SecretStore` 抽象、文件/内存实现和 Electron `safeStorage` 适配器，支持密文读写、不可用 fail-closed、损坏数据拒绝和文件回退类型标记；实际 Host 私钥与 refresh token 尚未切换写入。
+- **凭证存储** · 新增 `SecretStore` 抽象、文件/内存实现和 Electron `safeStorage` 适配器，支持密文读写、不可用 fail-closed、损坏数据拒绝和文件回退类型标记；`ServerCredentialStore` 已支持可选 SecretStore，refresh token 可写入独立 store、旧明文记录在刷新锁内迁移、失败回滚、注销时删除 secret；生产 Electron 注入与 `device.key` 私钥迁移仍待完成。
 
 ### English
 
@@ -42,7 +42,7 @@ Android versionCode **81** · iOS buildNumber floor **81** · HarmonyOS versionC
 - **Local builds** · Android `prepare:workspace` now double-quotes the `pnpm --filter` pattern so the production Android bundle builds directly under Windows cmd/PowerShell while macOS/Linux behavior is unchanged. The Android Metro config pins the browser-safe `@noble/hashes/crypto` entry and removes the `@noble/hashes/crypto.js` package-exports fallback warning.
 - **Windows compatibility** · Antigravity temporary image caches resolve the temp root with native realpath, avoiding Windows 8.3 short-path mismatches. Credential refresh-lock directory fsync tolerates `EPERM` / `EACCES`, atomic file replacement retries briefly on file contention, and deeply nested session JSON measurements fail closed to oversized truncation on stack exhaustion. Windows Host tests now account for short/long paths, file locks, and a real `git` environment.
 - **Dependency security** · pnpm overrides now resolve production dependencies including `cross-spawn`, `ws`, `zod@3` / `zod@4`, `minimatch@10`, `node-forge`, `dompurify`, `semver`, `glob`, and `terser` to patched versions. The current `pnpm audit --prod` result drops from 49 advisories to 13; the remainder are Metro `image-size`, react-native-svg `domutils` / `css-what`, `xcode` `uuid@7`, and `glob@13`, which need upstream compatibility work.
-- **Credential storage** · Added the `SecretStore` abstraction, file/memory implementations, and an Electron `safeStorage` adapter with ciphertext persistence, fail-closed unavailable handling, corrupt-data rejection, and explicit file-fallback kind. Host private keys and refresh tokens are not yet rewritten through it.
+- **Credential storage** · Added the `SecretStore` abstraction, file/memory implementations, and an Electron `safeStorage` adapter with ciphertext persistence, fail-closed unavailable handling, corrupt-data rejection, and explicit file-fallback kind. `ServerCredentialStore` now accepts an optional SecretStore for refresh tokens, migrates legacy plaintext records under the refresh lock with rollback, and removes the secret on logout; production Electron injection and the `device.key` private-key migration remain pending.
 
 ### 升级说明 / Upgrade notes
 

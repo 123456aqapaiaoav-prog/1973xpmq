@@ -1,6 +1,6 @@
 # 系统凭证存储设计
 
-状态：提案；`SecretStore` 抽象、文件/内存实现与 Electron `safeStorage` 适配器已实现并有单元测试，实际凭证读写尚未切换。Android/iOS 的移动端实现已经使用系统安全存储；本设计重点是 Desktop Host Plugin 的身份私钥与 refresh token。
+状态：部分实现；`SecretStore` 抽象、文件/内存实现与 Electron `safeStorage` 适配器已实现；`ServerCredentialStore` 已支持可选 SecretStore，refresh token 的写入、旧明文记录迁移、失败回滚和注销清理已实现并有测试。生产 Electron 注入与 `device.key` 私钥迁移仍待完成。Android/iOS 的移动端实现已经使用系统安全存储；本设计重点是 Desktop Host Plugin 的身份私钥与 refresh token。
 
 ## 现状
 
@@ -115,7 +115,7 @@ CLI、TUI、独立测试和安装器进程没有可靠的系统密钥库注入�
 
 1. 增加 `SecretStore` 接口和文件/内存实现及单元测试。
 2. 增加 Electron `safeStorage` 适配器与注册选择逻辑。
-3. 先迁移 `server-credentials` 的 refresh token，再迁移 `device.key` 私钥。
+3. 先迁移 `server-credentials` 的 refresh token（已实现可选 SecretStore 写入、旧文件迁移和注销清理），再迁移 `device.key` 私钥（待完成）；生产注入仍待接入。
 4. 更新 [Host 接入指南](../plugin-integration.md)、[隐私说明](../PRIVACY.md) 和 [TODO](../TODO.md)。
 5. 在真实 Windows/macOS/Linux 版本上补平台验收后再默认启用。
 

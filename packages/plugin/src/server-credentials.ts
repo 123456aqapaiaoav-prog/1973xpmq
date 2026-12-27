@@ -1,11 +1,13 @@
+import { createHash } from 'node:crypto'
 import { link, lstat, mkdir, open as openPrivateFile, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises'
 import { basename, dirname, join, sep } from 'node:path'
 import { z } from 'zod'
 import { GATEWAY_CACHE_MS, isGatewayOrigin } from '@ds-harness-remote/protocol'
 import { uuidV7 } from './ids.js'
 import { CREDENTIALS_LOCK_DIRECTORY_MESSAGE, CREDENTIALS_LOCK_UNSUPPORTED_MESSAGE, SafeCodedError } from './safe-error.js'
+import type { SecretStore } from './secret-store.js'
 
-const credentialSchema = z.object({
+const storedCredentialSchema = z.object({
   schemaVersion: z.literal(1),
   serverUrl: z.string().url(),
   deviceId: z.string().min(1),
@@ -16,11 +18,24 @@ const credentialSchema = z.object({
   account: z.string().min(1).max(254).optional(),
   accessToken: z.string().min(16),
   accessTokenExpiresAt: z.number().int().positive(),
-  refreshToken: z.string().min(16),
+  refreshToken: z.string().min(16).optional(),
   refreshTokenExpiresAt: z.number().int().positive(),
+  secretStorage: z.enum(['os', 'file']).optional(),
+  secretVersion: z.literal(1).optional(),
 }).strict()
 
+const credentialSchema = storedCredentialSchema
+  .omit({ refreshToken: true, secretStorage: true, secretVersion: true })
+  .extend({ refreshToken: z.string().min(16) })
+  .strict()
+
 export interface ServerCredentials extends z.infer<typeof credentialSchema> {}
+
+type StoredCredentials = z.infer<typeof storedCredentialSchema>
+
+export interface ServerCredentialStoreOptions {
+  secretStore?: SecretStore
+}
 
 // Keep the on-disk v1 credential record readable by older plugins. The receipt
 // belongs to the local save, including when two responses are byte-identical.
@@ -52,8 +67,10 @@ export class ServerCredentialStore {
   private readonly generationPath: string
   private readonly legacyGenerationPath: string
   private readonly migrationGate?: string
+  private readonly secretStore?: SecretStore
 
-  constructor(directory: string) {
+  constructor(directory: string, options: ServerCredentialStoreOptions = {}) {
+    this.secretStore = options.secretStore
     this.path = join(directory, 'server-credentials.json')
     this.legacyGenerationPath = join(directory, 'authorization-generation.json')
     const coordination = defaultCredentialCoordination(directory)
@@ -92,7 +109,10 @@ export class ServerCredentialStore {
   }
 
   withRoleLock<T>(operation: () => Promise<T>): Promise<T> {
-    return withQueueLock(`${this.path}.refresh-lock`, operation)
+    return withQueueLock(`${this.path}.refresh-lock`, async () => {
+      await this.migrateRefreshTokenWhileLocked()
+      return operation()
+    })
   }
 
   async pairingHostOnly(): Promise<boolean> {
@@ -108,33 +128,156 @@ export class ServerCredentialStore {
 
   async load(serverUrl: string, deviceId: string, onMissing?: (reason: CredentialLookupFailure) => void): Promise<ServerCredentials | undefined> {
     const generation = await this.authorizationGeneration()
-    let parsed: ServerCredentials
+    let parsed: StoredCredentials
     try {
       const raw = await readPrivateJson(this.path)
       if (raw === undefined) {
         onMissing?.('credentials_missing')
         return undefined
       }
-      parsed = credentialSchema.parse(raw)
+      parsed = storedCredentialSchema.parse(raw)
     } catch (error) {
       if (error instanceof ServerCredentialsInvalidError) throw error
       throw new ServerCredentialsInvalidError(`server credentials are invalid: ${safeMessage(error)}`)
     }
-    if (parsed.serverUrl === serverUrl && parsed.deviceId === deviceId) {
-      revisions.set(parsed, generation)
-      return parsed
+    if (parsed.serverUrl !== serverUrl || parsed.deviceId !== deviceId) {
+      onMissing?.(parsed.serverUrl !== serverUrl ? 'server_url_mismatch' : 'device_id_mismatch')
+      return undefined
     }
-    onMissing?.(parsed.serverUrl !== serverUrl ? 'server_url_mismatch' : 'device_id_mismatch')
-    return undefined
+    const refreshToken = await this.readRefreshToken(parsed)
+    const { secretStorage: _secretStorage, secretVersion: _secretVersion, refreshToken: _storedRefreshToken, ...base } = parsed
+    const credentials: ServerCredentials = { ...base, refreshToken }
+    revisions.set(credentials, generation)
+    return credentials
+  }
+
+  private async readRefreshToken(parsed: StoredCredentials): Promise<string> {
+    if (parsed.secretStorage !== undefined) {
+      if (parsed.secretVersion !== 1 || parsed.refreshToken !== undefined) {
+        throw new ServerCredentialsInvalidError('server credentials contain conflicting secret storage state')
+      }
+      const store = this.secretStore
+      if (store === undefined) throw new ServerCredentialsInvalidError('server credentials require an available system secret store')
+      if (store.kind === 'memory' || store.kind !== parsed.secretStorage) {
+        throw new ServerCredentialsInvalidError('server credentials use a different secret storage mode')
+      }
+      let refreshToken: string | undefined
+      try {
+        refreshToken = await store.get(refreshTokenKey(parsed.serverUrl, parsed.deviceId))
+      } catch {
+        throw new ServerCredentialsInvalidError('server credentials could not read the system secret store')
+      }
+      if (refreshToken === undefined || refreshToken.length < 16) {
+        throw new ServerCredentialsInvalidError('server credentials are missing the system-stored refresh token')
+      }
+      return refreshToken
+    }
+    if (parsed.secretVersion !== undefined) {
+      throw new ServerCredentialsInvalidError('server credentials contain invalid secret storage metadata')
+    }
+    if (parsed.refreshToken === undefined) {
+      throw new ServerCredentialsInvalidError('server credentials are missing the refresh token')
+    }
+    return parsed.refreshToken
+  }
+
+  private async migrateRefreshTokenWhileLocked(): Promise<void> {
+    const store = this.secretStore
+    if (store === undefined) return
+    const storageKind = store.kind
+    if (storageKind === 'memory') return
+    let parsed: StoredCredentials
+    try {
+      const raw = await readPrivateJson(this.path)
+      if (raw === undefined) return
+      parsed = storedCredentialSchema.parse(raw)
+    } catch {
+      return
+    }
+    if (parsed.secretStorage !== undefined || parsed.refreshToken === undefined) return
+    const key = refreshTokenKey(parsed.serverUrl, parsed.deviceId)
+    let previous: string | undefined
+    try {
+      previous = await store.get(key)
+    } catch {
+      return
+    }
+    const rollback = async () => {
+      try {
+        if (previous === undefined) await store.remove(key)
+        else await store.set(key, previous)
+      } catch { /* keep the legacy credential file */ }
+    }
+    try {
+      await store.set(key, parsed.refreshToken)
+      if (await store.get(key) !== parsed.refreshToken) throw new Error('secret verification failed')
+    } catch {
+      await rollback()
+      return
+    }
+    const { refreshToken: _refreshToken, ...stored } = parsed
+    const next: StoredCredentials = {
+      ...stored,
+      secretStorage: storageKind,
+      secretVersion: 1,
+    }
+    try {
+      await atomicWritePrivate(this.path, `${JSON.stringify(next, null, 2)}\n`)
+    } catch {
+      await rollback()
+    }
   }
 
   async save(credentials: Omit<ServerCredentials, 'schemaVersion'>, keepPairing = false): Promise<ServerCredentials> {
     const record = credentialSchema.parse({ schemaVersion: 1, ...credentials })
-    // Enrollment, pairing and rotation hold the role lock across both writes.
-    if (!keepPairing) await rm(join(dirname(this.path), 'host-pairing.json'), { force: true })
-    const revision = await this.advanceGeneration()
-    revisions.set(record, revision)
-    await atomicWritePrivate(this.path, `${JSON.stringify(record, null, 2)}\n`)
+    const store = this.secretStore
+    if (store === undefined) {
+      // Enrollment, pairing and rotation hold the role lock across both writes.
+      if (!keepPairing) await rm(join(dirname(this.path), 'host-pairing.json'), { force: true })
+      const revision = await this.advanceGeneration()
+      revisions.set(record, revision)
+      await atomicWritePrivate(this.path, `${JSON.stringify(record, null, 2)}\n`)
+      return record
+    }
+    const storageKind = store.kind
+    if (storageKind === 'memory') {
+      throw new ServerCredentialsInvalidError('server credentials require a persistent secret store')
+    }
+    const key = refreshTokenKey(record.serverUrl, record.deviceId)
+    let previous: string | undefined
+    try {
+      previous = await store.get(key)
+    } catch {
+      throw new ServerCredentialsInvalidError('server credentials could not access the system secret store')
+    }
+    const rollback = async () => {
+      try {
+        if (previous === undefined) await store.remove(key)
+        else await store.set(key, previous)
+      } catch { /* keep the previous credential file */ }
+    }
+    try {
+      await store.set(key, record.refreshToken)
+      if (await store.get(key) !== record.refreshToken) throw new Error('secret verification failed')
+    } catch {
+      await rollback()
+      throw new ServerCredentialsInvalidError('server credentials could not be stored in the system secret store')
+    }
+    const { refreshToken: _refreshToken, ...stored } = record
+    const storedRecord: StoredCredentials = {
+      ...stored,
+      secretStorage: storageKind,
+      secretVersion: 1,
+    }
+    try {
+      if (!keepPairing) await rm(join(dirname(this.path), 'host-pairing.json'), { force: true })
+      const revision = await this.advanceGeneration()
+      await atomicWritePrivate(this.path, `${JSON.stringify(storedRecord, null, 2)}\n`)
+      revisions.set(record, revision)
+    } catch (error) {
+      await rollback()
+      throw error
+    }
     return record
   }
 
@@ -186,10 +329,31 @@ export class ServerCredentialStore {
   async clearWhileLocked(revision?: string): Promise<void> {
     // An outstanding enrollment in another process must observe logout even
     // when there was no credential file to remove.
+    await this.removeStoredRefreshToken()
     await rm(join(dirname(this.path), 'host-pairing.json'), { force: true })
     await this.forgetGateway()
     await this.advanceGeneration(revision)
     await rm(this.path, { force: true })
+  }
+
+  private async removeStoredRefreshToken(): Promise<void> {
+    const store = this.secretStore
+    if (store === undefined) return
+    let parsed: StoredCredentials
+    try {
+      const raw = await readPrivateJson(this.path)
+      if (raw === undefined) return
+      parsed = storedCredentialSchema.parse(raw)
+    } catch {
+      return
+    }
+    if (parsed.secretStorage === undefined) return
+    if (store.kind === 'memory' || store.kind !== parsed.secretStorage) return
+    try {
+      await store.remove(refreshTokenKey(parsed.serverUrl, parsed.deviceId))
+    } catch {
+      throw new ServerCredentialsInvalidError('server credentials could not be removed from the system secret store')
+    }
   }
 
   async clearPairingArtifacts(): Promise<void> {
@@ -473,6 +637,12 @@ async function exists(path: string): Promise<boolean> {
     if (error instanceof Error && 'code' in error && error.code === 'ENOENT') return false
     throw error
   }
+}
+
+function refreshTokenKey(serverUrl: string, deviceId: string): string {
+  const origin = new URL(serverUrl).origin
+  const serverHash = createHash('sha256').update(origin).digest('hex').slice(0, 24)
+  return `ds-harness-remote.host.credentials.refreshToken.${serverHash}.${deviceId}`
 }
 
 function safeMessage(error: unknown): string { return error instanceof Error ? error.message : 'invalid credential data' }

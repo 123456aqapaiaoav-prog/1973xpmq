@@ -6,7 +6,7 @@
 
 - [ ] 逐项对齐 `packages/protocol`、[线协议](protocol.md)与消费端的字段必需性、未知字段、版本、限额和错误；补齐 Typert / CodeX / ACP tunnel 的 golden vectors。
 - [ ] 评估 Noise transport `rekey` 的 v2 能力协商；v1 继续使用完整重连轮换密钥，见 [Noise 安全审查](design/noise-review.md)。
-- [ ] 将 Plugin 身份私钥与 refresh token 接入系统 Keychain / Secret Service。
+- [ ] 将 Plugin 身份私钥接入系统 Keychain / Secret Service，并为 `ServerCredentialStore` 接入生产 SecretStore 注入；refresh token 的可选 SecretStore 写入、旧文件迁移与注销清理已实现。
 - [ ] 复查构建链依赖安全公告并做兼容升级；当前残余生产依赖公告集中在 Metro 的 `image-size@1`、`react-native-svg` 的 `domutils@3` / `css-what@6`、`xcode` 的 `uuid@7` 与 `glob@13`，这些需要 Expo/React Native 上游 major 升级或 iOS 兼容验证。使用当次 audit 结果，不沿用旧漏洞数量。Plugin bundle 不包含某个构建依赖不表示该依赖无风险。
 
 协议变更必须同步文档、schema 和实际消费端。共享场景使用 `packages/protocol/fixtures/protocol/v1` 与 `packages/protocol/fixtures/crypto/v1`；Android 原生 conformance 必须在目标 runtime 执行，不能用 Node 测试替代。

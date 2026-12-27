@@ -6572,7 +6572,7 @@ import { randomBytes as randomBytes22 } from "crypto";
 import { setTimeout as setTimeout2 } from "timers/promises";
 import { createCipheriv, createDecipheriv } from "crypto";
 import {
-  createHash as createHash2,
+  createHash as createHash3,
   createHmac,
   createPrivateKey,
   createPublicKey,
@@ -6614,7 +6614,7 @@ import { connect as connect3, createServer as createServer2 } from "node:net";
 import { isIP as isIP3 } from "node:net";
 import * as tls2 from "node:tls";
 import { setTimeout as setTimeout42 } from "timers/promises";
-import { createHash as createHash3 } from "crypto";
+import { createHash as createHash32 } from "crypto";
 import * as os from "node:os";
 import { createHmac as createHmac5, randomBytes as randomBytes82 } from "crypto";
 import { randomBytes as randomBytes10 } from "crypto";
@@ -7358,7 +7358,7 @@ function exportKeyingMaterial(label, length, masterSecret, localRandom, remoteRa
   return prfPHash(masterSecret, seed, length);
 }
 function hash2(algorithm, data2) {
-  return createHash2(algorithm).update(data2).digest();
+  return createHash3(algorithm).update(data2).digest();
 }
 function prfVerifyData(masterSecret, handshakes, label, size2 = 12) {
   const bytes = hash2("sha256", handshakes);
@@ -8943,7 +8943,7 @@ async function waitForListening(server, host, port) {
   });
 }
 function makeTurnIntegrityKey(username, realm, password) {
-  return createHash3("md5").update(Buffer.from([username, realm, password].join(":"))).digest();
+  return createHash32("md5").update(Buffer.from([username, realm, password].join(":"))).digest();
 }
 function isChannelData(data2) {
   return data2.length >= 4 && (data2[0] & 192) === 64;
@@ -74949,6 +74949,7 @@ function generateKeyPair(privateKeyBytes) {
 }
 
 // packages/plugin/src/server-credentials.ts
+import { createHash } from "node:crypto";
 import { link, lstat, mkdir, open as openPrivateFile, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { basename, dirname, join, sep } from "node:path";
 
@@ -74971,7 +74972,7 @@ function uuidV7(now = Date.now()) {
 }
 
 // packages/plugin/src/server-credentials.ts
-var credentialSchema = external_exports.object({
+var storedCredentialSchema = external_exports.object({
   schemaVersion: external_exports.literal(1),
   serverUrl: external_exports.string().url(),
   deviceId: external_exports.string().min(1),
@@ -74982,9 +74983,12 @@ var credentialSchema = external_exports.object({
   account: external_exports.string().min(1).max(254).optional(),
   accessToken: external_exports.string().min(16),
   accessTokenExpiresAt: external_exports.number().int().positive(),
-  refreshToken: external_exports.string().min(16),
-  refreshTokenExpiresAt: external_exports.number().int().positive()
+  refreshToken: external_exports.string().min(16).optional(),
+  refreshTokenExpiresAt: external_exports.number().int().positive(),
+  secretStorage: external_exports.enum(["os", "file"]).optional(),
+  secretVersion: external_exports.literal(1).optional()
 }).strict();
+var credentialSchema = storedCredentialSchema.omit({ refreshToken: true, secretStorage: true, secretVersion: true }).extend({ refreshToken: external_exports.string().min(16) }).strict();
 var revisions = /* @__PURE__ */ new WeakMap();
 function credentialGeneration(snapshot2) {
   return revisions.get(snapshot2);
@@ -75002,7 +75006,9 @@ var ServerCredentialStore = class {
   generationPath;
   legacyGenerationPath;
   migrationGate;
-  constructor(directory) {
+  secretStore;
+  constructor(directory, options = {}) {
+    this.secretStore = options.secretStore;
     this.path = join(directory, "server-credentials.json");
     this.legacyGenerationPath = join(directory, "authorization-generation.json");
     const coordination = defaultCredentialCoordination(directory);
@@ -75039,7 +75045,10 @@ var ServerCredentialStore = class {
     return gate === void 0 ? run2() : withQueueLock(gate, run2);
   }
   withRoleLock(operation) {
-    return withQueueLock(`${this.path}.refresh-lock`, operation);
+    return withQueueLock(`${this.path}.refresh-lock`, async () => {
+      await this.migrateRefreshTokenWhileLocked();
+      return operation();
+    });
   }
   async pairingHostOnly() {
     const policy = await readPrivateJson(join(dirname(this.path), "pairing-host-only.json"));
@@ -75059,25 +75068,150 @@ var ServerCredentialStore = class {
         onMissing?.("credentials_missing");
         return void 0;
       }
-      parsed = credentialSchema.parse(raw);
+      parsed = storedCredentialSchema.parse(raw);
     } catch (error62) {
       if (error62 instanceof ServerCredentialsInvalidError) throw error62;
       throw new ServerCredentialsInvalidError(`server credentials are invalid: ${safeMessage(error62)}`);
     }
-    if (parsed.serverUrl === serverUrl && parsed.deviceId === deviceId) {
-      revisions.set(parsed, generation);
-      return parsed;
+    if (parsed.serverUrl !== serverUrl || parsed.deviceId !== deviceId) {
+      onMissing?.(parsed.serverUrl !== serverUrl ? "server_url_mismatch" : "device_id_mismatch");
+      return void 0;
     }
-    onMissing?.(parsed.serverUrl !== serverUrl ? "server_url_mismatch" : "device_id_mismatch");
-    return void 0;
+    const refreshToken = await this.readRefreshToken(parsed);
+    const { secretStorage: _secretStorage, secretVersion: _secretVersion, refreshToken: _storedRefreshToken, ...base } = parsed;
+    const credentials = { ...base, refreshToken };
+    revisions.set(credentials, generation);
+    return credentials;
+  }
+  async readRefreshToken(parsed) {
+    if (parsed.secretStorage !== void 0) {
+      if (parsed.secretVersion !== 1 || parsed.refreshToken !== void 0) {
+        throw new ServerCredentialsInvalidError("server credentials contain conflicting secret storage state");
+      }
+      const store = this.secretStore;
+      if (store === void 0) throw new ServerCredentialsInvalidError("server credentials require an available system secret store");
+      if (store.kind === "memory" || store.kind !== parsed.secretStorage) {
+        throw new ServerCredentialsInvalidError("server credentials use a different secret storage mode");
+      }
+      let refreshToken;
+      try {
+        refreshToken = await store.get(refreshTokenKey(parsed.serverUrl, parsed.deviceId));
+      } catch {
+        throw new ServerCredentialsInvalidError("server credentials could not read the system secret store");
+      }
+      if (refreshToken === void 0 || refreshToken.length < 16) {
+        throw new ServerCredentialsInvalidError("server credentials are missing the system-stored refresh token");
+      }
+      return refreshToken;
+    }
+    if (parsed.secretVersion !== void 0) {
+      throw new ServerCredentialsInvalidError("server credentials contain invalid secret storage metadata");
+    }
+    if (parsed.refreshToken === void 0) {
+      throw new ServerCredentialsInvalidError("server credentials are missing the refresh token");
+    }
+    return parsed.refreshToken;
+  }
+  async migrateRefreshTokenWhileLocked() {
+    const store = this.secretStore;
+    if (store === void 0) return;
+    const storageKind = store.kind;
+    if (storageKind === "memory") return;
+    let parsed;
+    try {
+      const raw = await readPrivateJson(this.path);
+      if (raw === void 0) return;
+      parsed = storedCredentialSchema.parse(raw);
+    } catch {
+      return;
+    }
+    if (parsed.secretStorage !== void 0 || parsed.refreshToken === void 0) return;
+    const key = refreshTokenKey(parsed.serverUrl, parsed.deviceId);
+    let previous;
+    try {
+      previous = await store.get(key);
+    } catch {
+      return;
+    }
+    const rollback = async () => {
+      try {
+        if (previous === void 0) await store.remove(key);
+        else await store.set(key, previous);
+      } catch {
+      }
+    };
+    try {
+      await store.set(key, parsed.refreshToken);
+      if (await store.get(key) !== parsed.refreshToken) throw new Error("secret verification failed");
+    } catch {
+      await rollback();
+      return;
+    }
+    const { refreshToken: _refreshToken, ...stored } = parsed;
+    const next = {
+      ...stored,
+      secretStorage: storageKind,
+      secretVersion: 1
+    };
+    try {
+      await atomicWritePrivate(this.path, `${JSON.stringify(next, null, 2)}
+`);
+    } catch {
+      await rollback();
+    }
   }
   async save(credentials, keepPairing = false) {
     const record15 = credentialSchema.parse({ schemaVersion: 1, ...credentials });
-    if (!keepPairing) await rm(join(dirname(this.path), "host-pairing.json"), { force: true });
-    const revision = await this.advanceGeneration();
-    revisions.set(record15, revision);
-    await atomicWritePrivate(this.path, `${JSON.stringify(record15, null, 2)}
+    const store = this.secretStore;
+    if (store === void 0) {
+      if (!keepPairing) await rm(join(dirname(this.path), "host-pairing.json"), { force: true });
+      const revision = await this.advanceGeneration();
+      revisions.set(record15, revision);
+      await atomicWritePrivate(this.path, `${JSON.stringify(record15, null, 2)}
 `);
+      return record15;
+    }
+    const storageKind = store.kind;
+    if (storageKind === "memory") {
+      throw new ServerCredentialsInvalidError("server credentials require a persistent secret store");
+    }
+    const key = refreshTokenKey(record15.serverUrl, record15.deviceId);
+    let previous;
+    try {
+      previous = await store.get(key);
+    } catch {
+      throw new ServerCredentialsInvalidError("server credentials could not access the system secret store");
+    }
+    const rollback = async () => {
+      try {
+        if (previous === void 0) await store.remove(key);
+        else await store.set(key, previous);
+      } catch {
+      }
+    };
+    try {
+      await store.set(key, record15.refreshToken);
+      if (await store.get(key) !== record15.refreshToken) throw new Error("secret verification failed");
+    } catch {
+      await rollback();
+      throw new ServerCredentialsInvalidError("server credentials could not be stored in the system secret store");
+    }
+    const { refreshToken: _refreshToken, ...stored } = record15;
+    const storedRecord = {
+      ...stored,
+      secretStorage: storageKind,
+      secretVersion: 1
+    };
+    try {
+      if (!keepPairing) await rm(join(dirname(this.path), "host-pairing.json"), { force: true });
+      const revision = await this.advanceGeneration();
+      await atomicWritePrivate(this.path, `${JSON.stringify(storedRecord, null, 2)}
+`);
+      revisions.set(record15, revision);
+    } catch (error62) {
+      await rollback();
+      throw error62;
+    }
     return record15;
   }
   async advanceGeneration(revision = uuidV7()) {
@@ -75117,10 +75251,30 @@ var ServerCredentialStore = class {
     await this.withRefreshLock(() => this.clearWhileLocked());
   }
   async clearWhileLocked(revision) {
+    await this.removeStoredRefreshToken();
     await rm(join(dirname(this.path), "host-pairing.json"), { force: true });
     await this.forgetGateway();
     await this.advanceGeneration(revision);
     await rm(this.path, { force: true });
+  }
+  async removeStoredRefreshToken() {
+    const store = this.secretStore;
+    if (store === void 0) return;
+    let parsed;
+    try {
+      const raw = await readPrivateJson(this.path);
+      if (raw === void 0) return;
+      parsed = storedCredentialSchema.parse(raw);
+    } catch {
+      return;
+    }
+    if (parsed.secretStorage === void 0) return;
+    if (store.kind === "memory" || store.kind !== parsed.secretStorage) return;
+    try {
+      await store.remove(refreshTokenKey(parsed.serverUrl, parsed.deviceId));
+    } catch {
+      throw new ServerCredentialsInvalidError("server credentials could not be removed from the system secret store");
+    }
   }
   async clearPairingArtifacts() {
     const directory = dirname(this.path);
@@ -75379,6 +75533,11 @@ async function exists(path) {
     if (error62 instanceof Error && "code" in error62 && error62.code === "ENOENT") return false;
     throw error62;
   }
+}
+function refreshTokenKey(serverUrl, deviceId) {
+  const origin = new URL(serverUrl).origin;
+  const serverHash = createHash("sha256").update(origin).digest("hex").slice(0, 24);
+  return `ds-harness-remote.host.credentials.refreshToken.${serverHash}.${deviceId}`;
 }
 function safeMessage(error62) {
   return error62 instanceof Error ? error62.message : "invalid credential data";
@@ -96546,7 +96705,7 @@ async function downloadRemoteFile(gateway, sessionId, path, signal, assertCurren
 }
 
 // packages/plugin/src/remote-session-tools.ts
-import { createHash } from "node:crypto";
+import { createHash as createHash2 } from "node:crypto";
 var id3 = external_exports.string().min(1).max(256);
 var presetId = external_exports.string().min(1).max(128).refine((value) => value.trim().length > 0 && !/[\u0000-\u001f\u007f]/u.test(value));
 var MAX_REMOTE_WORKSPACES = 512;
@@ -96632,7 +96791,7 @@ var RemoteSessionTools = class {
     switch (operation) {
       case "remote_upload_file": {
         const args = sessionToolInputs[operation].parse(input4);
-        const fingerprint3 = createHash("sha256").update(JSON.stringify([operation, args])).digest("hex");
+        const fingerprint3 = createHash2("sha256").update(JSON.stringify([operation, args])).digest("hex");
         const old = this.ledger.get(args.operationId);
         if (old) {
           if (old.fingerprint !== fingerprint3) fail3("OPERATION_ID_CONFLICT");
@@ -96756,7 +96915,7 @@ var RemoteSessionTools = class {
         return this.mutate(operation, sessionToolInputs[operation].parse(input4), signal);
       case "remote_create_worktree": {
         const args = sessionToolInputs[operation].parse(input4);
-        const fingerprint3 = createHash("sha256").update(JSON.stringify([operation, args])).digest("hex");
+        const fingerprint3 = createHash2("sha256").update(JSON.stringify([operation, args])).digest("hex");
         const old = this.ledger.get(args.operationId);
         if (old) {
           if (old.fingerprint !== fingerprint3) fail3("OPERATION_ID_CONFLICT");
@@ -96883,7 +97042,7 @@ var RemoteSessionTools = class {
     return row;
   }
   async mutate(operation, args, signal) {
-    const fingerprint3 = createHash("sha256").update(JSON.stringify([
+    const fingerprint3 = createHash2("sha256").update(JSON.stringify([
       operation,
       args.hostId,
       args.backend,
