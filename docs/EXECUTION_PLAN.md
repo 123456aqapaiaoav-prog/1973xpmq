@@ -54,9 +54,9 @@
 ## Blocker probe log (2026-12-27)
 
 - X6 Windows: installed Electron 45.8.2 in a temporary directory outside the repository; `safeStorage.isEncryptionAvailable()` was true, actual `SafeStorageSecretStore` + `FileSecretStore` round-trip passed, a second Electron process decrypted the persisted ciphertext, the backing file contained no plaintext, and the real `DSH_REMOTE_SECRET_STORE=auto` provider selected `kind: 'os'` through the runtime `require('electron')` path and passed cross-restart. macOS/Linux remain unverified.
-- X1/X2/X3: `adb`, `emulator`, `java`, `gradle`, `xcodebuild`, `hvigorw` and physical devices were unavailable; `ANDROID_HOME` / `ANDROID_SDK_ROOT` / `JAVA_HOME` were unset.
-- X4: `docker`, `podman`, `turnserver` and `coturn` were unavailable.
-- X5/X7: no DSH-Go Dart/Flutter toolchain was available; both require an upstream/product decision.
+- X1/X2/X3: `adb`, `emulator`, `java`, `gradle`, `xcodebuild`, `hvigorw` and physical devices were unavailable; `ANDROID_HOME` / `ANDROID_SDK_ROOT` / `JAVA_HOME` were unset. Minimum external dependencies: X1 physical Android device plus SDK/Java/Gradle; X2 macOS, Xcode, signing and a physical iOS device; X3 HarmonyOS SDK and device runner.
+- X4: `docker`, `podman`, `turnserver` and `coturn` were unavailable. Minimum external dependency: a Linux/container host with real coturn and controllable NAT/UDP paths.
+- X5/X7: no DSH-Go Dart/Flutter toolchain was available; X5 requires the official gateway/DSH-Go implementation, X7 requires a protocol v2/product decision.
 - Tiny-file scan: 1657 project files scanned excluding `.git`, `node_modules`, `dist`, `.expo`, `next`, `build`; **0 files ≤ 20 bytes**. No tiny-file integration was needed.
 
 ## Backlog mapping
