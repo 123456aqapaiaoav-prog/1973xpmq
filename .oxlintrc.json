@@ -83,7 +83,8 @@
     {
       "files": [
         "packages/protocol/src/**/*.ts",
-        "packages/crypto/src/**/*.ts"
+        "packages/crypto/src/**/*.ts",
+        "packages/webrtc/src/**/*.ts"
       ],
       "rules": {
         "typescript/no-unsafe-type-assertion": "error"

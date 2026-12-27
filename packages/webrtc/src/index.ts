@@ -12,7 +12,6 @@ import {
   toBase64Url,
   type ControlFrameByteLimits,
   type ConnectAcceptedPayload,
-  type HelloAckPayload,
   type RelayPayload,
   type SecureHandshakePayload,
   type TransportStats,
@@ -35,6 +34,10 @@ export interface RelayTransportOptions {
 }
 
 type RelayAssignment = Pick<ConnectAcceptedPayload, 'relayEndpoint' | 'relayTicket' | 'relayNodeId' | 'relayEpoch'>
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
 
 export class RelayTransport extends BaseTransport {
   private readonly handshakeHandlers = new Set<(step: number, data: Uint8Array) => void>()
@@ -164,13 +167,17 @@ export class RelayTransport extends BaseTransport {
       if (typeof raw !== 'string') throw new Error('Relay control frames must be text JSON')
       const frame = decodeControlFrame(raw, this.controlFrameLimits)
       if (frame.type === 'hello.ack') {
-        const payload = frame.payload as Partial<HelloAckPayload>
+        const payload = isRecord(frame.payload) ? frame.payload : {}
         if (payload.protocol !== PROTOCOL_VERSION) throw new Error('Server selected an unsupported protocol version')
         const offered = this.options.capabilities ?? ['transport.relay', 'transport.relay.attach']
-        const negotiated = acceptNegotiatedCapabilities(offered, payload.capabilities)
+        const capabilities = Array.isArray(payload.capabilities)
+          && payload.capabilities.every(item => typeof item === 'string')
+          ? payload.capabilities
+          : undefined
+        const negotiated = acceptNegotiatedCapabilities(offered, capabilities)
         this.controlFrameLimits = {
-          maxControlFrameBytes: payload.maxControlFrameBytes,
-          maxRelayFrameBytes: payload.maxRelayFrameBytes,
+          maxControlFrameBytes: typeof payload.maxControlFrameBytes === 'number' ? payload.maxControlFrameBytes : undefined,
+          maxRelayFrameBytes: typeof payload.maxRelayFrameBytes === 'number' ? payload.maxRelayFrameBytes : undefined,
         }
         if (!negotiated.includes('transport.relay')) {
           throw new Error('Server did not negotiate the required Relay capability')
@@ -182,29 +189,39 @@ export class RelayTransport extends BaseTransport {
         return
       }
       if (frame.type === 'connect.accepted') {
-        const payload = frame.payload as Partial<ConnectAcceptedPayload>
-        if (typeof payload.connectionId !== 'string' || payload.connectionId.length === 0) {
+        const payload = isRecord(frame.payload) ? frame.payload : {}
+        const connectionId = payload.connectionId
+        if (typeof connectionId !== 'string' || connectionId.length === 0) {
           throw new Error('connect.accepted did not include a connectionId')
         }
-        this.connectionId = payload.connectionId
-        const assignment = payload as RelayAssignment
-        if (typeof assignment.relayEndpoint === 'string' && typeof assignment.relayTicket === 'string') {
+        this.connectionId = connectionId
+        const relayEndpoint = payload.relayEndpoint
+        const relayTicket = payload.relayTicket
+        if (typeof relayEndpoint === 'string' && typeof relayTicket === 'string') {
+          const assignment: RelayAssignment = {
+            relayEndpoint,
+            relayTicket,
+            ...(typeof payload.relayNodeId === 'string' ? { relayNodeId: payload.relayNodeId } : {}),
+            ...(typeof payload.relayEpoch === 'number' ? { relayEpoch: payload.relayEpoch } : {}),
+          }
           await this.openDataSocket(assignment)
         }
         this.finishConnection()
         return
       }
       if (frame.type === 'connect.rejected' || frame.type === 'error') {
-        const payload = frame.payload as { message?: unknown; code?: unknown }
+        const payload = isRecord(frame.payload) ? frame.payload : {}
         const message = typeof payload.message === 'string' ? payload.message : 'Server rejected the relay connection'
         throw Object.assign(new Error(message), { code: payload.code })
       }
       if (frame.type === 'relay') {
         if (this.dataSocket !== undefined) return
-        const payload = frame.payload as Partial<RelayPayload>
+        const payload = isRecord(frame.payload) ? frame.payload : {}
+        const counter = payload.counter
         if (payload.connectionId !== this.connectionId
           || payload.targetDeviceId !== this.options.deviceId
-          || !Number.isSafeInteger(payload.counter)
+          || typeof counter !== 'number'
+          || !Number.isSafeInteger(counter)
           || typeof payload.ciphertext !== 'string') {
           throw new Error('Received a relay frame for an unknown connection')
         }
@@ -214,15 +231,17 @@ export class RelayTransport extends BaseTransport {
         return
       }
       if (frame.type === 'secure.handshake') {
-        const payload = frame.payload as Partial<SecureHandshakePayload>
+        const payload = isRecord(frame.payload) ? frame.payload : {}
+        const step = payload.step
         if (payload.connectionId !== this.connectionId
           || payload.targetDeviceId !== this.options.deviceId
-          || !Number.isSafeInteger(payload.step)
+          || typeof step !== 'number'
+          || !Number.isSafeInteger(step)
           || typeof payload.data !== 'string') {
           throw new Error('Received a secure handshake frame for an unknown connection')
         }
         const data = fromBase64Url(payload.data)
-        for (const handler of this.handshakeHandlers) handler(payload.step!, data)
+        for (const handler of this.handshakeHandlers) handler(step, data)
         return
       }
       if (frame.type === 'ping') this.sendControl('pong', frame.payload)

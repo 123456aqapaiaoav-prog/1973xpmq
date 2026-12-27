@@ -113,7 +113,7 @@ export class RelaySendPacer {
             resolve()
           }
           const timer = setTimeout(finish, waitMs)
-          ;(timer as { unref?: () => void }).unref?.()
+          if (typeof timer === 'object' && timer !== null && 'unref' in timer && typeof timer.unref === 'function') timer.unref()
           this.waiters.add(finish)
         })
       }

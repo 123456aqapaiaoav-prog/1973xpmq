@@ -16,7 +16,7 @@ export interface SequencedOutboundTransport extends RemoteTransport {
 }
 
 export function isSequencedOutboundTransport(value: RemoteTransport): value is SequencedOutboundTransport {
-  return 'isSequencedUpgradeLeg' in value && (value as SequencedOutboundTransport).isSequencedUpgradeLeg === true
+  return 'isSequencedUpgradeLeg' in value && value.isSequencedUpgradeLeg === true
 }
 
 export class UpgradedRtcDataChannelTransport implements SequencedOutboundTransport {

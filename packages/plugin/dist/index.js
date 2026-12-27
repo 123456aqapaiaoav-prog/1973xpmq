@@ -79215,7 +79215,8 @@ var RelaySendPacer = class {
             resolve13();
           };
           const timer2 = setTimeout(finish, waitMs);
-          timer2.unref?.();
+          if (typeof timer2 === "object" && timer2 !== null && "unref" in timer2 && typeof timer2.unref === "function")
+            timer2.unref();
           this.waiters.add(finish);
         });
       }
@@ -81183,14 +81184,16 @@ var AdaptiveTransport = class extends BaseTransport {
       this.lastControlReceivedAt = Date.now();
       if (frame.type === "hello.ack") {
         this.controlReady = true;
-        const payload = frame.payload;
+        const payload = isObject2(frame.payload) ? frame.payload : {};
         if (payload.protocol !== PROTOCOL_VERSION)
           throw new Error("Server selected an unsupported protocol version");
-        this.heartbeatIntervalMs = payload.heartbeatIntervalMs;
-        this.negotiatedCapabilities = acceptNegotiatedCapabilities(this.offered, payload.capabilities);
+        if (typeof payload.heartbeatIntervalMs === "number")
+          this.heartbeatIntervalMs = payload.heartbeatIntervalMs;
+        const capabilities = Array.isArray(payload.capabilities) && payload.capabilities.every((item) => typeof item === "string") ? payload.capabilities : void 0;
+        this.negotiatedCapabilities = acceptNegotiatedCapabilities(this.offered, capabilities);
         this.controlFrameLimits = {
-          maxControlFrameBytes: payload.maxControlFrameBytes,
-          maxRelayFrameBytes: payload.maxRelayFrameBytes
+          maxControlFrameBytes: typeof payload.maxControlFrameBytes === "number" ? payload.maxControlFrameBytes : void 0,
+          maxRelayFrameBytes: typeof payload.maxRelayFrameBytes === "number" ? payload.maxRelayFrameBytes : void 0
         };
         const preferredTransports = this.negotiatedTransports();
         if (preferredTransports.length === 0) {
@@ -81223,19 +81226,20 @@ var AdaptiveTransport = class extends BaseTransport {
       if (frame.type === "connect.accepted") {
         if (this.connectionId !== void 0)
           throw new Error("Duplicate connect.accepted");
-        const payload = frame.payload;
-        if (typeof payload.connectionId !== "string" || payload.connectionId.length === 0) {
+        const payload = isObject2(frame.payload) ? frame.payload : {};
+        const connectionId = payload.connectionId;
+        if (typeof connectionId !== "string" || connectionId.length === 0) {
           throw new Error("connect.accepted did not include a connectionId");
         }
         if (this.options.grantId !== void 0 && (payload.recoveryTicket || payload.relayRecoveryTicket)) {
           throw new Error("Unexpected share recovery ticket");
         }
         this.timings.acceptedMs = Math.round(performance.now() - this.dialStarted);
-        this.connectionId = payload.connectionId;
+        this.connectionId = connectionId;
         if (this.options.useServerNegotiateTimeout && typeof payload.webrtcFallbackTimeoutMs === "number") {
           this.serverNegotiateTimeoutMs = payload.webrtcFallbackTimeoutMs;
         }
-        if (payload.fastLan) {
+        if (payload.fastLan === true) {
           if (!this.webrtcEnabled || !this.negotiatedCapabilities.includes(FAST_LAN_CAPABILITY) || !this.negotiatedTransports().includes("lan"))
             throw new Error("Unnegotiated fast LAN probe");
           this.fastLan = true;
@@ -81247,13 +81251,19 @@ var AdaptiveTransport = class extends BaseTransport {
         });
         if (!this.fastLan && this.parallelConnectionsSupported)
           this.options.onParallelConnections?.();
-        if (this.negotiatedCapabilities.includes(WEBRTC_RESUME_CAPABILITY))
+        if (this.negotiatedCapabilities.includes(WEBRTC_RESUME_CAPABILITY) && typeof payload.recoveryTicket === "string") {
           this.recoveryTicket = payload.recoveryTicket;
-        if (this.negotiatedCapabilities.includes(RELAY_RESUME_CAPABILITY))
+        }
+        if (this.negotiatedCapabilities.includes(RELAY_RESUME_CAPABILITY) && typeof payload.relayRecoveryTicket === "string") {
           this.relayRecoveryTicket = payload.relayRecoveryTicket;
-        const assignment = payload;
-        if (typeof assignment.relayEndpoint === "string" && typeof assignment.relayTicket === "string") {
-          this.relayAssignment = assignment;
+        }
+        if (typeof payload.relayEndpoint === "string" && typeof payload.relayTicket === "string") {
+          this.relayAssignment = {
+            relayEndpoint: payload.relayEndpoint,
+            relayTicket: payload.relayTicket,
+            ...typeof payload.relayNodeId === "string" ? { relayNodeId: payload.relayNodeId } : {},
+            ...typeof payload.relayEpoch === "number" ? { relayEpoch: payload.relayEpoch } : {}
+          };
         }
         this.clearHandshake();
         void this.negotiate(lifetime2.signal).catch((error62) => {
@@ -81265,11 +81275,21 @@ var AdaptiveTransport = class extends BaseTransport {
       if (frame.type === "connection.lease.ack") {
         if (!this.lease)
           throw new Error("Unexpected connection lease");
-        this.lease.acknowledge(frame.payload);
+        const payload = isObject2(frame.payload) ? frame.payload : {};
+        if (typeof payload.connectionId !== "string" || typeof payload.requestId !== "string" || typeof payload.ticket !== "string" || payload.leaseMs !== WEBRTC_LEASE_MS) {
+          throw new Error("Invalid connection lease acknowledgement");
+        }
+        const acknowledgement = {
+          connectionId: payload.connectionId,
+          requestId: payload.requestId,
+          ticket: payload.ticket,
+          leaseMs: WEBRTC_LEASE_MS
+        };
+        this.lease.acknowledge(acknowledgement);
         return;
       }
       if (frame.type === "connect.rejected" || frame.type === "error") {
-        const payload = frame.payload;
+        const payload = isObject2(frame.payload) ? frame.payload : {};
         const message = typeof payload.message === "string" ? payload.message : "Server rejected the connection";
         const failure5 = Object.assign(new Error(message), { code: payload.code, retryable: payload.retryable });
         const code = errorCodeSchema.safeParse(payload.code);
@@ -81284,28 +81304,30 @@ var AdaptiveTransport = class extends BaseTransport {
           return;
         if (this.dataMode !== "relay")
           return;
-        this.handleRelay(frame.payload);
+        this.handleRelay(isObject2(frame.payload) ? frame.payload : {});
         return;
       }
       if (frame.type === "secure.handshake") {
-        const payload = frame.payload;
-        if (payload.connectionId !== this.connectionId || payload.targetDeviceId !== this.options.deviceId || !Number.isSafeInteger(payload.step) || typeof payload.data !== "string") {
+        const payload = isObject2(frame.payload) ? frame.payload : {};
+        const step = payload.step;
+        const handshakeData = payload.data;
+        if (payload.connectionId !== this.connectionId || payload.targetDeviceId !== this.options.deviceId || typeof step !== "number" || !Number.isSafeInteger(step) || typeof handshakeData !== "string") {
           throw new Error("Received a secure handshake frame for an unknown connection");
         }
-        const data2 = fromBase64Url(payload.data);
+        const data2 = fromBase64Url(handshakeData);
         for (const handler of this.handshakeHandlers)
-          handler(payload.step, data2);
+          handler(step, data2);
         return;
       }
       if (frame.type === "signal.answer") {
-        const payload = frame.payload;
+        const payload = isObject2(frame.payload) ? frame.payload : {};
         if (payload.connectionId === this.connectionId && typeof payload.sdp === "string") {
           this.rtc?.handleSignal({ type: "answer", sdp: payload.sdp });
         }
         return;
       }
       if (frame.type === "signal.ice") {
-        const payload = frame.payload;
+        const payload = isObject2(frame.payload) ? frame.payload : {};
         if (payload.connectionId === this.connectionId && isObject2(payload.candidate)) {
           this.rtc?.handleSignal({ type: "ice", candidate: payload.candidate });
         }
@@ -81324,13 +81346,14 @@ var AdaptiveTransport = class extends BaseTransport {
     }
   }
   handleRelay(payload) {
-    if (payload.connectionId !== this.connectionId || payload.targetDeviceId !== this.options.deviceId || !Number.isSafeInteger(payload.counter) || typeof payload.ciphertext !== "string") {
+    const counter2 = payload.counter;
+    if (payload.connectionId !== this.connectionId || payload.targetDeviceId !== this.options.deviceId || typeof counter2 !== "number" || !Number.isSafeInteger(counter2) || typeof payload.ciphertext !== "string") {
       throw new Error("Received a relay frame for an unknown connection");
     }
     const data2 = fromBase64Url(payload.ciphertext);
     this.bytesReceived += data2.byteLength;
     for (const handler of this.sequencedHandlers)
-      handler(payload.counter, data2);
+      handler(counter2, data2);
     this.emit(data2);
   }
   async negotiate(signal) {
@@ -81816,13 +81839,14 @@ var AdaptiveTransport = class extends BaseTransport {
       return;
     }
     if (type === "relay") {
-      if (payload.connectionId !== this.connectionId || payload.targetDeviceId !== this.options.deviceId || !Number.isSafeInteger(payload.counter) || typeof payload.ciphertext !== "string") {
+      const counter2 = payload.counter;
+      if (payload.connectionId !== this.connectionId || payload.targetDeviceId !== this.options.deviceId || typeof counter2 !== "number" || !Number.isSafeInteger(counter2) || typeof payload.ciphertext !== "string") {
         throw new Error("Received a relay frame for an unknown connection");
       }
       const data2 = fromBase64Url(payload.ciphertext);
       this.bytesReceived += data2.byteLength;
       for (const handler of this.sequencedHandlers)
-        handler(payload.counter, data2);
+        handler(counter2, data2);
       this.emit(data2);
       return;
     }
