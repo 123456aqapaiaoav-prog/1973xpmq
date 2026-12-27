@@ -48,10 +48,14 @@ export interface GatewayRoute {
   origin: string
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
 /** Trust only the authenticated Server's complete endpoint pair. IDs are opaque. */
 export function parseGatewayRoute(server: string, value: unknown): GatewayRoute | undefined {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined
-  const { lane, gatewayId, apiBaseUrl, deviceWsUrl } = value as Record<string, unknown>
+  if (!isRecord(value)) return undefined
+  const { lane, gatewayId, apiBaseUrl, deviceWsUrl } = value
   if (lane !== 'standard' && lane !== 'pro') return undefined
   if (gatewayId !== undefined && (lane !== 'standard' || typeof gatewayId !== 'string' || !gatewayId.trim())) return undefined
   // Legacy standard responses may omit endpoints. Never infer a different origin.
@@ -1421,21 +1425,21 @@ export const browserAuthorizationExchangeResponseSchema: z.ZodType<BrowserAuthor
   account: boundedUtf8Schema(1, 254).refine(value => value.trim().length > 0),
 }).strict()
 
-export const remoteMessageSchema = z.object({
+export const remoteMessageSchema: z.ZodType<RemoteMessage> = z.object({
   v: z.literal(PROTOCOL_VERSION),
   id: z.string().min(1),
   type: messageTypeSchema,
   timestamp: z.number().int().positive(),
   payload: z.unknown(),
-}) as unknown as z.ZodType<RemoteMessage>
+})
 
-export const controlFrameSchema = z.object({
+export const controlFrameSchema: z.ZodType<ControlFrame> = z.object({
   v: z.literal(PROTOCOL_VERSION),
   id: z.string().min(1),
   type: controlFrameTypeSchema,
   timestamp: z.number().int().positive(),
   payload: z.unknown(),
-}).strict() as unknown as z.ZodType<ControlFrame>
+}).strict()
 
 // ────────────────────────────────────────────────────────────────────────────
 // Control frame payload schemas (protocol.md §10-§23)
@@ -1706,15 +1710,15 @@ export const pluginStreamRequestSchema = z.discriminatedUnion('op', [
 ])
 export type PluginStreamFrame = z.infer<typeof pluginStreamFrameSchema>
 
-export const rpcRequestPayloadSchema = z.object({
+export const rpcRequestPayloadSchema: z.ZodType<RpcRequestPayload> = z.object({
   method: rpcMethodSchema,
   params: z.unknown(),
-}).strict().refine(value => value.method !== 'plugin.stream' || pluginStreamRequestSchema.safeParse(value.params).success) as unknown as z.ZodType<RpcRequestPayload>
+}).strict().refine(value => value.method !== 'plugin.stream' || pluginStreamRequestSchema.safeParse(value.params).success)
 
-export const rpcResponsePayloadSchema = z.object({
+export const rpcResponsePayloadSchema: z.ZodType<RpcResponsePayload> = z.object({
   requestId: z.string().min(1),
   result: z.unknown(),
-}) as unknown as z.ZodType<RpcResponsePayload>
+})
 
 export const rpcErrorPayloadSchema: z.ZodType<RpcErrorPayload> = z.object({
   requestId: z.string().min(1),
@@ -1874,7 +1878,8 @@ export function decodeRelayDataFrame(
 
 function parseRelayDataFrame(input: unknown): RelayDataFrame {
   const frame = relayDataFrameSchema.parse(input)
-  const payload = relayDataPayloadSchemas[frame.type].parse(frame.payload) as Record<string, unknown>
+  const payload: unknown = relayDataPayloadSchemas[frame.type].parse(frame.payload)
+  if (!isRecord(payload)) throw new Error('Invalid Relay data payload.')
   return { ...frame, payload }
 }
 

@@ -79,6 +79,15 @@
       "rules": {
         "typescript/no-explicit-any": "off"
       }
+    },
+    {
+      "files": [
+        "packages/protocol/src/**/*.ts",
+        "packages/crypto/src/**/*.ts"
+      ],
+      "rules": {
+        "typescript/no-unsafe-type-assertion": "error"
+      }
     }
   ]
 }

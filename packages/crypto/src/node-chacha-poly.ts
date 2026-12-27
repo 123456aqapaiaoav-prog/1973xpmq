@@ -105,13 +105,14 @@ function isNodeCryptoLike(value: unknown): value is NodeCryptoLike {
     && typeof candidate.createDecipheriv === 'function'
 }
 
+function isNodeProcessLike(value: unknown): value is { getBuiltinModule: (id: string) => unknown } {
+  return typeof value === 'object' && value !== null && 'getBuiltinModule' in value
+    && typeof value.getBuiltinModule === 'function'
+}
+
 function loadDefaultNodeCrypto(): unknown {
-  const proc = (globalThis as {
-    process?: { getBuiltinModule?: (id: string) => unknown }
-  }).process
-  if (typeof proc !== 'object' || proc === null) return undefined
-  if (typeof proc.getBuiltinModule !== 'function') return undefined
-  return proc.getBuiltinModule('node:crypto')
+  const proc: unknown = Reflect.get(globalThis, 'process')
+  return isNodeProcessLike(proc) ? proc.getBuiltinModule('node:crypto') : undefined
 }
 
 function encryptWithNodeCrypto(

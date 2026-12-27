@@ -14,7 +14,7 @@ export function toBase64Url(bytes: Uint8Array): string {
   if (typeof btoa === 'function') {
     let binary = ''
     for (let i = 0; i < bytes.length; i += BASE64URL_CHUNK_SIZE) {
-      binary += String.fromCharCode.apply(null, bytes.subarray(i, i + BASE64URL_CHUNK_SIZE) as unknown as number[])
+      binary += String.fromCharCode(...bytes.subarray(i, i + BASE64URL_CHUNK_SIZE))
     }
     return btoa(binary).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '')
   }

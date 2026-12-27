@@ -21,7 +21,7 @@ export function encodeBinaryWorkspaceRead(message: RemoteMessage): Uint8Array | 
   if (result === undefined || !(result.data instanceof Uint8Array)) return
   const { data, ...metadata } = result
   const header = new TextEncoder().encode(JSON.stringify({
-    ...message, payload: { ...message.payload as object, result: metadata },
+    ...message, payload: { ...(record(message.payload) ? message.payload : {}), result: metadata },
   }))
   if (header.byteLength > MAX_HEADER_BYTES || data.byteLength < 1 || data.byteLength > WORKSPACE_DOWNLOAD_LARGE_CHUNK_BYTES) {
     throw new Error('Invalid binary workspace chunk bounds')

@@ -178,7 +178,8 @@ export class SequencedCiphertextReorderBuffer {
         this.options.onGapTimeout(expectedCounter)
       }
     }, timeoutMs)
-    ;(this.gapTimer as { unref?: () => void }).unref?.()
+    const timer = this.gapTimer
+    if (typeof timer === 'object' && timer !== null && 'unref' in timer && typeof timer.unref === 'function') timer.unref()
   }
 
   private clearGapTimer(): void {
