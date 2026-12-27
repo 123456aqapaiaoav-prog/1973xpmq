@@ -17,7 +17,7 @@
 | A1 | Dependency security | Resolve the remaining production audit advisories in `zod@3`, `image-size@1`, `domutils@3` / `css-what@6`, `minimatch`, `glob` and `uuid@7`, or prove and document an upstream blocker for each major upgrade | in_progress | B1, C1 | `pnpm audit --prod`, Android production export, full plugin suite, protocol and Server tests | Remaining advisories are zero or each surviving advisory has a verified compatibility blocker and a documented follow-up |
 | B1 | Protocol / tunnel | Add Typert, CodeX and ACP tunnel golden vectors for accepted and rejected payloads, including strict extra-field, limit and `archivedFilter` rules | completed | A1, C1 | protocol conformance tests and type check | New vectors cover the documented tunnel shapes and the shared fixture gate passes |
 | C1 | Windows Host | Verify and, where missing, implement Host instance lock, crash recovery and identity migration tests, including two-process coverage | completed | A1, B1 | full plugin tests on Windows plus targeted process-lock tests | The Windows Host lifecycle has executable multi-process coverage and no known lock/identity gap |
-| D1 | Credentials | Move Plugin identity private key and refresh token toward system credential storage, starting with a Windows and Android design and testable abstraction | pending | C1 | design review, platform tests and no plaintext regression | The storage abstraction exists with platform implementations or an explicit, tested blocker |
+| D1 | Credentials | Move Plugin identity private key and refresh token toward system credential storage, starting with a Windows and Android design and testable abstraction | in_progress | A1 | design review, platform tests and no plaintext regression | The storage abstraction exists with platform implementations or an explicit, tested blocker |
 | E1 | Noise | Independent Noise review with rekey/max-lifetime and disconnect key-cleanup decisions | pending | D1 | security design review and protocol/client tests | Decisions are recorded, protocol changes are specified, and cleanup behavior is covered by tests |
 | F1 | Localization | Audit new Harness UI languages against Remote strings and `locale/*.json` metadata | pending | D1 | locale contract check and catalog inventory | Every supported language has a deliberate mapping or a documented fallback |
 
@@ -43,7 +43,9 @@
 
 ## Current status
 
-- Latest pushed commit: `bcd31c1`
+- Latest pushed commit: `fb39bb9`
 - Repository working tree: clean
-- Last verified: Windows plugin full suite (152 files / 1909 passed / 11 skipped), protocol (161), Server (133), Android check and production export
-- Active pair: A1 (dependency security) and B1 (tunnel golden vectors)
+- Last verified: Windows plugin full suite (152 files / 1909 passed / 11 skipped), protocol (165), Server (133), Android check and production export
+- Completed tracks: B1 (tunnel golden vectors), C1 (Windows Host lock/identity coverage)
+- Active pair: A1 (remaining dependency majors) and D1 (credential storage design)
+- Next queued: E1 (Noise review/rekey), F1 (localization audit)
