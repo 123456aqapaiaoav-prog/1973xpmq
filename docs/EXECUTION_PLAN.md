@@ -73,9 +73,15 @@
 
 - Latest pushed commit: see `git log -1` on `origin/main` (plan avoids self-referential hashes)
 - Repository working tree: clean
-- Last verified: repository contracts (localized metadata), app-core full tests (138 files / 1228 passed), app-core `check`, Android and iOS `check`, changed-file type-aware Oxlint (0 warnings / 0 errors), mobile SecureStore contract tests (5), crypto Noise tests (28), Windows plugin full suite (156 files / 1938 passed / 11 skipped), protocol (166), WebRTC (57), Server (133), Android check and production export; SecretStore unit tests (5); credential secret-store tests (9); identity secret-store tests (7); secret-store provider tests (6); server-credentials tests (16); Windows Electron 45.8.2 real `safeStorage` probe (actual `DSH_REMOTE_SECRET_STORE=auto` provider selection, DPAPI round-trip, cross-restart decrypt, actual `SafeStorageSecretStore`, no plaintext in backing file)
+- Last verified: repository contracts (localized metadata), app-core full tests (138 files / 1228 passed), app-core `check`, client-core tests (11 files / 144 passed), Android and iOS `check`, full Oxlint (0 errors / 188 existing warnings after Q1 `no-empty` gate), mobile SecureStore contract tests (5), crypto Noise tests (28), Windows plugin full suite (157 files / 1941 passed / 11 skipped), protocol (166), WebRTC (57), Server (133), Android check and production export; SecretStore unit tests (5); credential secret-store tests (9); identity secret-store tests (7); secret-store provider tests (6); server-credentials tests (16); Windows Electron 45.8.2 real `safeStorage` probe (actual `DSH_REMOTE_SECRET_STORE=auto` provider selection, DPAPI round-trip, cross-restart decrypt, actual `SafeStorageSecretStore`, no plaintext in backing file)
 - Completed tracks: A1 (dependency security), B1 (tunnel golden vectors), C1 (Windows Host lock/identity coverage), D1 (SecretStore wiring, migration, production selection and mobile SecureStore contract), E1 (Noise limits and cleanup), F1 (localization coverage and fallback)
 - Active pair: none
 - Next queued: none; X1–X7 remain blocked; X6 Windows portion validated, macOS/Linux and default enablement remain
 - Completion definition: every executable plan track is completed or recorded in the blocked table; plan and experience notes are traceable
 - Dependency audit: 49 → 13 advisories; remaining high/moderate items are documented upstream blockers (Metro `image-size`, react-native-svg `domutils` / `css-what`, `xcode` `uuid@7`, `glob@13`)
+
+## Quality remediation goal (2026-12-27)
+
+- Active plan: [QUALITY_REMEDIATION.md](QUALITY_REMEDIATION.md)
+- Scope: the Go, JavaScript, Kotlin and Rust quality files.
+- Batch Q1: completed (`4c1f40a`); Q2 (JS/TS explicit `any`) queued.

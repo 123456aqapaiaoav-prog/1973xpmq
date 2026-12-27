@@ -1,0 +1,85 @@
+# Code-quality remediation ledger
+
+Source of truth: the four language quality files provided for Go, JavaScript, Kotlin and Rust. This ledger tracks the batch-by-batch remediation of the repository. A batch is complete only after implementation, relevant verification, record update, commit and push.
+
+## Scope
+
+- JavaScript/TypeScript: `.ts`, `.tsx`, `.js`, `.mjs`, `.cjs`.
+- Kotlin: `.kt`.
+- Go: `.go`.
+- Rust: `.rs`.
+
+ArkTS `.ets`, Swift `.swift`, Python and shell files are outside the literal scope of the four language files and remain tracked separately.
+
+## Baseline (2026-12-27)
+
+The first scan used the repository's normal Oxlint ignore rules/overrides plus type-aware quality thresholds: complexity 12, nesting 4, file 400 lines, function 60 lines, parameters 5. The run covered 1,121 JS/TS files and produced 30,425 raw warnings with 0 errors under the current repository configuration.
+
+| Area | Non-test source | Notes |
+| --- | ---: | --- |
+| JS/TS warnings | 13,414 | tests 15,759; top-level scripts 1,252 |
+| `no-unsafe-member-access` | 4,497 | raw type-aware warnings |
+| `no-unsafe-assignment` | 2,359 | raw type-aware warnings |
+| `no-unsafe-call` | 1,557 | raw type-aware warnings |
+| `no-unsafe-type-assertion` | 730 | source only; 3,531 total |
+| complexity > 12 | 1,127 | total 1,195 |
+| functions > 60 lines | 651 | total 1,835 |
+| files > 400 lines | 172 | total 292 |
+| loops with `await` | 398 | total 1,139 |
+| explicit `any` | 47 | total 602 |
+| empty catch/block | 18 | fixed by batch Q1 |
+| `console.*` | 46 | includes CLI/logger implementations; needs review |
+| unused variables/imports | 80 | repository warnings |
+| `react-hooks/exhaustive-deps` | 73 | repository warnings |
+
+The scan also recorded 13 Kotlin files with 8 empty catches, 27 lines over 120 columns, 2 bounded `while (true)` loops, no `!!`, `GlobalScope`, `runBlocking`, TODO, `NotImplementedError`, `println` or `Thread.sleep`, and no ktlint/detekt configuration.
+
+Go/Rust baseline:
+
+- Go codec: `gofmt`, `go vet`, `go test`, benchmark and 5-second fuzz passed; statement coverage 90.9%. Local `go test -race` could not run because CGO is disabled on the Windows host; the CI workflow runs it on Ubuntu.
+- Rust codec: `cargo fmt --check`, `cargo clippy --locked --all-targets --all-features -- -D warnings`, `cargo test --locked --all-targets --all-features` (6 tests) and doc tests passed. Coverage/Miri/loom/fuzz/mutation gates are not configured yet.
+
+Raw type-aware warnings include test doubles, library boundary types and intentional dynamic data. They are a debt baseline, not 30,425 confirmed functional bugs. Thresholds must not be satisfied by weakening checks or deleting tests.
+
+## Batches
+
+| Batch | Scope | Status | Verification / record |
+| --- | --- | --- | --- |
+| Q1 | JS/TS source empty catch/block diagnostics: 18 `no-empty` findings in 10 files; enable `eslint/no-empty` gate | completed | `4c1f40a`; app-core check/test, client-core test, plugin test, full Oxlint 0 errors / 188 existing warnings |
+| Q2 | JS/TS source explicit `any` (47 source hits) | queued | — |
+| Q3 | JS/TS unsafe type assertions and type-aware unsafe access (source first) | queued | — |
+| Q4 | JS/TS file/function size and complexity hotspots | queued | — |
+| Q5 | JS/TS resource lifecycle, `no-await-in-loop`, `no-console`, unused variables, hook dependencies | queued | — |
+| Q6 | JS/TS test-suite quality debt (type-aware warnings, dead mocks, test-only patterns) | queued | — |
+| Q7 | Kotlin: empty catches, line length, null safety, coroutines, ktlint/detekt/Android gates | queued | — |
+| Q8 | Go/Rust: staticcheck/golangci-lint/govulncheck, coverage, Miri/loom/fuzz/mutation gates as applicable | queued | — |
+| Q9 | JS/TS strict tsconfig flags, coverage/property/Playwright/Stryker, SBOM, ai-guard and independent verification gates | queued | — |
+
+### Batch Q1 details
+
+- Fixed the 18 actual AST `no-empty` diagnostics in:
+  - `packages/plugin/src/acp.ts` (now rejects malformed/protocol-handler failures with context instead of swallowing them)
+  - `packages/plugin/src/cli.ts`
+  - `packages/plugin/src/dsh-web-upstream.ts`
+  - `packages/plugin/src/harness-remote-bridge.ts`
+  - `packages/client-core/src/harness-alpha-client.ts`
+  - `packages/app-core/scripts/pdf-viewer.js`
+  - `packages/app-core/src/screens/chat/messages.tsx`
+  - `packages/app-core/src/screens/workspace-file-viewer.tsx`
+  - `packages/app-core/src/services/lan-upload-transport.ts`
+  - `packages/app-core/src/ui/selectable-text.tsx`
+- Added `packages/plugin/tests/acp-stdio.test.ts` covering notification failure, malformed JSON and blank-line handling.
+- Added `eslint/no-empty` as an error gate in `.oxlintrc.json`.
+- Rebuilt and committed `packages/plugin/dist/index.js`.
+- There are still many comment-documented best-effort cleanup catches in the repository; Q1 only removed the truly empty diagnostics. A later batch must decide whether those paths need observable error reporting or explicit typed outcomes.
+
+Verification for Q1:
+
+- `pnpm --filter @ds-harness-remote/app-core check` — passed
+- `pnpm --filter @ds-harness-remote/app-core test` — 138 files / 1,228 tests passed
+- `pnpm --filter @ds-harness-remote/client-core test` — 11 files / 144 tests passed
+- `pnpm --filter ./packages/plugin test` — 157 files / 1,941 passed / 11 skipped
+- `pnpm exec oxlint --type-aware --quiet packages apps scripts` — 0 errors / 188 existing warnings
+- `node scripts/check-repository-contracts.mjs --manifests-only` — passed
+- `git diff --check` — passed
+- Commit: `4c1f40a`
