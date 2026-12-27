@@ -29,8 +29,8 @@ import {
   loadDeviceCredentials,
   loadOrCreateIdentity,
   saveDeviceCredentials,
-} from '../src/services/storage.js'
-import type { DeviceCredentials } from '../src/types.js'
+} from '../src/services/storage'
+import type { DeviceCredentials } from '../src/types'
 
 const secureOptions = { keychainAccessible: 'whenUnlockedThisDeviceOnly' }
 const identityKey = 'dshremote.identity.v1'
