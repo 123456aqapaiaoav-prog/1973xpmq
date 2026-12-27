@@ -1,20 +1,25 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const mocks = vi.hoisted(() => ({
-  secure: {
-    WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'whenUnlockedThisDeviceOnly',
-    getItemAsync: vi.fn(),
-    setItemAsync: vi.fn(),
-    deleteItemAsync: vi.fn(),
-  },
-  crypto: {
-    getRandomBytes: vi.fn((length: number) => new Uint8Array(length).fill(7)),
-    randomUUID: vi.fn(() => '00000000-0000-4000-8000-000000000001'),
-  },
-  application: { applicationId: 'test.app' },
-  device: { modelName: 'Test Phone' },
-  platform: { OS: 'android' as 'android' | 'ios' },
-}))
+type PlatformOS = 'android' | 'ios'
+
+const mocks = vi.hoisted(() => {
+  const platform: { OS: PlatformOS } = { OS: 'android' }
+  return {
+    secure: {
+      WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'whenUnlockedThisDeviceOnly',
+      getItemAsync: vi.fn(),
+      setItemAsync: vi.fn(),
+      deleteItemAsync: vi.fn(),
+    },
+    crypto: {
+      getRandomBytes: vi.fn((length: number) => new Uint8Array(length).fill(7)),
+      randomUUID: vi.fn(() => '00000000-0000-4000-8000-000000000001'),
+    },
+    application: { applicationId: 'test.app' },
+    device: { modelName: 'Test Phone' },
+    platform,
+  }
+})
 
 vi.mock('expo-secure-store', () => mocks.secure)
 vi.mock('expo-crypto', () => mocks.crypto)
@@ -70,10 +75,14 @@ describe('mobile credential storage contract', () => {
       JSON.stringify(identity),
       secureOptions,
     )
-    const stored = JSON.parse(String(mocks.secure.setItemAsync.mock.calls[0]![1])) as Record<string, unknown>
-    expect(stored.privateKey).toBe(identity.privateKey)
-    expect(stored.publicKey).toBe(identity.publicKey)
-    expect(stored.platform).toBe('android')
+    const raw = mocks.secure.setItemAsync.mock.calls[0]?.[1]
+    expect(typeof raw).toBe('string')
+    const stored: unknown = JSON.parse(String(raw))
+    expect(stored).toMatchObject({
+      privateKey: identity.privateKey,
+      publicKey: identity.publicKey,
+      platform: 'android',
+    })
   })
 
   it('saves and loads device credentials only through SecureStore', async () => {
