@@ -23,21 +23,36 @@ const requiredHostApiPackages = [
   '@deepseek-ai/dsh-workspace-changes',
 ] as const
 
+interface LoaderLike {
+  entries(): Iterable<unknown>
+}
+
+function isLoader(value: unknown): value is LoaderLike {
+  return typeof value === 'object' && value !== null && 'entries' in value && typeof value.entries === 'function'
+}
+
+function loaderEntryName(value: unknown): string | undefined {
+  if (typeof value !== 'object' || value === null) return undefined
+  if ('disabled' in value && value.disabled === true) return undefined
+  if (!('options' in value) || typeof value.options !== 'object' || value.options === null) return undefined
+  if (!('name' in value.options) || typeof value.options.name !== 'string') return undefined
+  return value.options.name
+}
+
 /** Keep the terminal entry separate from the browser and Desktop Host entry. */
 export function apply(ctx: Context, entry: EntryConfig | ConfigShape | undefined = undefined): void {
-  const loader = ctx.get('loader') as {
-    entries?: () => Iterable<{ options: { name?: string }; disabled: boolean }>
-  } | undefined
-  if (typeof loader?.entries !== 'function') {
+  const loader: unknown = ctx.get('loader')
+  if (!isLoader(loader)) {
     throw new Error('dsh-TUI Remote requires the official DSH profile loader.')
   }
-  const available = new Set(Array.from(loader.entries())
-    .filter(item => !item.disabled)
-    .map(item => item.options.name))
+  const available = new Set<string>()
+  for (const item of loader.entries()) {
+    const name = loaderEntryName(item)
+    if (name !== undefined) available.add(name)
+  }
   const missing = requiredHostApiPackages.filter(packageName => !available.has(packageName))
   if (missing.length > 0) {
     throw new Error(`dsh-TUI Remote Host API packages are missing or disabled: ${missing.join(', ')}`)
   }
-  // The package builds can resolve separate Cordis type instances.
-  applyTuiHost(ctx as unknown as Parameters<typeof applyTuiHost>[0], entry)
+  applyTuiHost(ctx, entry)
 }

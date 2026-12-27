@@ -86,6 +86,7 @@
         "packages/crypto/src/**/*.ts",
         "packages/webrtc/src/**/*.ts",
         "packages/p2p/src/**/*.ts",
+        "packages/tui-plugin/src/**/*.ts",
         "apps/browser/src/**/*.ts",
         "apps/server/src/**/*.ts"
       ],
