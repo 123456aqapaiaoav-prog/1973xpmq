@@ -54,8 +54,8 @@ it('probes external RTC runtimes without entering Electron GUI mode and rejects 
     }
     expect(isUsableExternalNode(process.execPath, join(missingDirectory, 'entry.js'))).toBe(false)
   } finally {
-    rmSync(directory, { recursive: true, force: true })
-    rmSync(missingDirectory, { recursive: true, force: true })
+    rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
+    rmSync(missingDirectory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 })
 
@@ -139,7 +139,7 @@ it('reports failed state without unhandled rejections when external RTC helper e
         } finally {
           pc?.close()
           process.off('unhandledRejection', onUnhandled)
-          rmSync(directory, { recursive: true, force: true })
+          rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
         }
       },
     },
@@ -183,7 +183,7 @@ it('reports failed state without unhandled rejections when external RTC helper e
           expect(iceChanges).toBe(1)
         } finally {
           pc?.close()
-          rmSync(directory, { recursive: true, force: true })
+          rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
         }
       },
     },
@@ -223,7 +223,7 @@ it('reports failed state without unhandled rejections when external RTC helper e
           expect(iceChanges).toBe(0)
         } finally {
           pc?.close()
-          rmSync(directory, { recursive: true, force: true })
+          rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
         }
       },
     },
@@ -360,6 +360,6 @@ it('propagates native DataChannel send errors back to the Host while the helper 
     ])
   } finally {
     process.off('unhandledRejection', onUnhandled)
-    rmSync(directory, { recursive: true, force: true })
+    rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
   }
 }, 15_000)

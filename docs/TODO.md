@@ -7,7 +7,7 @@
 - [ ] 逐项对齐 `packages/protocol`、[线协议](protocol.md)与消费端的字段必需性、未知字段、版本、限额和错误；补齐 Typert / CodeX / ACP tunnel 的 golden vectors。
 - [ ] 完成 Noise 独立安全审查，定义长期连接 rekey 与最大生命周期，核对断线密钥清理。
 - [ ] 将 Plugin 身份私钥与 refresh token 接入系统 Keychain / Secret Service。
-- [ ] 复查构建链依赖安全公告并做兼容升级；使用当次 audit 结果，不沿用旧漏洞数量。Plugin bundle 不包含某个构建依赖不表示该依赖无风险。
+- [ ] 复查构建链依赖安全公告并做兼容升级；当前残余生产依赖公告集中在 Expo CLI 的 `zod@3`、Metro 的 `image-size@1`、`react-native-svg` 的 `domutils@3` / `css-what@6`，以及 `minimatch` / `uuid@7` 等 major 升级，需上游兼容验证。使用当次 audit 结果，不沿用旧漏洞数量。Plugin bundle 不包含某个构建依赖不表示该依赖无风险。
 
 协议变更必须同步文档、schema 和实际消费端。共享场景使用 `packages/protocol/fixtures/protocol/v1` 与 `packages/protocol/fixtures/crypto/v1`；Android 原生 conformance 必须在目标 runtime 执行，不能用 Node 测试替代。
 

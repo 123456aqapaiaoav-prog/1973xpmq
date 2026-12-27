@@ -366,7 +366,7 @@ async function publishExclusive(path: string, record: string): Promise<void> {
             const reservation = await openPrivateFile(path, 'wx', 0o600)
             try {
               await reservation.close()
-              await rename(temporary, path)
+              await replacePrivateFile(temporary, path)
             } catch (failure) {
               await rm(path, { force: true })
               throw failure

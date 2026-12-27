@@ -18,6 +18,7 @@ Android versionCode **81** · iOS buildNumber floor **81** · HarmonyOS versionC
 - **自部署 Server** · 设置 `DSH_SERVER_WEBRTC_ENABLED=0` 可只用 Relay。用 `DSH_SERVER_MAX_UPLOAD_BYTES` 调整 TURN/Relay 文件传输上限，单位为字节，最高 1 GiB。留空沿用原额度，LAN/P2P 上限仍为 1 GiB。
 - **本地构建** · Android 的 `prepare:workspace` 改用双引号包裹 `pnpm --filter` 模式，在 Windows cmd/PowerShell 下也能直接执行；macOS/Linux 行为不变，可直接构建 production Android bundle。Android Metro 配置固定 `@noble/hashes/crypto` 的浏览器安全入口，消除 `@noble/hashes/crypto.js` package exports fallback 警告。
 - **Windows 兼容** · Antigravity 临时图片缓存改用原生 realpath，避免 Windows 8.3 短路径导致缓存根校验失败；凭据刷新锁的目录 fsync 容忍 `EPERM` / `EACCES`，Windows 原子替换在短暂文件占用时重试；深层会话 JSON 字节测量在栈溢出时按超限处理并安全截断；Windows Host 测试适配短/长路径、文件锁与实际 `git` 环境。
+- **依赖安全** · 通过 pnpm overrides 将 `cross-spawn`、`ws`、`zod@4`、`node-forge`、`dompurify`、`semver`、`glob`、`terser` 等生产依赖升级到修复版本；本次 `pnpm audit --prod` 从 49 项降至 16 项。剩余问题集中在 Expo CLI、Metro 与 react-native-svg 传递的 major 版本，继续单独做兼容验证。
 
 ### English
 
@@ -31,6 +32,7 @@ Android versionCode **81** · iOS buildNumber floor **81** · HarmonyOS versionC
 - **Self-hosting** · Set `DSH_SERVER_WEBRTC_ENABLED=0` for Relay-only operation. Set `DSH_SERVER_MAX_UPLOAD_BYTES` in bytes to cap TURN/Relay file transfers at up to 1 GiB. Leave it unset to keep existing limits. LAN/P2P retains its 1 GiB limit.
 - **Local builds** · Android `prepare:workspace` now double-quotes the `pnpm --filter` pattern so the production Android bundle builds directly under Windows cmd/PowerShell while macOS/Linux behavior is unchanged. The Android Metro config pins the browser-safe `@noble/hashes/crypto` entry and removes the `@noble/hashes/crypto.js` package-exports fallback warning.
 - **Windows compatibility** · Antigravity temporary image caches resolve the temp root with native realpath, avoiding Windows 8.3 short-path mismatches. Credential refresh-lock directory fsync tolerates `EPERM` / `EACCES`, atomic file replacement retries briefly on file contention, and deeply nested session JSON measurements fail closed to oversized truncation on stack exhaustion. Windows Host tests now account for short/long paths, file locks, and a real `git` environment.
+- **Dependency security** · pnpm overrides now resolve production dependencies including `cross-spawn`, `ws`, `zod@4`, `node-forge`, `dompurify`, `semver`, `glob`, and `terser` to patched versions. The current `pnpm audit --prod` result drops from 49 advisories to 16; the remainder are major-version updates in Expo CLI, Metro, and react-native-svg transitive dependencies that need separate compatibility work.
 
 ### 升级说明 / Upgrade notes
 
