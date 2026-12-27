@@ -43,9 +43,10 @@
 
 ## Current status
 
-- Latest pushed commit: `fb39bb9`
+- Latest pushed commit: `8329f77`
 - Repository working tree: clean
 - Last verified: Windows plugin full suite (152 files / 1909 passed / 11 skipped), protocol (165), Server (133), Android check and production export
-- Completed tracks: B1 (tunnel golden vectors), C1 (Windows Host lock/identity coverage)
-- Active pair: A1 (remaining dependency majors) and D1 (credential storage design)
-- Next queued: E1 (Noise review/rekey), F1 (localization audit)
+- Completed tracks: A1 (dependency security), B1 (tunnel golden vectors), C1 (Windows Host lock/identity coverage)
+- Active pair: D1 (credential storage design) and E1 (Noise review/rekey)
+- Next queued: F1 (localization audit)
+- Dependency audit: 49 → 13 advisories; remaining high/moderate items are documented upstream blockers (Metro `image-size`, react-native-svg `domutils` / `css-what`, `xcode` `uuid@7`, `glob@13`)
