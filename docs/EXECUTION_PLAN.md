@@ -5,10 +5,28 @@
 ## Operating rules
 
 - Do not wait for a user "continue" between completed tasks.
-- Keep up to two unblocked tracks active at once; when one track is blocked or waiting on a long verification run, advance the other.
-- Every task must end with the relevant tests, type checks or builds, a clean `git diff`, a commit, and a push to `origin/main`.
-- Hardware, native SDK, upstream API and deployment work stays in the blocked table and is not counted as active progress.
-- Update this table when a task starts, completes, or becomes blocked. Do not mark a task complete from source inspection alone when a runnable check exists.
+- No fixed cap on unblocked tracks, bugs, file-search shards, or web-research queries; the orchestrator admits work up to available CPU, memory, test, network and Git capacity, and queues excess work.
+- Write workers use isolated branches/worktrees and own their files; one file has at most one writer at a time. Read-only searches may run concurrently.
+- The Orchestrator is the only writer of this plan, `docs/TODO.md`, and `docs/EXPERIENCE.md`; integration and pushes are serialized.
+- Every task must end with the relevant tests, type checks or builds, a clean `git diff`, a commit, and a push to `origin/main`. Fetch before integration; never force-push.
+- Hardware, native SDK, upstream API, real-device and deployment work stays in the blocked table and is not counted as active progress.
+- Record verification command, result, commit, source/experience status and follow-up unblocked work. A task may be marked complete from a runnable check only; source inspection alone is insufficient.
+- Circuit breaker: after 5 consecutive failures, an environment/permission gap, or an unresolvable Git conflict, mark the task blocked and stop it.
+
+## Concurrency control
+
+| Queue / control | Entries | Owner | State |
+|---|---|---|---|
+| Task queue | D1 completion, mobile SecureStore contract, platform/native validation | Orchestrator | D1 done; platform items routed to X1/X2/X6 |
+| Bug queue | none discovered in this round | BugFix workers | empty |
+| Resource quota | adaptive CPU/memory/test/network; serial Git integration and push | Orchestrator | enforced |
+| Integration queue | verified commits applied serially to `origin/main` | Integrator | serial |
+| Push queue | one push at a time, no force-push | Integrator | serial |
+
+| File lock / ownership | Writer | State |
+|---|---|---|
+| `docs/EXECUTION_PLAN.md`, `docs/TODO.md`, `docs/EXPERIENCE.md` | Orchestrator | exclusive |
+| `packages/app-core/tests/storage-secure-store-contract.test.ts` | Orchestrator (verified in this round) | released after commit |
 
 ## Active tracks
 
@@ -17,7 +35,7 @@
 | A1 | Dependency security | Resolve the remaining production audit advisories in `zod@3`, `image-size@1`, `domutils@3` / `css-what@6`, `minimatch`, `glob` and `uuid@7`, or prove and document an upstream blocker for each major upgrade | completed | B1, C1 | `pnpm audit --prod`, Android production export, full plugin suite, protocol and Server tests | Remaining advisories are zero or each surviving advisory has a verified compatibility blocker and a documented follow-up |
 | B1 | Protocol / tunnel | Add Typert, CodeX and ACP tunnel golden vectors for accepted and rejected payloads, including strict extra-field, limit and `archivedFilter` rules | completed | A1, C1 | protocol conformance tests and type check | New vectors cover the documented tunnel shapes and the shared fixture gate passes |
 | C1 | Windows Host | Verify and, where missing, implement Host instance lock, crash recovery and identity migration tests, including two-process coverage | completed | A1, B1 | full plugin tests on Windows plus targeted process-lock tests | The Windows Host lifecycle has executable multi-process coverage and no known lock/identity gap |
-| D1 | Credentials | Move Plugin identity private key and refresh token toward system credential storage, starting with a Windows and Android design and testable abstraction | in_progress | A1 | design review, platform tests and no plaintext regression | The storage abstraction exists with platform implementations or an explicit, tested blocker |
+| D1 | Credentials | Move Plugin identity private key and refresh token toward system credential storage, starting with a Windows and Android design and testable abstraction | completed | A1 | design review, platform tests and no plaintext regression | The storage abstraction exists with platform implementations or an explicit, tested blocker |
 | E1 | Noise | Independent Noise review with rekey/max-lifetime and disconnect key-cleanup decisions | completed | D1 | security design review and protocol/client tests | Decisions are recorded, protocol changes are specified, and cleanup behavior is covered by tests |
 | F1 | Localization | Audit new Harness UI languages against Remote strings and `locale/*.json` metadata | completed | D1 | locale contract check and catalog inventory | Every supported language has a deliberate mapping or a documented fallback |
 
@@ -25,11 +43,13 @@
 
 | ID | Task | Blocker |
 |---|---|---|
-| X1 | Android background, Doze/OEM, TalkBack, large-font and real-device network matrix | Requires physical Android devices and native runtime; Node tests are not sufficient |
-| X2 | iOS native device, APNs/Live Activity and cross-device matrix | Requires macOS, signing and physical devices |
+| X1 | Android background, Doze/OEM, TalkBack, large-font and real-device network matrix | Requires physical Android devices and native runtime; Node tests are not sufficient. Includes SecureStore locked-device/background and large-payload validation |
+| X2 | iOS native device, APNs/Live Activity and cross-device matrix | Requires macOS, signing and physical devices. Includes iOS SecureStore Keychain accessibility and backup/restore behavior |
 | X3 | HarmonyOS `entry@ohosTest` device runner | Requires HarmonyOS SDK/device runner and native test execution |
 | X4 | Real coturn, NAT/UDP, Relay fallback and container-restart matrix | Requires a deployment with real network paths |
 | X5 | Attention Inbox passive background subscription and DSH-Go Dart vectors | Requires official gateway/host implementation outside this repository |
+| X6 | Real Electron `safeStorage` acceptance and default enablement for `DSH_REMOTE_SECRET_STORE=auto/system` | Requires real Windows/macOS/Linux Electron Host runtime; current run verifies injected fake `safeStorage`, file fallback and migration only |
+| X7 | Noise transport `rekey` v2 capability negotiation and cross-version rollout | Requires protocol v2 capability/product decision; v1 remains full reconnect key rotation |
 
 ## Backlog mapping
 
@@ -45,8 +65,9 @@
 
 - Latest pushed commit: see `git log -1` on `origin/main` (plan avoids self-referential hashes)
 - Repository working tree: clean
-- Last verified: repository contracts (localized metadata), crypto Noise tests (28), Windows plugin full suite (156 files / 1938 passed / 11 skipped), protocol (166), WebRTC (57), Server (133), Android check and production export; SecretStore unit tests (5); credential secret-store tests (9); identity secret-store tests (7); secret-store provider tests (6); server-credentials tests (16)
-- Completed tracks: A1 (dependency security), B1 (tunnel golden vectors), C1 (Windows Host lock/identity coverage), E1 (Noise limits and cleanup), F1 (localization coverage and fallback)
-- Active pair: D1 (refresh-token/device.key SecretStore wiring, migration, rollback, cleanup and `DSH_REMOTE_SECRET_STORE` production entry selection implemented; platform acceptance and default enablement pending)
-- Next queued: none; D1 platform acceptance and default enablement remain
+- Last verified: repository contracts (localized metadata), app-core `check` and mobile SecureStore contract tests (5), crypto Noise tests (28), Windows plugin full suite (156 files / 1938 passed / 11 skipped), protocol (166), WebRTC (57), Server (133), Android check and production export; SecretStore unit tests (5); credential secret-store tests (9); identity secret-store tests (7); secret-store provider tests (6); server-credentials tests (16)
+- Completed tracks: A1 (dependency security), B1 (tunnel golden vectors), C1 (Windows Host lock/identity coverage), D1 (SecretStore wiring, migration, production selection and mobile SecureStore contract), E1 (Noise limits and cleanup), F1 (localization coverage and fallback)
+- Active pair: none
+- Next queued: none; X1–X7 are blocked by real-device/platform, upstream or product-decision constraints
+- Completion definition: every executable plan track is completed or recorded in the blocked table; plan and experience notes are traceable
 - Dependency audit: 49 → 13 advisories; remaining high/moderate items are documented upstream blockers (Metro `image-size`, react-native-svg `domutils` / `css-what`, `xcode` `uuid@7`, `glob@13`)

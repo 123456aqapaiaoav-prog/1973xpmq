@@ -4,10 +4,9 @@
 
 ## 协议与安全
 
-- [ ] 逐项对齐 `packages/protocol`、[线协议](protocol.md)与消费端的字段必需性、未知字段、版本、限额和错误；补齐 Typert / CodeX / ACP tunnel 的 golden vectors。
-- [ ] 评估 Noise transport `rekey` 的 v2 能力协商；v1 继续使用完整重连轮换密钥，见 [Noise 安全审查](design/noise-review.md)。
-- [ ] 在真实 Windows/macOS/Linux 上验收 `DSH_REMOTE_SECRET_STORE=auto/system` 的 Electron `safeStorage`、文件回退与跨重启读取，再评估默认启用；Host/TUI/CLI 入口已支持显式选择，默认 `off`。
-- [ ] 复查构建链依赖安全公告并做兼容升级；当前残余生产依赖公告集中在 Metro 的 `image-size@1`、`react-native-svg` 的 `domutils@3` / `css-what@6`、`xcode` 的 `uuid@7` 与 `glob@13`，这些需要 Expo/React Native 上游 major 升级或 iOS 兼容验证。使用当次 audit 结果，不沿用旧漏洞数量。Plugin bundle 不包含某个构建依赖不表示该依赖无风险。
+- [ ] 评估 Noise transport `rekey` 的 v2 能力协商；v1 继续使用完整重连轮换密钥，见 [Noise 安全审查](design/noise-review.md)（计划阻塞 X7）。
+- [ ] 在真实 Windows/macOS/Linux 上验收 `DSH_REMOTE_SECRET_STORE=auto/system` 的 Electron `safeStorage`、文件回退与跨重启读取，再评估默认启用；Host/TUI/CLI 入口已支持显式选择，默认 `off`（计划阻塞 X6）。
+- [ ] 复查构建链依赖安全公告并做兼容升级；当前残余生产依赖公告集中在 Metro 的 `image-size@1`、`react-native-svg` 的 `domutils@3` / `css-what@6`、`xcode` 的 `uuid@7` 与 `glob@13`，这些需要 Expo/React Native 上游 major 升级或 iOS 兼容验证。使用当次 audit 结果，不沿用旧漏洞数量。Plugin bundle 不包含某个构建依赖不表示该依赖无风险（上游阻塞）。
 
 协议变更必须同步文档、schema 和实际消费端。共享场景使用 `packages/protocol/fixtures/protocol/v1` 与 `packages/protocol/fixtures/crypto/v1`；Android 原生 conformance 必须在目标 runtime 执行，不能用 Node 测试替代。
 
@@ -18,7 +17,6 @@
 - [ ] 检查 headless / 自定义 profile 缺少 `$events` 时的 Desktop 提示与降级。独立 TUI 包已有服务装配与启动校验；真实审批、全部命令及其他 TUI 版本组合仍需覆盖。
 - [ ] 真实 npm 安装下验证本机/远程允许的第三方插件更新、失败回滚及断网后的状态恢复；拥有当前 Remote 的组合包仍不得经远程替换。
 - [ ] 验证 Linux 干净 x64/arm64 安装的 runtime 引导、一次性注册、systemd 启动/重启/自启与客户端在线状态。检查 installer helper 直接 import 时官方 peer 的解析，不以模拟 systemctl 代替实装。
-- [ ] Windows Host 双实例、异常退出锁恢复、身份迁移与权限错误；锁支持范围仍限[接入指南](plugin-integration.md)。
 - [ ] 跨平台验证 native picker 的只读目录兜底、symlink、权限错误与大目录截断。
 - [ ] Attention Inbox 在 0-client 后台态下观察 Harness 瞬时 `$events` 审批与 DS-Bot 事件（需官方网关提供不注册 `interactions: 'answer'` 的被动订阅能力，当前仅 CodeX、ACP 与 Harness `session/control` 问答支持 0-client 后台观察）。
 
