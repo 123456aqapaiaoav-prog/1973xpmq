@@ -377,6 +377,17 @@ describe('SecureMessageCodec round-trip integrity', () => {
     expect(result).toBeDefined()
     expect(result!.byteLength).toBe(message2.byteLength)
   })
+
+  it('drops incomplete fragment assemblies on reset', () => {
+    const encoder = new SecureMessageCodec()
+    const decoder = new SecureMessageCodec()
+    const message = new Uint8Array(SECURE_FRAGMENT_CHUNK_BYTES * 2)
+    const frames = encoder.encode(message)
+
+    expect(decoder.decode(frames[0]!)).toBeUndefined()
+    decoder.reset()
+    expect(() => decoder.decode(frames[1]!)).toThrow('Secure fragment sequence is invalid.')
+  })
 })
 
 it('round-trips the secure message limit negotiation vector using the default envelope', () => {

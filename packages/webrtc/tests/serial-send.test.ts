@@ -14,6 +14,29 @@ describe('Relay backpressure and ordered encrypted sending', () => {
     release(); await Promise.all([first, second]); expect(seen).toEqual([1, 2, 3])
   })
 
+  it('aborts queued sends on close and refuses later work', async () => {
+    const queue = new SerialSend()
+    let release!: () => void
+    let started!: () => void
+    const gate = new Promise<void>(resolve => { release = resolve })
+    const activeStarted = new Promise<void>(resolve => { started = resolve })
+    const active = queue.run(1, async () => {
+      started()
+      await gate
+    })
+    await activeStarted
+    const queuedOne = queue.run(1, async () => {})
+    const queuedTwo = queue.run(1, async () => {})
+    const closed = new Error('transport closed')
+    queue.abort(closed)
+
+    await expect(queuedOne).rejects.toBe(closed)
+    await expect(queuedTwo).rejects.toBe(closed)
+    await expect(queue.run(1, async () => {})).rejects.toBe(closed)
+    release()
+    await expect(active).resolves.toBeUndefined()
+  })
+
   it('paces large Relay fragments without delaying a direct leg', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'performance'] })
     try {

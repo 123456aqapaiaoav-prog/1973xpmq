@@ -29,6 +29,7 @@ export class SerialSend {
   private active = false
   private drainScheduled = false
   private consecutiveHigh = 0
+  private abortError?: unknown
 
   constructor(config: SerialSendOptions | (() => number) = {}) {
     const options = typeof config === 'function' ? {} : config
@@ -38,6 +39,7 @@ export class SerialSend {
   }
 
   async run(bytes: number, send: () => Promise<void>, priority: SerialSendPriority = 'normal'): Promise<void> {
+    if (this.abortError !== undefined) throw this.abortError
     const safeBytes = Math.max(0, bytes)
     if (this.bytes + safeBytes > this.maxBytes() || this.count >= this.maxCount) {
       throw new Error('Encrypted send queue exceeds its limit')
@@ -50,6 +52,20 @@ export class SerialSend {
       else this.normalQueue.push(item)
       this.scheduleDrain()
     })
+  }
+
+  /** Reject queued sends and refuse future work. An already-running send is allowed to settle. */
+  abort(error: unknown = new Error('Serial send queue closed')): void {
+    if (this.abortError !== undefined) return
+    this.abortError = error
+    const queued = [...this.highQueue, ...this.normalQueue]
+    this.highQueue.length = 0
+    this.normalQueue.length = 0
+    for (const item of queued) {
+      this.bytes -= item.bytes
+      this.count -= 1
+      item.reject(error)
+    }
   }
 
   private scheduleDrain(): void {
@@ -89,6 +105,12 @@ export class SerialSend {
       for (;;) {
         const item = this.nextItem()
         if (item === undefined) break
+        if (this.abortError !== undefined) {
+          this.bytes -= item.bytes
+          this.count -= 1
+          item.reject(this.abortError)
+          break
+        }
         try {
           await item.send()
           this.bytes -= item.bytes

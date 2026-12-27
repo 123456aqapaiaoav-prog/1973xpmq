@@ -136,7 +136,7 @@ Noise 单条 transport message 有 65,535 bytes 上限。编码后的业务消�
 - **设备撤销**：撤销 device credential 与 membership，在线端观察到撤销后关闭活动 Remote connection；已协商控制租约且控制面中断时，撤销传播可能延迟到租约到期。再次授权被撤销角色时需要新的受信任身份流程。
 
 `packages/protocol/fixtures/crypto/v1/noise-ik.json` 提供 Noise IK 跨实现 golden vector。
-长期连接 rekey 和独立密码安全审查仍在路线图中。在这些工作完成前，项目不额外宣称协议规范之外的长期密钥安全性质。
+独立代码级审查结论见 [Noise 安全审查](design/noise-review.md)：v1 不在已有 tunnel 上重新做 Noise IK，计划以 24 小时、帧数和字节数上限触发新的完整连接；Noise transport `rekey` 仅作为后续能力协商候选。限额实现前，项目不额外宣称协议规范之外的长期密钥安全性质，也不宣称内存密钥已经保证擦除。
 
 ## 8. TLS、WebRTC 与 Noise 的关系
 

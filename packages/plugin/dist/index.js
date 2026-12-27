@@ -81585,6 +81585,7 @@ var SerialSend = class {
   active = false;
   drainScheduled = false;
   consecutiveHigh = 0;
+  abortError;
   constructor(config2 = {}) {
     const options = typeof config2 === "function" ? {} : config2;
     this.maxBytes = typeof config2 === "function" ? config2 : () => options.maxBytes ?? DEFAULT_MAX_BYTES;
@@ -81592,6 +81593,8 @@ var SerialSend = class {
     this.maxConsecutiveHigh = options.maxConsecutiveHigh ?? DEFAULT_MAX_CONSECUTIVE_HIGH;
   }
   async run(bytes, send, priority = "normal") {
+    if (this.abortError !== void 0)
+      throw this.abortError;
     const safeBytes = Math.max(0, bytes);
     if (this.bytes + safeBytes > this.maxBytes() || this.count >= this.maxCount) {
       throw new Error("Encrypted send queue exceeds its limit");
@@ -81606,6 +81609,20 @@ var SerialSend = class {
         this.normalQueue.push(item);
       this.scheduleDrain();
     });
+  }
+  /** Reject queued sends and refuse future work. An already-running send is allowed to settle. */
+  abort(error62 = new Error("Serial send queue closed")) {
+    if (this.abortError !== void 0)
+      return;
+    this.abortError = error62;
+    const queued = [...this.highQueue, ...this.normalQueue];
+    this.highQueue.length = 0;
+    this.normalQueue.length = 0;
+    for (const item of queued) {
+      this.bytes -= item.bytes;
+      this.count -= 1;
+      item.reject(error62);
+    }
   }
   scheduleDrain() {
     if (this.active || this.drainScheduled)
@@ -81646,6 +81663,12 @@ var SerialSend = class {
         const item = this.nextItem();
         if (item === void 0)
           break;
+        if (this.abortError !== void 0) {
+          this.bytes -= item.bytes;
+          this.count -= 1;
+          item.reject(this.abortError);
+          break;
+        }
         try {
           await item.send();
           this.bytes -= item.bytes;
@@ -89869,6 +89892,7 @@ var ClientSecureTransport = class {
   async close() {
     if (this.closed) return;
     this.closed = true;
+    this.sends.abort(new Error("secure transport closed"));
     this.lifetime?.abort();
     this.lifetime = void 0;
     this.unsubscribeInner?.();
@@ -137302,6 +137326,7 @@ var ServerNoiseChannel = class {
   async close(_code) {
     if (this.closed) return;
     this.closed = true;
+    this.sends.abort(new Error("secure channel is closed"));
     this.reorderBuffer.clear();
     for (const [, leg] of this.drainingLegs) {
       clearTimeout(leg.timer);

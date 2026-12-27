@@ -2335,6 +2335,7 @@ export class ServerNoiseChannel implements AuthenticatedPeerChannel {
   async close(_code?: string): Promise<void> {
     if (this.closed) return
     this.closed = true
+    this.sends.abort(new Error('secure channel is closed'))
     this.reorderBuffer.clear()
     for (const [, leg] of this.drainingLegs) {
       clearTimeout(leg.timer)

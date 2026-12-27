@@ -104,6 +104,7 @@ export class LanUploadTransport implements RemoteTransport {
   private fail(error:Error) {
     if(this.closed) return
     this.closed=true;this.ready=false
+    this.sends.abort(error)
     this.settleConnect?.(error)
     this.removeAbort?.();this.removeAbort=undefined
     const socket=this.socket;this.socket=undefined

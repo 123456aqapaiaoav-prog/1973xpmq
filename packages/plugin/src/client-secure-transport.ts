@@ -107,6 +107,7 @@ export class ClientSecureTransport implements RemoteTransport {
   async close(): Promise<void> {
     if (this.closed) return
     this.closed = true
+    this.sends.abort(new Error('secure transport closed'))
     this.lifetime?.abort()
     this.lifetime = undefined
     this.unsubscribeInner?.()
