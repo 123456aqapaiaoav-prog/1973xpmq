@@ -65,7 +65,8 @@ Raw type-aware warnings include test doubles, library boundary types and intenti
 | Q5 | JS/TS resource lifecycle, `no-await-in-loop`, `no-console`, unused variables, hook dependencies | queued | — |
 | Q6 | JS/TS test-suite quality debt (type-aware warnings, dead mocks, test-only patterns) | queued | — |
 | Q7 | Kotlin: empty catches, line length, null safety, coroutines, ktlint/detekt/Android gates | queued | — |
-| Q8 | Go/Rust: staticcheck/golangci-lint/govulncheck, coverage, Miri/loom/fuzz/mutation gates as applicable | queued | — |
+| Q8a | Go/Rust: Rust unit tests/doctests/docs, Go coverage/fuzz/benchmark CI gates | completed | `0e97934`; Go coverage 90.9%, fuzz smoke, benchmark smoke; Rust fmt/clippy/tests (6 unit + 6 integration), doctests, docs; full repository contracts passed after credential boundary repair `7b9e5df` |
+| Q8b | Go/Rust: staticcheck/golangci-lint/govulncheck, Rust coverage, Miri/loom/fuzz/mutation gates as applicable | queued | — |
 | Q9 | JS/TS strict tsconfig flags, coverage/property/Playwright/Stryker, SBOM, ai-guard and independent verification gates | queued | — |
 
 ### Batch Q1 details
@@ -440,3 +441,20 @@ Verification for Q3m:
 - `node scripts/check-repository-contracts.mjs --manifests-only` — passed
 - `git diff --check` — passed
 - Commit: `9a3657e`
+
+### Batch Q8a details
+
+- Registered `packages/plugin/src/secret-store.ts` in the dedicated plugin filesystem write allowlist, restoring the full repository contract gate (`7b9e5df`).
+- Added six `#[cfg(test)]` unit tests for the Rust codec, two runnable documentation examples, `#![deny(missing_docs)]`, and `#[must_use]` on `encode`.
+- Changed `language-conformance.yml` to run Go coverage with a 90% floor, Go fuzz smoke, Go benchmark smoke, Rust doctests, and warning-free Rust documentation.
+- Updated the codec README verification commands.
+
+Verification for Q8a:
+
+- Go: `gofmt`, `go vet`, `go test` (coverage 90.9%), `go test -fuzz=FuzzRoundTrip -fuzztime=5s`, and benchmark smoke — passed
+- Rust: `cargo fmt --check`, `cargo clippy -- -D warnings`, `cargo test --all-targets --all-features` (6 unit + 6 integration), `cargo test --doc` (2), and `cargo doc` — passed
+- Full `node scripts/check-repository-contracts.mjs` — passed
+- `node --test scripts/check-repository-contracts.test.mjs` — 14 passed
+- `git diff --check` — passed
+- Commit: `0e97934`
+- Commit: `7b9e5df` (credential boundary allowlist repair)
