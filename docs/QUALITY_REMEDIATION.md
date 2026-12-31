@@ -55,7 +55,8 @@ Raw type-aware warnings include test doubles, library boundary types and intenti
 | Q3f | JS/TS tui-plugin source unsafe type assertions (2) and package gate | completed | `5fd79f6`; packages build, tui-plugin check/test, full Oxlint 0 errors / 188 existing warnings |
 | Q3g | JS/TS client-core utility files type assertions (10) and file gates | completed | `ba172fb`; client-core/plugin tests, full Oxlint 0 errors / 188 existing warnings |
 | Q3h | JS/TS app-core utility files type assertions (12) and file gates | completed | `5322cbc`; app-core check/test, Android/iOS checks, full Oxlint 0 errors / 188 existing warnings |
-| Q3i | JS/TS remaining source unsafe type assertions and type-aware unsafe access | queued | — |
+| Q3i | JS/TS plugin utility files type assertions (16 across 14 files) and file gates | completed | `cb6e5f2`; packages/plugin build, full plugin tests 157 files / 1,941 passed / 11 skipped (serial workers), full Oxlint 0 errors / 188 existing warnings |
+| Q3j | JS/TS remaining source unsafe type assertions and type-aware unsafe access | queued | — |
 | Q4 | JS/TS file/function size and complexity hotspots | queued | — |
 | Q5 | JS/TS resource lifecycle, `no-await-in-loop`, `no-console`, unused variables, hook dependencies | queued | — |
 | Q6 | JS/TS test-suite quality debt (type-aware warnings, dead mocks, test-only patterns) | queued | — |
@@ -305,3 +306,26 @@ Verification for Q3h:
 - `node scripts/check-repository-contracts.mjs --manifests-only` — passed
 - `git diff --check` — passed
 - Commit: `5322cbc`
+
+### Batch Q3i details
+
+- Cleared 16 `no-unsafe-type-assertion` findings across 14 plugin utility files:
+  - `acp/backend-probe-cache.ts`, `acp/history-events.ts`
+  - `client-control.ts`, `client-runtime-contract.ts`, `client/host-mention.ts`
+  - `codex/permissions.ts`, `harness-version.ts`
+  - `hostc/api.ts`, `hostc/connection.ts`, `hostc/protocol/constants.ts`
+  - `image-frame.ts`, `message-file-attachment.ts`
+  - `model-share/borrower-coordinator.ts`, `remote-terminal-controller.ts`
+- Replaced JSON/record/error/env/timer casts with runtime guards, typed locals, and explicit validation.
+- Added file-level `no-unsafe-type-assertion` gates for these 14 files and rebuilt both plugin bundles.
+
+Verification for Q3i:
+
+- `pnpm --filter './packages/**' -r build` — passed
+- `pnpm --filter './packages/plugin' build` — passed
+- Full plugin suite with one worker, `vitest run --minWorkers=1 --maxWorkers=1` — 157 files / 1,941 passed / 11 skipped
+- `pnpm exec oxlint --type-aware --quiet packages apps scripts` — 0 errors / 188 existing warnings
+- `node scripts/check-repository-contracts.mjs --manifests-only` — passed
+- `git diff --check` — passed
+- Verification note: default-worker full plugin runs hit 5s/10s `codex-domain` timing-test timeouts under current host load; the affected tests passed in isolation, and no test timeout, assertion, or gate was changed. The serial full-suite run is the recorded pass.
+- Commit: `cb6e5f2`
