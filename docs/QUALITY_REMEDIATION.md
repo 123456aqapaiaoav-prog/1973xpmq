@@ -61,7 +61,8 @@ Raw type-aware warnings include test doubles, library boundary types and intenti
 | Q3l | JS/TS app-core bot/renderer type assertions (10 across 9 files) and file gates | completed | `63a4068`; app-core check/test, Android/iOS checks, packages build, full Oxlint 0 errors / 188 existing warnings |
 | Q3m | JS/TS app-core helper files type assertions (27 across 11 files) and file gates | completed | `9a3657e`; app-core check/test, Android/iOS checks, packages build, full Oxlint 0 errors / 188 existing warnings |
 | Q3n | JS/TS plugin endpoint/frame/runtime type assertions (17 across 10 files) and file gates | completed | `6ad28a2`; packages build, full plugin tests 157 files / 1,941 passed / 11 skipped (serial), full Oxlint 0 errors / 188 warnings, full repository contracts and contracts tests |
-| Q3o | JS/TS remaining source unsafe type assertions and type-aware unsafe access | queued | — |
+| Q3o | JS/TS plugin client/frame/path type assertions (22 across 10 files) and file gates | completed | `b116e6e`; packages build, plugin bundles rebuilt, full plugin tests 157 files / 1,941 passed / 11 skipped (serial), full Oxlint 0 errors / 188 warnings, full repository contracts and 14 contracts tests |
+| Q3p | JS/TS remaining source unsafe type assertions and type-aware unsafe access | queued | — |
 | Q4 | JS/TS file/function size and complexity hotspots | queued | — |
 | Q5 | JS/TS resource lifecycle, `no-await-in-loop`, `no-console`, unused variables, hook dependencies | queued | — |
 | Q6 | JS/TS test-suite quality debt (type-aware warnings, dead mocks, test-only patterns) | queued | — |
@@ -485,3 +486,29 @@ Verification for Q3n:
 - `node --test scripts/check-repository-contracts.test.mjs` — 14 passed
 - `git diff --check` — passed
 - Commit: `6ad28a2`
+
+### Batch Q3o details
+
+- Cleared 22 `no-unsafe-type-assertion` sites across 10 plugin files:
+  - `client/account-verification.ts` (2)
+  - `client/footer-lane.ts` (2)
+  - `client/header.ts` (2)
+  - `client/navigation.ts` (2)
+  - `client/task-notifications.ts` (2)
+  - `codex/history-preview.ts` (2)
+  - `frame-size-guard.ts` (2)
+  - `hostc/streams.ts` (3)
+  - `session-upstream-failure.ts` (2)
+  - `workspace-path-guard.ts` (3)
+- Replaced DOM event/target, storage JSON, footer measurement, notification records, history-preview handles, JSON sizing, HTTP iteration, WebSocket errors, upstream error codes, and workspace path casts with runtime validation or typed construction.
+- Added file-level `no-unsafe-type-assertion` gates for these 10 files and rebuilt both committed plugin bundles.
+
+Verification for Q3o:
+
+- `pnpm --filter './packages/**' -r build` — passed
+- Full plugin suite with one worker: 157 files / 1,941 passed / 11 skipped
+- `pnpm exec oxlint --type-aware --quiet packages apps scripts` — 0 errors / 188 existing warnings
+- Full `node scripts/check-repository-contracts.mjs` — passed
+- `node --test scripts/check-repository-contracts.test.mjs` — 14 passed
+- `git diff --check` — passed
+- Commit: `b116e6e`
