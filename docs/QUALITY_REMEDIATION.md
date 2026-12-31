@@ -59,7 +59,8 @@ Raw type-aware warnings include test doubles, library boundary types and intenti
 | Q3j | JS/TS second plugin utility batch type assertions (18 across 16 files) and file gates | completed | `a3c08b7`; packages/plugin build, full plugin tests 157 files / 1,941 passed / 11 skipped (serial workers), full Oxlint 0 errors / 188 existing warnings |
 | Q3k | JS/TS app-core screen/service type assertions (15 across 13 files) and file gates | completed | `4c40923`; app-core check/test, Android/iOS checks, packages build, full Oxlint 0 errors / 188 existing warnings |
 | Q3l | JS/TS app-core bot/renderer type assertions (10 across 9 files) and file gates | completed | `63a4068`; app-core check/test, Android/iOS checks, packages build, full Oxlint 0 errors / 188 existing warnings |
-| Q3m | JS/TS remaining source unsafe type assertions and type-aware unsafe access | queued | — |
+| Q3m | JS/TS app-core helper files type assertions (27 across 11 files) and file gates | completed | `9a3657e`; app-core check/test, Android/iOS checks, packages build, full Oxlint 0 errors / 188 existing warnings |
+| Q3n | JS/TS remaining source unsafe type assertions and type-aware unsafe access | queued | — |
 | Q4 | JS/TS file/function size and complexity hotspots | queued | — |
 | Q5 | JS/TS resource lifecycle, `no-await-in-loop`, `no-console`, unused variables, hook dependencies | queued | — |
 | Q6 | JS/TS test-suite quality debt (type-aware warnings, dead mocks, test-only patterns) | queued | — |
@@ -410,3 +411,32 @@ Verification for Q3l:
 - `node scripts/check-repository-contracts.mjs --manifests-only` — passed
 - `git diff --check` — passed
 - Commit: `63a4068`
+
+### Batch Q3m details
+
+- Cleared 27 `no-unsafe-type-assertion` sites across 11 app-core files:
+  - `screens/automation/use-automation-form.ts`
+  - `screens/bot/replies.ts`
+  - `screens/chat-process.ts`
+  - `screens/chat/tool-semantics.ts`
+  - `screens/session-title.ts`
+  - `screens/workspace-files-panel.tsx`
+  - `services/acp-backends.ts`
+  - `state/acp-backend-helpers.ts`
+  - `state/store.ts`
+  - `ui/keyboard-inset.tsx`
+  - `ui/markdown-helpers.ts`
+- Replaced automation-picker, reply-envelope, args/todos, tool-semantic, session-title-field, native-module, event-payload, and callout casts with runtime guards or typed helpers.
+- Added file-level `no-unsafe-type-assertion` gates for these 11 files.
+
+Verification for Q3m:
+
+- `pnpm --filter './packages/**' -r build` — passed
+- `pnpm --filter '@ds-harness-remote/app-core' check` — passed
+- `pnpm --filter '@ds-harness-remote/app-core' test` — 138 files / 1,228 tests passed
+- `pnpm --dir apps/android check` — passed
+- `pnpm --dir apps/ios check` — passed
+- `pnpm exec oxlint --type-aware --quiet packages apps scripts` — 0 errors / 188 existing warnings
+- `node scripts/check-repository-contracts.mjs --manifests-only` — passed
+- `git diff --check` — passed
+- Commit: `9a3657e`
