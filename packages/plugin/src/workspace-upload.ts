@@ -8,6 +8,10 @@ import { z } from 'zod'
 import { RpcError } from './safe-error.js'
 import { WorkspaceUploadBudget, type UploadReservation } from './workspace-upload-budget.js'
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
 export const WORKSPACE_UPLOAD_BYTES = 20 * 1024 * 1024
 export const WORKSPACE_UPLOAD_CHUNK = 64 * 1024
 /** Bounded authority revalidation while chunks stream; publication always revalidates. */
@@ -68,8 +72,8 @@ export class WorkspaceUploadHost {
         }
       } catch (error) {
         // Invalid transfer input cannot leave an active partial file indefinitely.
-        const p = scope.safeParse(input && typeof input === 'object'
-          ? { sessionId: (input as Record<string, unknown>).sessionId, uploadId: (input as Record<string, unknown>).uploadId } : input)
+        const p = scope.safeParse(isRecord(input)
+          ? { sessionId: input.sessionId, uploadId: input.uploadId } : input)
         const upload = p.success ? this.uploads.get(p.data.uploadId) : undefined
         if (p.success && upload?.sessionId === p.data.sessionId) await this.discard(p.data.uploadId, upload)
         if (error instanceof z.ZodError || error instanceof RpcError) throw error
@@ -178,7 +182,7 @@ export class WorkspaceUploadHost {
         // Hard-link publication is atomic and fails if *any* target entry exists.
         await link(upload.temp, join(upload.root, name))
       } catch (error) {
-        if ((error as NodeJS.ErrnoException).code === 'EEXIST') continue
+        if (error !== null && typeof error === 'object' && 'code' in error && error.code === 'EEXIST') continue
         throw error
       }
       const result = { name, path: `./${name}`, bytes: upload.totalBytes }

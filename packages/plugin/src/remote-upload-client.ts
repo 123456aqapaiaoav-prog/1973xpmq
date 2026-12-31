@@ -4,6 +4,11 @@ import { CONTROL_RPC_PREFIX } from './control-route.js'
 import { formatWorkspaceUploadBytes } from '@ds-harness-remote/protocol/format'
 
 type Fetch = typeof globalThis.fetch
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
 /** Transport safety ceiling; the Host enforces its configured attachment limits. */
 export const REMOTE_UPLOAD_MAX_BYTES = 192 * 1024 * 1024
 
@@ -44,17 +49,23 @@ export function createRemoteUploadFetch(original: Fetch, baseUrl: string, t?: Tr
       body: JSON.stringify({ type: 'client-request', rpcId, method, payload }), signal,
     })
     if (!response.ok) throw new Error(`Remote upload control failed (HTTP ${response.status}).`)
-    const envelope = await response.json() as { type?: string; rpcId?: string; result?: { ok?: boolean; value?: unknown; error?: { message?: string; details?: { uploadLimitBytes?: number; relay?: boolean } } } }
-    if (envelope.type !== 'server-response' || envelope.rpcId !== rpcId || envelope.result?.ok !== true) {
-      const details = envelope.result?.error?.details
+    const envelopeRaw: unknown = await response.json()
+    const envelope = isRecord(envelopeRaw) ? envelopeRaw : {}
+    const result = isRecord(envelope.result) ? envelope.result : undefined
+    const error = result !== undefined && isRecord(result.error) ? result.error : undefined
+    const details = error !== undefined && isRecord(error.details) ? error.details : undefined
+    if (envelope.type !== 'server-response' || envelope.rpcId !== rpcId || result?.ok !== true) {
       const bytes = details?.uploadLimitBytes
       if (t && envelope.rpcId === rpcId && typeof bytes === 'number' && Number.isSafeInteger(bytes) && bytes > 0) {
         const size = formatWorkspaceUploadBytes(bytes)
         throw new Error(t(details?.relay ? 'relayUploadTooLarge' : 'uploadTooLarge', { size }))
       }
-      throw new Error(envelope.result?.error?.message ?? 'Remote upload requires an updated Host plugin.')
+      const message = error !== undefined && typeof error.message === 'string'
+        ? error.message
+        : 'Remote upload requires an updated Host plugin.'
+      throw new Error(message)
     }
-    return envelope.result.value
+    return result?.value
   }
   return async (input, init) => {
     const url = new URL(input instanceof Request ? input.url : String(input), baseUrl)
@@ -63,15 +74,24 @@ export function createRemoteUploadFetch(original: Fetch, baseUrl: string, t?: Tr
     const source = input instanceof Request ? input : undefined
     if ((init?.method ?? source?.method ?? 'GET').toUpperCase() !== 'POST') return original(input, init)
     const signal = AbortSignal.any([init?.signal ?? source?.signal ?? new AbortController().signal, AbortSignal.timeout(60_000)])
-    const status = await control('status', {}, signal) as { mode?: string; connected?: boolean; backend?: string; target?: { deviceId: string } }
-    if (status.mode !== 'remote' || !status.connected) throw new Error('Remote Host is disconnected. Reconnect before uploading a file.')
+    const rawStatus: unknown = await control('status', {}, signal)
+    if (!isRecord(rawStatus)) throw new Error('Remote Host status is invalid.')
+    const mode = rawStatus.mode
+    const connected = rawStatus.connected
+    const backend = rawStatus.backend
+    if (typeof mode !== 'string' || typeof connected !== 'boolean' || (backend !== undefined && typeof backend !== 'string')) {
+      throw new Error('Remote Host status is invalid.')
+    }
+    const statusTarget = rawStatus.target
+    const targetDeviceId = isRecord(statusTarget) && typeof statusTarget.deviceId === 'string' ? statusTarget.deviceId : undefined
+    if (mode !== 'remote' || !connected) throw new Error('Remote Host is disconnected. Reconnect before uploading a file.')
     const sessionId = url.searchParams.get('sessionId')
     const mediaType = url.searchParams.get('mediaType')
     if (!sessionId || (mediaType !== null && !['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(mediaType))) {
       throw new Error('A Session and a supported image media type, when provided, are required.')
     }
-    if (status.backend && status.backend !== 'harness') {
-      const prefix = status.backend === 'antigravity' ? 'acp' : status.backend
+    if (backend !== undefined && backend !== 'harness') {
+      const prefix = backend === 'antigravity' ? 'acp' : backend
       if (!sessionId.startsWith(prefix + ':')) throw new Error('The selected upload backend changed.')
     }
     // Read incrementally so even an unbounded stream cannot exhaust the client.
@@ -98,10 +118,14 @@ export function createRemoteUploadFetch(original: Fetch, baseUrl: string, t?: Tr
     signal.throwIfAborted()
     let binary = ''
     for (const chunk of chunks) for (let i = 0; i < chunk.length; i += 0x8000) binary += String.fromCharCode(...chunk.subarray(i, i + 0x8000))
-    const result = await control('plugin.route', { route: 'api/session/uploadFileBinary', targetDeviceId: status.target?.deviceId, backend: status.backend, body: {
+    const rawResult: unknown = await control('plugin.route', { route: 'api/session/uploadFileBinary', targetDeviceId, backend, body: {
       endpoint: mediaType === null ? 'file' : 'image', payload: { sessionId, ...(mediaType === null ? {} : { mediaType }), data: btoa(binary),
         ...(url.searchParams.has('name') ? { name: url.searchParams.get('name') } : {}) },
-    } }, signal) as { status: number; json: unknown }
-    return new Response(JSON.stringify(result.json), { status: result.status, headers: { 'content-type': 'application/json' } })
+    } }, signal)
+    if (!isRecord(rawResult) || typeof rawResult.status !== 'number' || !Number.isInteger(rawResult.status)
+      || rawResult.status < 100 || rawResult.status > 599) {
+      throw new Error('Remote upload response is invalid.')
+    }
+    return new Response(JSON.stringify(rawResult.json), { status: rawResult.status, headers: { 'content-type': 'application/json' } })
   }
 }

@@ -1690,6 +1690,9 @@ Minimum version required to store current data is: ` + bestVersion + `.
   }
 
   // packages/plugin/src/remote-upload-client.ts
+  function isRecord(value) {
+    return typeof value == "object" && value !== null && !Array.isArray(value);
+  }
   var REMOTE_UPLOAD_MAX_BYTES = 192 * 1024 * 1024;
   function installRemoteUploadCarrier(service, feed, original, baseUrl, t) {
     let upload = createRemoteUploadFetch(original, baseUrl, t), previous, post = async (request) => {
@@ -1720,29 +1723,35 @@ Minimum version required to store current data is: ` + bestVersion + `.
         signal
       });
       if (!response.ok) throw new Error2(`Remote upload control failed (HTTP ${response.status}).`);
-      let envelope = await response.json();
-      if (envelope.type !== "server-response" || envelope.rpcId !== rpcId || envelope.result?.ok !== !0) {
-        let details = envelope.result?.error?.details, bytes = details?.uploadLimitBytes;
+      let envelopeRaw = await response.json(), envelope = isRecord(envelopeRaw) ? envelopeRaw : {}, result = isRecord(envelope.result) ? envelope.result : void 0, error = result !== void 0 && isRecord(result.error) ? result.error : void 0, details = error !== void 0 && isRecord(error.details) ? error.details : void 0;
+      if (envelope.type !== "server-response" || envelope.rpcId !== rpcId || result?.ok !== !0) {
+        let bytes = details?.uploadLimitBytes;
         if (t && envelope.rpcId === rpcId && typeof bytes == "number" && Number.isSafeInteger(bytes) && bytes > 0) {
           let size = formatWorkspaceUploadBytes(bytes);
           throw new Error2(t(details?.relay ? "relayUploadTooLarge" : "uploadTooLarge", { size }));
         }
-        throw new Error2(envelope.result?.error?.message ?? "Remote upload requires an updated Host plugin.");
+        let message = error !== void 0 && typeof error.message == "string" ? error.message : "Remote upload requires an updated Host plugin.";
+        throw new Error2(message);
       }
-      return envelope.result.value;
+      return result?.value;
     };
     return async (input, init) => {
       let url = new URL(input instanceof Request ? input.url : String(input), baseUrl), target = new URL("api/session/uploadFileBinary", baseUrl);
       if (url.origin !== target.origin || url.pathname !== target.pathname) return original(input, init);
       let source = input instanceof Request ? input : void 0;
       if ((init?.method ?? source?.method ?? "GET").toUpperCase() !== "POST") return original(input, init);
-      let signal = AbortSignal.any([init?.signal ?? source?.signal ?? new AbortController().signal, AbortSignal.timeout(6e4)]), status = await control("status", {}, signal);
-      if (status.mode !== "remote" || !status.connected) throw new Error2("Remote Host is disconnected. Reconnect before uploading a file.");
+      let signal = AbortSignal.any([init?.signal ?? source?.signal ?? new AbortController().signal, AbortSignal.timeout(6e4)]), rawStatus = await control("status", {}, signal);
+      if (!isRecord(rawStatus)) throw new Error2("Remote Host status is invalid.");
+      let mode = rawStatus.mode, connected = rawStatus.connected, backend = rawStatus.backend;
+      if (typeof mode != "string" || typeof connected != "boolean" || backend !== void 0 && typeof backend != "string")
+        throw new Error2("Remote Host status is invalid.");
+      let statusTarget = rawStatus.target, targetDeviceId = isRecord(statusTarget) && typeof statusTarget.deviceId == "string" ? statusTarget.deviceId : void 0;
+      if (mode !== "remote" || !connected) throw new Error2("Remote Host is disconnected. Reconnect before uploading a file.");
       let sessionId = url.searchParams.get("sessionId"), mediaType = url.searchParams.get("mediaType");
       if (!sessionId || mediaType !== null && !["image/png", "image/jpeg", "image/webp", "image/gif"].includes(mediaType))
         throw new Error2("A Session and a supported image media type, when provided, are required.");
-      if (status.backend && status.backend !== "harness") {
-        let prefix = status.backend === "antigravity" ? "acp" : status.backend;
+      if (backend !== void 0 && backend !== "harness") {
+        let prefix = backend === "antigravity" ? "acp" : backend;
         if (!sessionId.startsWith(prefix + ":")) throw new Error2("The selected upload backend changed.");
       }
       let reader = (source ? new Request(source, init) : new Request(url, init)).body?.getReader(), abortRead = () => {
@@ -1766,7 +1775,7 @@ Minimum version required to store current data is: ` + bestVersion + `.
       signal.throwIfAborted();
       let binary = "";
       for (let chunk of chunks) for (let i = 0; i < chunk.length; i += 32768) binary += String.fromCharCode(...chunk.subarray(i, i + 32768));
-      let result = await control("plugin.route", { route: "api/session/uploadFileBinary", targetDeviceId: status.target?.deviceId, backend: status.backend, body: {
+      let rawResult = await control("plugin.route", { route: "api/session/uploadFileBinary", targetDeviceId, backend, body: {
         endpoint: mediaType === null ? "file" : "image",
         payload: {
           sessionId,
@@ -1775,7 +1784,9 @@ Minimum version required to store current data is: ` + bestVersion + `.
           ...url.searchParams.has("name") ? { name: url.searchParams.get("name") } : {}
         }
       } }, signal);
-      return new Response(JSON.stringify(result.json), { status: result.status, headers: { "content-type": "application/json" } });
+      if (!isRecord(rawResult) || typeof rawResult.status != "number" || !Number.isInteger(rawResult.status) || rawResult.status < 100 || rawResult.status > 599)
+        throw new Error2("Remote upload response is invalid.");
+      return new Response(JSON.stringify(rawResult.json), { status: rawResult.status, headers: { "content-type": "application/json" } });
     };
   }
 
@@ -4430,7 +4441,7 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
   // packages/plugin/src/client/navigation.ts
   init_page_globals();
   var pendingWorkspaceSelectionKey = "dsh-remote:pending-workspace-selection";
-  function isRecord(value) {
+  function isRecord2(value) {
     return typeof value == "object" && value !== null && !Array.isArray(value);
   }
   function mergePendingWorkspaceSelection(host, stored) {
@@ -4446,7 +4457,7 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
     if (raw !== null)
       try {
         let value = JSON.parse(raw);
-        if (!isRecord(value)) throw new Error2("invalid");
+        if (!isRecord2(value)) throw new Error2("invalid");
         let targetDeviceId = value.targetDeviceId, workspaceId = value.workspaceId;
         if (typeof targetDeviceId != "string" || typeof workspaceId != "string") throw new Error2("invalid");
         let backend = value.backend;
@@ -4455,7 +4466,7 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
         if (sessionId !== void 0 && typeof sessionId != "string") throw new Error2("invalid");
         let notification;
         if (value.notification !== void 0) {
-          if (!isRecord(value.notification)) throw new Error2("invalid");
+          if (!isRecord2(value.notification)) throw new Error2("invalid");
           let id = value.notification.id, updatedAt = value.notification.updatedAt;
           if (typeof id != "string" || !id || id.length > 256 || !sessionId || updatedAt !== void 0 && !Number.isSafeInteger(updatedAt)) throw new Error2("invalid");
           notification = { id, ...typeof updatedAt == "number" ? { updatedAt } : {} };
@@ -4487,7 +4498,7 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
 
   // packages/plugin/src/client/host-mention.ts
   var DEFAULT_RETRY_DELAYS_MS = [1e3, 2e3, 5e3, 1e4, 3e4];
-  function isRecord2(value) {
+  function isRecord3(value) {
     return typeof value == "object" && value !== null && !Array.isArray(value);
   }
   function isUnsupportedSettingsEndpointError(reason) {
@@ -4533,7 +4544,7 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
       },
       onPick: (pick) => {
         let parsed = JSON.parse(pick.candidate.value);
-        if (!isRecord2(parsed) || typeof parsed.deviceId != "string" || typeof parsed.label != "string")
+        if (!isRecord3(parsed) || typeof parsed.deviceId != "string" || typeof parsed.label != "string")
           throw new Error2("Invalid host mention candidate.");
         let host = { deviceId: parsed.deviceId, label: parsed.label };
         return { text: formatRemoteHostMention(host.label, host.deviceId) };
@@ -8411,7 +8422,7 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
 
   // packages/plugin/src/client/task-notifications.ts
   init_page_globals();
-  function isRecord3(value) {
+  function isRecord4(value) {
     return typeof value == "object" && value !== null && !Array.isArray(value);
   }
   var ALERT_STATUSES = /* @__PURE__ */ new Set(["waiting_approval", "waiting_question", "completed_unread", "failed_unread"]), ACK_UNREAD_STATUSES = /* @__PURE__ */ new Set(["completed_unread", "failed_unread"]), BUILTIN_ACP = /* @__PURE__ */ new Set(["cursor", "antigravity", "pi", "opencode", "claude", "hermes", "kimi", "copilot"]);
@@ -8462,7 +8473,7 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
       let raw = page.localStorage.getItem("dsh.sessions.current");
       if (raw === null) return;
       let parsed = JSON.parse(raw);
-      return !isRecord3(parsed) || !("sessionId" in parsed) ? void 0 : typeof parsed.sessionId == "string" && parsed.sessionId.length > 0 ? parsed.sessionId : void 0;
+      return !isRecord4(parsed) || !("sessionId" in parsed) ? void 0 : typeof parsed.sessionId == "string" && parsed.sessionId.length > 0 ? parsed.sessionId : void 0;
     } catch {
       return;
     }
@@ -8521,7 +8532,7 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
     }
   }
   function isAttentionItem(value) {
-    if (!isRecord3(value)) return !1;
+    if (!isRecord4(value)) return !1;
     let item = value;
     return typeof item.id == "string" && item.id.length > 0 && item.id.length <= 256 && typeof item.backend == "string" && (item.acpAdapter === void 0 || typeof item.acpAdapter == "string") && typeof item.mode == "string" && (item.workspaceId === void 0 || typeof item.workspaceId == "string") && typeof item.sessionId == "string" && item.sessionId.length > 0 && item.sessionId.length <= 256 && typeof item.sessionTitle == "string" && item.sessionTitle.length <= 160 && typeof item.status == "string" && (item.summary === void 0 || typeof item.summary == "string" && item.summary.length <= 120);
   }
@@ -10884,14 +10895,13 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
   function isTimeoutError(error) {
     for (let current = error, depth = 0; current != null && depth < 4; depth++) {
       if (typeof current != "object") return !1;
-      let candidate = current;
-      if (candidate.name === "TimeoutError" || candidate.code === "UND_ERR_CONNECT_TIMEOUT" || candidate.code === "ETIMEDOUT") return !0;
-      current = candidate.cause;
+      if ("name" in current && current.name === "TimeoutError" || "code" in current && (current.code === "UND_ERR_CONNECT_TIMEOUT" || current.code === "ETIMEDOUT")) return !0;
+      current = "cause" in current ? current.cause : void 0;
     }
     return !1;
   }
   function isAbortFailure(error, signal) {
-    return signal?.aborted === !0 ? !0 : typeof error == "object" && error !== null && error.name === "AbortError";
+    return signal?.aborted === !0 ? !0 : typeof error == "object" && error !== null && "name" in error && error.name === "AbortError";
   }
   function createPluginRouteFetch(original, baseUrl, options = {}) {
     let routeUrl = new URL("api/bot", baseUrl), root = new URL(".", baseUrl), knownRoutes = /* @__PURE__ */ new Set(), nextRpcId = 0, control = async (method, payload, signal) => {
@@ -10918,10 +10928,10 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
           httpStatus: response.status
         });
       let envelope = await response.json();
-      if (!isRecord4(envelope) || envelope.type !== "server-response" || envelope.rpcId !== rpcId || !isRecord4(envelope.result))
+      if (!isRecord5(envelope) || envelope.type !== "server-response" || envelope.rpcId !== rpcId || !isRecord5(envelope.result))
         throw new PluginRouteFailure("remote-plugin/control-invalid", "The local Remote control response is invalid. Reload the Remote plugin.");
       if (envelope.result.ok !== !0) {
-        let error = isRecord4(envelope.result.error) ? envelope.result.error : void 0, code = (isRecord4(error?.details) ? error.details : void 0)?.remoteCode ?? error?.code;
+        let error = isRecord5(envelope.result.error) ? envelope.result.error : void 0, code = (isRecord5(error?.details) ? error.details : void 0)?.remoteCode ?? error?.code;
         throw code === "FEATURE_NOT_SUPPORTED" || code === "METHOD_NOT_FOUND" ? new PluginRouteFailure("remote-plugin/host-unsupported", "The selected Host does not support plugin route forwarding. Update and reload Remote on the Host, then reconnect.") : code === "REMOTE_NOT_CONNECTED" || code === "TRANSPORT_CLOSED" ? new PluginRouteFailure("remote-plugin/disconnected", "The Remote Host is disconnected. Reconnect to load DS Bot.") : code === "INVALID_MESSAGE" ? new PluginRouteFailure("remote-plugin/operation-not-allowed", "This DS Bot operation is not allowed over Remote. Use the Host locally.") : new PluginRouteFailure("remote-plugin/control-rejected", "The Remote plugin route request was rejected by the control channel.");
       }
       return envelope.result.value;
@@ -10953,11 +10963,11 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
             errorName: sanitizeErrorName(error)
           }) : error);
         }
-        if (lifetime.throwIfAborted(), !isRecord4(status)) throw new PluginRouteFailure("remote-plugin/authority-unavailable", "The Remote plugin route authority is unavailable.");
+        if (lifetime.throwIfAborted(), !isRecord5(status)) throw new PluginRouteFailure("remote-plugin/authority-unavailable", "The Remote plugin route authority is unavailable.");
         if (status.mode === "local") return original(input, init);
         if (status.mode !== "remote") throw new PluginRouteFailure("remote-plugin/authority-unavailable", "The Remote plugin route authority is unavailable.");
         if (status.connected !== !0) throw new PluginRouteFailure("remote-plugin/disconnected", "The Remote Host is disconnected. Reconnect to load DS Bot.");
-        if (!isRecord4(status.remoteFeatures) || status.remoteFeatures.pluginRoute !== !0) throw new PluginRouteFailure("remote-plugin/host-unsupported", "The selected Host does not support plugin route forwarding. Update and reload Remote on the Host, then reconnect.");
+        if (!isRecord5(status.remoteFeatures) || status.remoteFeatures.pluginRoute !== !0) throw new PluginRouteFailure("remote-plugin/host-unsupported", "The selected Host does not support plugin route forwarding. Update and reload Remote on the Host, then reconnect.");
         if (status.backend !== void 0 && status.backend !== "harness") throw new PluginRouteFailure("remote-plugin/backend-unsupported", "DS Bot requires the Remote Harness catalog. Select a Harness workspace on this Host.");
         if (!bot && (requestUrl.search || requestUrl.hash || typeof status.connectedTargetDeviceId != "string"))
           return new Response(null, { status: 400 });
@@ -10967,16 +10977,18 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
             errorName: sanitizeErrorName(error)
           });
         });
-        if (!isRecord4(body))
+        if (!isRecord5(body))
           throw new PluginRouteFailure("remote-plugin/route-request-invalid", "The plugin route body must be a JSON object.", { stage: "request-body" });
         let result = await control("plugin.route", bot ? { route: "api/bot", body } : {
           route: "plugin.http",
           targetDeviceId: status.connectedTargetDeviceId,
           body: { packageName, endpoint: key, ...verb === "POST" ? { payload: body } : {} }
         }, lifetime);
-        if (!isRecord4(result) || !Number.isInteger(result.status) || result.status < 200 || result.status > 599)
+        if (!isRecord5(result))
           throw new PluginRouteFailure("remote-plugin/route-response-invalid", "The plugin route response is invalid.", { stage: "response-structure" });
         let statusCode = result.status;
+        if (typeof statusCode != "number" || !Number.isInteger(statusCode) || statusCode < 200 || statusCode > 599)
+          throw new PluginRouteFailure("remote-plugin/route-response-invalid", "The plugin route response is invalid.", { stage: "response-structure" });
         if (!bot)
           return new Response([204, 205, 304].includes(statusCode) ? null : JSON.stringify(result.json ?? null), {
             status: statusCode,
@@ -11020,7 +11032,7 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
   }
   function createPluginRouteCatalogGuard(readSessions) {
     return async (_status, body, json, signal) => {
-      if (!isRecord4(json) || json.ok !== !0 || !isRecord4(json.value)) return;
+      if (!isRecord5(json) || json.ok !== !0 || !isRecord5(json.value)) return;
       let required = botSessionIds(body.endpoint, json.value);
       if (required.size === 0) return;
       let sessions = await readSessions(), containsSessions = () => {
@@ -11050,16 +11062,16 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
         input.forEach(add);
       }
     }, bot = (input) => {
-      if (!isRecord4(input)) throw new Error2("Invalid Bot catalog entry.");
+      if (!isRecord5(input)) throw new Error2("Invalid Bot catalog entry.");
       add(input.id), add(input.sessionId), addArray(input.parts), Array.isArray(input.segments) && input.segments.forEach((segment) => {
-        if (!isRecord4(segment)) throw new Error2("Invalid Bot Session segment.");
+        if (!isRecord5(segment)) throw new Error2("Invalid Bot Session segment.");
         add(segment.sessionId);
       });
     }, room = (input) => {
-      if (!isRecord4(input)) throw new Error2("Invalid Bot room entry.");
-      add(input.id), add(input.sessionId), addArray(input.ownParts), addArray(input.parts), isRecord4(input.sessions) && Object.values(input.sessions).forEach(add);
+      if (!isRecord5(input)) throw new Error2("Invalid Bot room entry.");
+      add(input.id), add(input.sessionId), addArray(input.ownParts), addArray(input.parts), isRecord5(input.sessions) && Object.values(input.sessions).forEach(add);
     }, agent = (input) => {
-      if (!isRecord4(input)) throw new Error2("Invalid Bot agent entry.");
+      if (!isRecord5(input)) throw new Error2("Invalid Bot agent entry.");
       addArray(input.sessions);
     }, roster = () => {
       for (let [key, visit] of [["bots", bot], ["rooms", room], ["agents", agent]])
@@ -11110,7 +11122,7 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
       signal.addEventListener("abort", onAbort, { once: !0 }), signal.aborted && onAbort(), pending.then(resolve, reject).finally(() => signal.removeEventListener("abort", onAbort));
     });
   }
-  function isRecord4(value) {
+  function isRecord5(value) {
     return typeof value == "object" && value !== null && !Array.isArray(value);
   }
 
@@ -11215,11 +11227,11 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
   // packages/plugin/src/message-file-attachment.ts
   init_page_globals();
   var PREFIX = ".dsh-remote-message-file/", attachmentIdPattern = /^sha256:[a-f0-9]{64}$/;
-  function isRecord5(value) {
+  function isRecord6(value) {
     return typeof value == "object" && value !== null && !Array.isArray(value);
   }
   function record(value) {
-    return isRecord5(value) ? value : void 0;
+    return isRecord6(value) ? value : void 0;
   }
   function messageFileAttachment(block) {
     let value = record(block), ref = value?.type === "file" ? record(value.attachment) : void 0;

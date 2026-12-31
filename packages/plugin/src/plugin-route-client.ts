@@ -26,7 +26,7 @@ const KNOWN_ERROR_NAMES = new Set([
 
 function sanitizeErrorName(error: unknown): string {
   if (typeof error === 'object' && error !== null && 'name' in error) {
-    const name = (error as { name?: unknown }).name
+    const name = error.name
     if (typeof name === 'string' && KNOWN_ERROR_NAMES.has(name)) return name
   }
   return 'Error'
@@ -36,17 +36,16 @@ function sanitizeErrorName(error: unknown): string {
 function isTimeoutError(error: unknown): boolean {
   for (let current: unknown = error, depth = 0; current !== undefined && current !== null && depth < 4; depth++) {
     if (typeof current !== 'object') return false
-    const candidate = current as { name?: unknown; code?: unknown; cause?: unknown }
-    if (candidate.name === 'TimeoutError') return true
-    if (candidate.code === 'UND_ERR_CONNECT_TIMEOUT' || candidate.code === 'ETIMEDOUT') return true
-    current = candidate.cause
+    if ('name' in current && current.name === 'TimeoutError') return true
+    if ('code' in current && (current.code === 'UND_ERR_CONNECT_TIMEOUT' || current.code === 'ETIMEDOUT')) return true
+    current = 'cause' in current ? current.cause : undefined
   }
   return false
 }
 
 function isAbortFailure(error: unknown, signal?: AbortSignal): boolean {
   if (signal?.aborted === true) return true
-  return typeof error === 'object' && error !== null && (error as { name?: unknown }).name === 'AbortError'
+  return typeof error === 'object' && error !== null && 'name' in error && error.name === 'AbortError'
 }
 
 export interface PluginRouteClientOptions {
@@ -199,11 +198,13 @@ export function createPluginRouteFetch(original: Fetch, baseUrl: string, options
         targetDeviceId: status.connectedTargetDeviceId,
         body: { packageName, endpoint: key, ...(verb === 'POST' ? { payload: body } : {}) },
       }, lifetime)
-      if (!isRecord(result) || !Number.isInteger(result.status)
-        || (result.status as number) < 200 || (result.status as number) > 599) {
+      if (!isRecord(result)) {
         throw new PluginRouteFailure('remote-plugin/route-response-invalid', 'The plugin route response is invalid.', { stage: 'response-structure' })
       }
-      const statusCode = result.status as number
+      const statusCode = result.status
+      if (typeof statusCode !== 'number' || !Number.isInteger(statusCode) || statusCode < 200 || statusCode > 599) {
+        throw new PluginRouteFailure('remote-plugin/route-response-invalid', 'The plugin route response is invalid.', { stage: 'response-structure' })
+      }
       if (!bot) {
         return new Response([204, 205, 304].includes(statusCode) ? null : JSON.stringify(result.json ?? null), {
           status: statusCode, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' },
