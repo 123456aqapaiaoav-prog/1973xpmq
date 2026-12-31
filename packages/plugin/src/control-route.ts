@@ -14,6 +14,10 @@ export const STATUS_STREAM_PATH = `${CONTROL_RPC_PREFIX}/${STATUS_STREAM_ENDPOIN
 const ENDPOINT_SEGMENT_PATTERN = /^[A-Za-z0-9_$.-]+$/
 const INVALID_REQUEST_RPC_ID = 'invalid-request'
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
 interface HostConnectionHandleLike {
   requestRejection?(request: { headers: IncomingHttpHeaders }): number | undefined
   admit?(request: { headers: IncomingHttpHeaders }): { rejection?: number; peer?: unknown } | undefined
@@ -197,15 +201,15 @@ interface ClientRequestWire {
 }
 
 function clientRequest(value: unknown): ClientRequestWire | undefined {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined
-  const record = value as Record<string, unknown>
+  if (!isRecord(value)) return undefined
+  const record = value
   if (record.type !== 'client-request' || typeof record.rpcId !== 'string' || typeof record.method !== 'string') return undefined
   return { type: 'client-request', rpcId: record.rpcId, method: record.method, payload: record.payload }
 }
 
 function rpcId(value: unknown): string {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return INVALID_REQUEST_RPC_ID
-  const record = value as Record<string, unknown>
+  if (!isRecord(value)) return INVALID_REQUEST_RPC_ID
+  const record = value
   return typeof record.rpcId === 'string' ? record.rpcId : INVALID_REQUEST_RPC_ID
 }
 
@@ -250,12 +254,12 @@ function requestRejectionStatus(
 }
 
 function peerRejectionStatus(peer: unknown): number | undefined {
-  if (typeof peer !== 'object' || peer === null) return 403
-  const candidate = peer as HostAdmittedPeerLike
-  if (candidate.signal?.aborted === true) return 401
-  const principal = candidate.principal
+  if (!isRecord(peer)) return 403
+  const signal = 'signal' in peer ? peer.signal : undefined
+  if (signal !== null && typeof signal === 'object' && 'aborted' in signal && signal.aborted === true) return 401
+  const principal = 'principal' in peer ? peer.principal : undefined
   if (typeof principal === 'string') return principal === 'owner' ? undefined : 403
-  if (typeof principal === 'object' && principal !== null) {
+  if (typeof principal === 'object' && principal !== null && 'kind' in principal) {
     return principal.kind === 'owner' ? undefined : 403
   }
   return 403

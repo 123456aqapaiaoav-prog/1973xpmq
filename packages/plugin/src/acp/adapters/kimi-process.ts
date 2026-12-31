@@ -181,10 +181,11 @@ export class KimiAcpClient extends ClaudeAcpClient {
       const kind = typeof update?.sessionUpdate === 'string' ? update.sessionUpdate : undefined
       if (kind === 'user_message_chunk') {
         const content = isRecord(update?.content) ? update.content : undefined
-        const isText = content?.type === 'text' && typeof content.text === 'string'
-        const hasNonEmptyText = isText && (content.text as string).trim().length > 0
+        const text = content?.type === 'text' && typeof content.text === 'string' ? content.text : undefined
+        const isText = text !== undefined
+        const hasNonEmptyText = text !== undefined && text.trim().length > 0
         const isImage = content?.type === 'image' && typeof content.mimeType === 'string' && typeof content.data === 'string'
-        if (isText && hasUserChunkInTurn && KIMI_SYSTEM_REMINDER_RE.test(content.text as string)) {
+        if (isText && hasUserChunkInTurn && KIMI_SYSTEM_REMINDER_RE.test(text)) {
           return false
         }
         if (hasNonEmptyText || isImage) hasUserChunkInTurn = true

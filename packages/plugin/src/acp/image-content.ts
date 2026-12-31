@@ -5,11 +5,18 @@ export const AGY_MAX_IMAGES = 4
 export const AGY_MAX_MESSAGE_IMAGE_BYTES = 32 * 1024 * 1024
 export interface AcpImage { type: 'image'; mimeType: string; data: string }
 
+const AGY_IMAGE_MEDIA_TYPE_SET = new Set<string>(AGY_IMAGE_MEDIA_TYPES)
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
 export function parseAcpImage(value: unknown): AcpImage {
-  const image = value as Record<string, unknown>
-  const mimeType = image?.mimeType ?? image?.mediaType
-  const data = image?.data
-  if (image?.type !== 'image' || typeof mimeType !== 'string' || !AGY_IMAGE_MEDIA_TYPES.includes(mimeType as typeof AGY_IMAGE_MEDIA_TYPES[number])
+  if (!isRecord(value)) throw new Error('Invalid AGY image attachment.')
+  const image = value
+  const mimeType = image.mimeType ?? image.mediaType
+  const data = image.data
+  if (image.type !== 'image' || typeof mimeType !== 'string' || !AGY_IMAGE_MEDIA_TYPE_SET.has(mimeType)
     || typeof data !== 'string' || data.length === 0 || data.length > Math.ceil(AGY_MAX_IMAGE_BYTES / 3) * 4
     || data.length % 4 !== 0 || !/^[A-Za-z0-9+/]*={0,2}$/.test(data)) throw new Error('Invalid AGY image attachment.')
   const tail = data.slice(-4)

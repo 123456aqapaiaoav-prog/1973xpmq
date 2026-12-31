@@ -24,7 +24,7 @@ export async function opencodeHasNativeApi(binary: string, args: readonly string
   } catch (error) {
     // Do not expose captured CLI output or inherited configuration in errors/logs.
     if (signal.aborted) throw new RpcError('OPENCODE_CLOSED', 'OpenCode ACP was closed.')
-    if ((error as NodeJS.ErrnoException)?.code === 'ENOENT') throw new RpcError('OPENCODE_BINARY_UNAVAILABLE', 'The Host OpenCode executable is unavailable.')
+    if (error !== null && typeof error === 'object' && 'code' in error && error.code === 'ENOENT') throw new RpcError('OPENCODE_BINARY_UNAVAILABLE', 'The Host OpenCode executable is unavailable.')
     throw new RpcError('OPENCODE_CLI_PROBE_FAILED', 'Could not inspect OpenCode ACP options. Check opencode acp --help on the Host.')
   }
 }
@@ -84,7 +84,9 @@ export class OpencodeNativeApi {
         method === 'PATCH' ? JSON.stringify({ time: { archived: Date.now() } }) : undefined)
       if (!isNativeRecord(result) || result.id !== sessionId || typeof result.directory !== 'string' || !isNativeRecord(result.time)
         || await realpath(result.directory) !== cwd) throw unavailable()
-      return result as { time: { archived?: number } }
+      const archived = result.time.archived
+      if (archived !== undefined && (typeof archived !== 'number' || !Number.isFinite(archived))) throw unavailable()
+      return { time: archived === undefined ? {} : { archived } }
     } catch {
       throw unavailable()
     }

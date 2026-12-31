@@ -48,14 +48,16 @@ export type WorkspaceFileFailureReason = typeof WORKSPACE_FILE_FAILURE_REASONS[n
 
 const workspaceFileFailureReasons = new Set<string>(WORKSPACE_FILE_FAILURE_REASONS)
 
+function isWorkspaceFileFailureReason(value: string): value is WorkspaceFileFailureReason {
+  return workspaceFileFailureReasons.has(value)
+}
+
 export function workspaceFileFailureReason(error: unknown): WorkspaceFileFailureReason | undefined {
   if (typeof error !== 'object' || error === null || !('details' in error)) return undefined
-  const details = (error as { details?: unknown }).details
-  if (typeof details !== 'object' || details === null) return undefined
-  const reason = (details as Record<string, unknown>).reason
-  return typeof reason === 'string' && workspaceFileFailureReasons.has(reason)
-    ? reason as WorkspaceFileFailureReason
-    : undefined
+  const details = error.details
+  if (typeof details !== 'object' || details === null || !('reason' in details)) return undefined
+  const reason = details.reason
+  return typeof reason === 'string' && isWorkspaceFileFailureReason(reason) ? reason : undefined
 }
 
 export function workspaceFileFailure(

@@ -271,7 +271,8 @@ export class CursorAcpClient implements CursorAcpLike {
       if (!state || !id) throw new CursorAcpError('ACP_SESSION_NOT_LOADED', 'Load the ACP session before selecting a model.')
       if (method === 'dsh/sessionModels') return state.catalog()
       if (this.modelBusy.has(id)) throw new CursorAcpError('PROMPT_IN_PROGRESS', 'Stop the reply before changing its model.')
-      const selection = params as Record<string, unknown>
+      if (!isRecord(params)) throw new CursorAcpError('INVALID_MESSAGE', 'A model selection is required.')
+      const selection = params
       this.modelBusy.add(id)
       try {
         const result = await state.select(id, selection.model, selection.reasoningEffort,
@@ -472,7 +473,7 @@ export class CursorAcpClient implements CursorAcpLike {
     this.rpc.resetBuffer()
     this.stderrBytes = 0
     child.stdout.on('data', chunk => {
-      if (this.process === child) this.rpc.consumeStdout(Buffer.from(chunk as Uint8Array))
+      if (this.process === child) this.rpc.consumeStdout(Buffer.from(chunk))
     })
     child.stderr.on('data', chunk => {
       if (this.process !== child) return

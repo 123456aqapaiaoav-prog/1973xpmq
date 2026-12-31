@@ -36,14 +36,15 @@ export async function probeRemoteHostFeatures(
     || value.capabilities.some(capability => typeof capability !== 'string')) {
     throw new ClientModeError('INVALID_MESSAGE', 'The remote Host returned invalid transport capabilities.')
   }
-  const capabilities = new Set(value.capabilities as string[])
-  const maxUploadBytes = parseWorkspaceUploadRelayMaxBytes(value.capabilities as string[])
+  const capabilitiesList = value.capabilities.filter((capability): capability is string => typeof capability === 'string')
+  const capabilities = new Set(capabilitiesList)
+  const maxUploadBytes = parseWorkspaceUploadRelayMaxBytes(capabilitiesList)
   if (capabilities.has(LARGE_SECURE_MESSAGES_CAPABILITY)) await client.negotiateSecureMessageLimit()
   const remoteV1 = capabilities.has('harness.remote.v1')
   const remoteV3 = capabilities.has('harness.remote.v3')
   const terminal = capabilities.has('harness.terminal.v1')
   const workspaceTypes = 'workspaceTypes' in value ? parseRemoteWorkspaceTypes(value.workspaceTypes) : undefined
-  const available = (id: string, capability: string) => remoteWorkspaceTypeAvailable(value.capabilities as string[], workspaceTypes, id, capability)
+  const available = (id: string, capability: string) => remoteWorkspaceTypeAvailable(capabilitiesList, workspaceTypes, id, capability)
   const codex = available('codex', 'codex.appserver.v1')
   const cursor = available('cursor', 'agent.acp.cursor.v1')
   const antigravity = available('antigravity', 'agent.acp.antigravity.v1')

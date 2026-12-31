@@ -25,11 +25,13 @@ interface PersistedAcpStoreShape {
 const PROTOTYPE_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
 
 function emptyBackends(): Record<string, PersistedBackendState> {
-  return Object.create(null) as Record<string, PersistedBackendState>
+  const store: Record<string, PersistedBackendState> = Object.create(null)
+  return store
 }
 
 function emptyPermissions(): Record<string, AcpPermissionPreset> {
-  return Object.create(null) as Record<string, AcpPermissionPreset>
+  const store: Record<string, AcpPermissionPreset> = Object.create(null)
+  return store
 }
 
 function createEmptyStore(): PersistedAcpStoreShape {
@@ -72,7 +74,7 @@ export class AcpWorkspaceStore {
     }
     try {
       const raw = await readFile(this.filePath, 'utf8')
-      const parsed = JSON.parse(raw) as unknown
+      const parsed: unknown = JSON.parse(raw)
       this.data = normalizeStore(parsed)
     } catch {
       this.data = createEmptyStore()
