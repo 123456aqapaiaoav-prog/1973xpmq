@@ -68,7 +68,8 @@ Raw type-aware warnings include test doubles, library boundary types and intenti
 | Q6 | JS/TS test-suite quality debt (type-aware warnings, dead mocks, test-only patterns) | queued | — |
 | Q7 | Kotlin: empty catches, line length, null safety, coroutines, ktlint/detekt/Android gates | queued | — |
 | Q8a | Go/Rust: Rust unit tests/doctests/docs, Go coverage/fuzz/benchmark CI gates | completed | `0e97934`; Go coverage 90.9%, fuzz smoke, benchmark smoke; Rust fmt/clippy/tests (6 unit + 6 integration), doctests, docs; full repository contracts passed after credential boundary repair `7b9e5df` |
-| Q8b | Go/Rust: staticcheck/golangci-lint/govulncheck, Rust coverage, Miri/loom/fuzz/mutation gates as applicable | queued | — |
+| Q8b | Go codec: staticcheck, govulncheck and golangci-lint CI/local gates | completed | `b93691f`; Go vet/test/staticcheck/govulncheck/golangci-lint passed, YAML parsed, full repository contracts passed |
+| Q8c | Go/Rust: Rust coverage, Miri/loom/fuzz/mutation gates as applicable | queued | — |
 | Q9 | JS/TS strict tsconfig flags, coverage/property/Playwright/Stryker, SBOM, ai-guard and independent verification gates | queued | — |
 
 ### Batch Q1 details
@@ -512,3 +513,21 @@ Verification for Q3o:
 - `node --test scripts/check-repository-contracts.test.mjs` — 14 passed
 - `git diff --check` — passed
 - Commit: `b116e6e`
+
+### Batch Q8b details
+
+- Added Go codec CI gates for `staticcheck`, `govulncheck`, and `golangci-lint`, installing the tools into the runner before use.
+- Raised the Go codec job timeout to 15 minutes for the analyzer installation and checks.
+- Updated the codec verification README with the new local tool commands.
+
+Verification for Q8b:
+
+- `go vet ./...` — passed
+- `go test -count=1 ./...` — passed
+- `staticcheck ./...` — passed
+- `govulncheck ./...` — no vulnerabilities found
+- `golangci-lint run ./...` — 0 issues
+- Workflow YAML parsed successfully
+- Full `node scripts/check-repository-contracts.mjs` — passed
+- `git diff --check` — passed
+- Commit: `b93691f`
