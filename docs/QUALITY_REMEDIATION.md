@@ -62,7 +62,8 @@ Raw type-aware warnings include test doubles, library boundary types and intenti
 | Q3m | JS/TS app-core helper files type assertions (27 across 11 files) and file gates | completed | `9a3657e`; app-core check/test, Android/iOS checks, packages build, full Oxlint 0 errors / 188 existing warnings |
 | Q3n | JS/TS plugin endpoint/frame/runtime type assertions (17 across 10 files) and file gates | completed | `6ad28a2`; packages build, full plugin tests 157 files / 1,941 passed / 11 skipped (serial), full Oxlint 0 errors / 188 warnings, full repository contracts and contracts tests |
 | Q3o | JS/TS plugin client/frame/path type assertions (22 across 10 files) and file gates | completed | `b116e6e`; packages build, plugin bundles rebuilt, full plugin tests 157 files / 1,941 passed / 11 skipped (serial), full Oxlint 0 errors / 188 warnings, full repository contracts and 14 contracts tests |
-| Q3p | JS/TS remaining source unsafe type assertions and type-aware unsafe access | queued | — |
+| Q3p | JS/TS plugin adapter/route/error type assertions (20 across 8 files) and file gates | completed | `d37e3e6`; packages build, plugin bundle rebuilt, full plugin tests 157 files / 1,941 passed / 11 skipped (serial), full Oxlint 0 errors / 188 warnings, full repository contracts and 14 contracts tests |
+| Q3q | JS/TS remaining source unsafe type assertions and type-aware unsafe access | queued | — |
 | Q4 | JS/TS file/function size and complexity hotspots | queued | — |
 | Q5 | JS/TS resource lifecycle, `no-await-in-loop`, `no-console`, unused variables, hook dependencies | queued | — |
 | Q6 | JS/TS test-suite quality debt (type-aware warnings, dead mocks, test-only patterns) | queued | — |
@@ -513,6 +514,30 @@ Verification for Q3o:
 - `node --test scripts/check-repository-contracts.test.mjs` — 14 passed
 - `git diff --check` — passed
 - Commit: `b116e6e`
+
+### Batch Q3p details
+
+- Cleared 20 `no-unsafe-type-assertion` sites across 8 plugin files:
+  - `acp/adapters/cursor-process.ts` (2)
+  - `acp/adapters/kimi-process.ts` (2)
+  - `acp/adapters/opencode-native-api.ts` (2)
+  - `acp/image-content.ts` (2)
+  - `acp/workspace-store.ts` (3)
+  - `client-capabilities.ts` (3)
+  - `control-route.ts` (3)
+  - `safe-error.ts` (3)
+- Replaced adapter params, chunk buffers, Kimi text extraction, OpenCode error/session results, image envelopes, empty persistence maps, capability arrays, client-request records, admitted-peer fields, and error details/reason casts with runtime validation or typed construction.
+- Added file-level `no-unsafe-type-assertion` gates for these 8 files and rebuilt the committed plugin bundle.
+
+Verification for Q3p:
+
+- `pnpm --filter './packages/**' -r build` — passed
+- Full plugin suite with one worker: 157 files / 1,941 passed / 11 skipped
+- `pnpm exec oxlint --type-aware --quiet packages apps scripts` — 0 errors / 188 existing warnings
+- Full `node scripts/check-repository-contracts.mjs` — passed
+- `node --test scripts/check-repository-contracts.test.mjs` — 14 passed
+- `git diff --check` — passed
+- Commit: `d37e3e6`
 
 ### Batch Q8b details
 
