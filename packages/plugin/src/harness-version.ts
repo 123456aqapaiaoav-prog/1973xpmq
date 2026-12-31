@@ -5,6 +5,10 @@ import { fileURLToPath } from 'node:url'
 
 const HARNESS_PACKAGE_NAME = '@deepseek-ai/dsh'
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
 /**
  * Runtime packages that carry the Harness version, in lookup order.
  *
@@ -105,8 +109,8 @@ export function hasModelsNamespace(version: string | undefined): boolean {
 /** Read a candidate manifest, ignoring every package other than the expected runtime package. */
 async function readHarnessManifestVersion(manifestPath: string, packageName: string): Promise<string | undefined> {
   try {
-    const manifest = JSON.parse(await readFile(manifestPath, 'utf8')) as Record<string, unknown>
-    if (manifest.name !== packageName) return undefined
+    const manifest: unknown = JSON.parse(await readFile(manifestPath, 'utf8'))
+    if (!isRecord(manifest) || manifest.name !== packageName) return undefined
     return normalizeHarnessVersion(manifest.version)
   } catch {
     // Missing or malformed manifests simply mean this candidate does not hold the Harness package.

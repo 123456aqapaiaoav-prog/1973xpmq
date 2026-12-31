@@ -124,7 +124,11 @@ function buildWorkspaceHandlers(context: ClientControlContext): readonly Control
       const remote = context.activeRemote()
       if (remote === undefined) throw new ClientModeError('TRANSPORT_CLOSED', 'Connect to a Remote Host first.')
       context.preview ??= new LoopbackPreview(remote.client)
-      return context.preview.open(record(payload).port as number)
+      const port = record(payload).port
+      if (typeof port !== 'number' || !Number.isInteger(port) || port <= 0 || port > 65535) {
+        throw new ClientModeError('INVALID_MESSAGE', 'The preview port is invalid.')
+      }
+      return context.preview.open(port)
     }],
     ['directory.list', (payload, signal) => {
       const value = record(payload)

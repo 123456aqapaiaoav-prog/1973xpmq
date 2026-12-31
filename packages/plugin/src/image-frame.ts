@@ -12,8 +12,12 @@ export interface EncodedImageFramePart<T extends CodexAppFrameData> {
   readonly encoded: EncodedRemoteMessage
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
 function record(value: unknown): Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value) ? value as Record<string, unknown> : {}
+  return isRecord(value) ? value : {}
 }
 
 function imageLength(value: unknown, raw = false): number {

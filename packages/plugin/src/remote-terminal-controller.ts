@@ -5,6 +5,10 @@ import { RpcError } from './safe-error.js'
 import type { TypertRpcResult } from './typert-gateway-contract.js'
 import { discoverTerminalShells, type RemoteTerminalProcess, type RemoteTerminalSpawner, type TerminalShell } from './remote-terminal-provider.js'
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
 const MAX_INPUT_BYTES = 64 * 1024
 const MAX_COLS = 240
 const MAX_ROWS = 100
@@ -592,7 +596,7 @@ export class RemoteTerminalController {
   }
 
   private async create(sessionId: string, cwd: string, args: Record<string, unknown>, signal: AbortSignal): Promise<Frame> {
-    const request = typeof args.request === 'object' && args.request !== null ? args.request as Record<string, unknown> : {}
+    const request = isRecord(args.request) ? args.request : {}
     const id = identifier(request.id), key = `${sessionId}/${id}`
     const existing = this.shared.terminals.get(key)
     if (existing) {

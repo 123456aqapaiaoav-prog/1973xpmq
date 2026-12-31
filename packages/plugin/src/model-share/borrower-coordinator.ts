@@ -61,7 +61,7 @@ export class BorrowerCoordinator {
       void this.sync(true)
     })
     this.timer = setInterval(() => { void this.sync() }, MODEL_SHARE_SYNC_RETRY_MS)
-    ;(this.timer as unknown as { unref?: () => void }).unref?.()
+    if (typeof this.timer === 'object' && this.timer !== null && 'unref' in this.timer && typeof this.timer.unref === 'function') this.timer.unref()
     void this.sync()
   }
 

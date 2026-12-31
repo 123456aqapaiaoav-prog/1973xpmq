@@ -7,8 +7,12 @@ export interface MessageFileAttachment {
   bytes: number
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
 function record(value: unknown): Record<string, unknown> | undefined {
-  return typeof value === 'object' && value !== null ? value as Record<string, unknown> : undefined
+  return isRecord(value) ? value : undefined
 }
 
 export function messageFileAttachment(block: unknown): MessageFileAttachment | undefined {

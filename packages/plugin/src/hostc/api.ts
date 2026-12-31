@@ -24,8 +24,8 @@ export const PROTOCOL_HEADERS = { [PROTOCOL_HEADER]: String(PROTOCOL_VERSION) };
 export function errorFromResponse(status: number, text: string): TunnelError {
 	let message = text;
 	try {
-		const body = JSON.parse(text) as { error?: unknown };
-		if (typeof body.error === "string") {
+		const body: unknown = JSON.parse(text);
+		if (typeof body === "object" && body !== null && "error" in body && typeof body.error === "string") {
 			message = body.error;
 		}
 	} catch {

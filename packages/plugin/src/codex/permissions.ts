@@ -16,8 +16,10 @@ export function codexPermissionPresetFromResponse(value: unknown): CodexPermissi
   return undefined
 }
 
-function record(value: unknown): Record<string, unknown> {
+function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : {}
+}
+
+function record(value: unknown): Record<string, unknown> {
+  return isRecord(value) ? value : {}
 }

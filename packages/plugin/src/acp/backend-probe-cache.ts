@@ -46,7 +46,8 @@ export function computeBackendProbeFingerprint(input: BackendProbeFingerprintInp
 }
 
 function emptyEntries(): Record<string, CachedNegativeProbeEntry> {
-  return Object.create(null) as Record<string, CachedNegativeProbeEntry>
+  const entries: Record<string, CachedNegativeProbeEntry> = Object.create(null)
+  return entries
 }
 
 function createEmptyCache(): PersistedBackendProbeCacheShape {
@@ -97,7 +98,8 @@ export class BackendProbeCache {
     }
     try {
       const raw = await readFile(this.filePath, 'utf8')
-      this.data = normalizeCache(JSON.parse(raw) as unknown)
+      const parsed: unknown = JSON.parse(raw)
+      this.data = normalizeCache(parsed)
     } catch {
       this.data = createEmptyCache()
     }

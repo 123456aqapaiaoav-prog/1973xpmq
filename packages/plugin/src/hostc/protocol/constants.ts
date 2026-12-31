@@ -100,11 +100,10 @@ export function isCreateTunnelResponse(value: unknown): value is CreateTunnelRes
 	if (typeof value !== "object" || value === null) {
 		return false;
 	}
-	const record = value as Record<string, unknown>;
 	return (
-		typeof record.id === "string" &&
-		typeof record.url === "string" &&
-		typeof record.connectUrl === "string" &&
-		typeof record.token === "string"
+		"id" in value && typeof value.id === "string" &&
+		"url" in value && typeof value.url === "string" &&
+		"connectUrl" in value && typeof value.connectUrl === "string" &&
+		"token" in value && typeof value.token === "string"
 	);
 }

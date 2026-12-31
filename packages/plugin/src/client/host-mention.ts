@@ -52,9 +52,13 @@ export interface InstallRemoteHostMentionOptions {
 
 const DEFAULT_RETRY_DELAYS_MS = [1_000, 2_000, 5_000, 10_000, 30_000] as const
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
 function isUnsupportedSettingsEndpointError(reason: unknown): boolean {
   if (typeof reason !== 'object' || reason === null || !('code' in reason)) return false
-  const code = (reason as { code?: unknown }).code
+  const code = reason.code
   return code === 'METHOD_NOT_FOUND' || code === 'METHOD_NOT_ALLOWED' || code === 'FEATURE_NOT_SUPPORTED'
 }
 
@@ -108,7 +112,11 @@ function createSource(
     onPick: pick => {
       // Use the selected candidate's identity, never the name-keyed UI
       // cache: multiple Hosts can have the same display name.
-      const host = JSON.parse(pick.candidate.value) as { deviceId: string; label: string }
+      const parsed: unknown = JSON.parse(pick.candidate.value)
+      if (!isRecord(parsed) || typeof parsed.deviceId !== 'string' || typeof parsed.label !== 'string') {
+        throw new Error('Invalid host mention candidate.')
+      }
+      const host = { deviceId: parsed.deviceId, label: parsed.label }
       return { text: formatRemoteHostMention(host.label, host.deviceId) }
     },
   }

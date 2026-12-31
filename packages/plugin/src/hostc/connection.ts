@@ -144,7 +144,7 @@ export class Connection {
 				Array.isArray(data) ? Buffer.concat(data) : data instanceof ArrayBuffer ? new Uint8Array(data) : data,
 			);
 		} catch (error) {
-			this.close(CLOSE_PROTOCOL_ERROR, (error as Error).message);
+			this.close(CLOSE_PROTOCOL_ERROR, error instanceof Error ? error.message : String(error));
 			return;
 		}
 		try {

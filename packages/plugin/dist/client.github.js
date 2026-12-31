@@ -4460,6 +4460,9 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
 
   // packages/plugin/src/client/host-mention.ts
   var DEFAULT_RETRY_DELAYS_MS = [1e3, 2e3, 5e3, 1e4, 3e4];
+  function isRecord(value) {
+    return typeof value == "object" && value !== null && !Array.isArray(value);
+  }
   function isUnsupportedSettingsEndpointError(reason) {
     if (typeof reason != "object" || reason === null || !("code" in reason)) return !1;
     let code = reason.code;
@@ -4502,7 +4505,10 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
         }));
       },
       onPick: (pick) => {
-        let host = JSON.parse(pick.candidate.value);
+        let parsed = JSON.parse(pick.candidate.value);
+        if (!isRecord(parsed) || typeof parsed.deviceId != "string" || typeof parsed.label != "string")
+          throw new Error2("Invalid host mention candidate.");
+        let host = { deviceId: parsed.deviceId, label: parsed.label };
         return { text: formatRemoteHostMention(host.label, host.deviceId) };
       }
     };
@@ -10873,10 +10879,10 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
           httpStatus: response.status
         });
       let envelope = await response.json();
-      if (!isRecord(envelope) || envelope.type !== "server-response" || envelope.rpcId !== rpcId || !isRecord(envelope.result))
+      if (!isRecord2(envelope) || envelope.type !== "server-response" || envelope.rpcId !== rpcId || !isRecord2(envelope.result))
         throw new PluginRouteFailure("remote-plugin/control-invalid", "The local Remote control response is invalid. Reload the Remote plugin.");
       if (envelope.result.ok !== !0) {
-        let error = isRecord(envelope.result.error) ? envelope.result.error : void 0, code = (isRecord(error?.details) ? error.details : void 0)?.remoteCode ?? error?.code;
+        let error = isRecord2(envelope.result.error) ? envelope.result.error : void 0, code = (isRecord2(error?.details) ? error.details : void 0)?.remoteCode ?? error?.code;
         throw code === "FEATURE_NOT_SUPPORTED" || code === "METHOD_NOT_FOUND" ? new PluginRouteFailure("remote-plugin/host-unsupported", "The selected Host does not support plugin route forwarding. Update and reload Remote on the Host, then reconnect.") : code === "REMOTE_NOT_CONNECTED" || code === "TRANSPORT_CLOSED" ? new PluginRouteFailure("remote-plugin/disconnected", "The Remote Host is disconnected. Reconnect to load DS Bot.") : code === "INVALID_MESSAGE" ? new PluginRouteFailure("remote-plugin/operation-not-allowed", "This DS Bot operation is not allowed over Remote. Use the Host locally.") : new PluginRouteFailure("remote-plugin/control-rejected", "The Remote plugin route request was rejected by the control channel.");
       }
       return envelope.result.value;
@@ -10908,11 +10914,11 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
             errorName: sanitizeErrorName(error)
           }) : error);
         }
-        if (lifetime.throwIfAborted(), !isRecord(status)) throw new PluginRouteFailure("remote-plugin/authority-unavailable", "The Remote plugin route authority is unavailable.");
+        if (lifetime.throwIfAborted(), !isRecord2(status)) throw new PluginRouteFailure("remote-plugin/authority-unavailable", "The Remote plugin route authority is unavailable.");
         if (status.mode === "local") return original(input, init);
         if (status.mode !== "remote") throw new PluginRouteFailure("remote-plugin/authority-unavailable", "The Remote plugin route authority is unavailable.");
         if (status.connected !== !0) throw new PluginRouteFailure("remote-plugin/disconnected", "The Remote Host is disconnected. Reconnect to load DS Bot.");
-        if (!isRecord(status.remoteFeatures) || status.remoteFeatures.pluginRoute !== !0) throw new PluginRouteFailure("remote-plugin/host-unsupported", "The selected Host does not support plugin route forwarding. Update and reload Remote on the Host, then reconnect.");
+        if (!isRecord2(status.remoteFeatures) || status.remoteFeatures.pluginRoute !== !0) throw new PluginRouteFailure("remote-plugin/host-unsupported", "The selected Host does not support plugin route forwarding. Update and reload Remote on the Host, then reconnect.");
         if (status.backend !== void 0 && status.backend !== "harness") throw new PluginRouteFailure("remote-plugin/backend-unsupported", "DS Bot requires the Remote Harness catalog. Select a Harness workspace on this Host.");
         if (!bot && (requestUrl.search || requestUrl.hash || typeof status.connectedTargetDeviceId != "string"))
           return new Response(null, { status: 400 });
@@ -10922,14 +10928,14 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
             errorName: sanitizeErrorName(error)
           });
         });
-        if (!isRecord(body))
+        if (!isRecord2(body))
           throw new PluginRouteFailure("remote-plugin/route-request-invalid", "The plugin route body must be a JSON object.", { stage: "request-body" });
         let result = await control("plugin.route", bot ? { route: "api/bot", body } : {
           route: "plugin.http",
           targetDeviceId: status.connectedTargetDeviceId,
           body: { packageName, endpoint: key, ...verb === "POST" ? { payload: body } : {} }
         }, lifetime);
-        if (!isRecord(result) || !Number.isInteger(result.status) || result.status < 200 || result.status > 599)
+        if (!isRecord2(result) || !Number.isInteger(result.status) || result.status < 200 || result.status > 599)
           throw new PluginRouteFailure("remote-plugin/route-response-invalid", "The plugin route response is invalid.", { stage: "response-structure" });
         let statusCode = result.status;
         if (!bot)
@@ -10975,7 +10981,7 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
   }
   function createPluginRouteCatalogGuard(readSessions) {
     return async (_status, body, json, signal) => {
-      if (!isRecord(json) || json.ok !== !0 || !isRecord(json.value)) return;
+      if (!isRecord2(json) || json.ok !== !0 || !isRecord2(json.value)) return;
       let required = botSessionIds(body.endpoint, json.value);
       if (required.size === 0) return;
       let sessions = await readSessions(), containsSessions = () => {
@@ -11005,16 +11011,16 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
         input.forEach(add);
       }
     }, bot = (input) => {
-      if (!isRecord(input)) throw new Error2("Invalid Bot catalog entry.");
+      if (!isRecord2(input)) throw new Error2("Invalid Bot catalog entry.");
       add(input.id), add(input.sessionId), addArray(input.parts), Array.isArray(input.segments) && input.segments.forEach((segment) => {
-        if (!isRecord(segment)) throw new Error2("Invalid Bot Session segment.");
+        if (!isRecord2(segment)) throw new Error2("Invalid Bot Session segment.");
         add(segment.sessionId);
       });
     }, room = (input) => {
-      if (!isRecord(input)) throw new Error2("Invalid Bot room entry.");
-      add(input.id), add(input.sessionId), addArray(input.ownParts), addArray(input.parts), isRecord(input.sessions) && Object.values(input.sessions).forEach(add);
+      if (!isRecord2(input)) throw new Error2("Invalid Bot room entry.");
+      add(input.id), add(input.sessionId), addArray(input.ownParts), addArray(input.parts), isRecord2(input.sessions) && Object.values(input.sessions).forEach(add);
     }, agent = (input) => {
-      if (!isRecord(input)) throw new Error2("Invalid Bot agent entry.");
+      if (!isRecord2(input)) throw new Error2("Invalid Bot agent entry.");
       addArray(input.sessions);
     }, roster = () => {
       for (let [key, visit] of [["bots", bot], ["rooms", room], ["agents", agent]])
@@ -11065,7 +11071,7 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
       signal.addEventListener("abort", onAbort, { once: !0 }), signal.aborted && onAbort(), pending.then(resolve, reject).finally(() => signal.removeEventListener("abort", onAbort));
     });
   }
-  function isRecord(value) {
+  function isRecord2(value) {
     return typeof value == "object" && value !== null && !Array.isArray(value);
   }
 
@@ -11170,8 +11176,11 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
   // packages/plugin/src/message-file-attachment.ts
   init_page_globals();
   var PREFIX = ".dsh-remote-message-file/", attachmentIdPattern = /^sha256:[a-f0-9]{64}$/;
+  function isRecord3(value) {
+    return typeof value == "object" && value !== null && !Array.isArray(value);
+  }
   function record(value) {
-    return typeof value == "object" && value !== null ? value : void 0;
+    return isRecord3(value) ? value : void 0;
   }
   function messageFileAttachment(block) {
     let value = record(block), ref = value?.type === "file" ? record(value.attachment) : void 0;
