@@ -32,6 +32,12 @@ import { createBotStyles } from './styles'
 
 export type BotPerform = (operation: BotOperation, payload?: BotObject) => Promise<{ ok: boolean; value?: unknown }>
 
+function hasReviewPermission(state: BotState): boolean {
+  const options = object(state.permissions).options
+  return Array.isArray(options)
+    && options.some(raw => (typeof raw === 'string' ? raw : text(object(raw).id)) === 'review')
+}
+
 function groupBotModels(models: BotObject[]): { provider: string; label: string; items: BotObject[] }[] {
   const groups = new Map<string, BotObject[]>()
   for (const model of models) {
@@ -347,7 +353,7 @@ export function BotEditor({ kind, bot, room, state, client, busy, error, perform
     void client.call('efforts', { ref: model }, control.signal).then(value => {
       if (!control.signal.aborted) {
         const obj = object(value)
-        setEfforts(objects(obj.efforts).length > 0 ? objects(obj.efforts) : (Array.isArray(obj.efforts) ? obj.efforts as unknown[] : []).filter(item => typeof item === 'string').map(id => ({ id })))
+        setEfforts(objects(obj.efforts).length > 0 ? objects(obj.efforts) : (Array.isArray(obj.efforts) ? obj.efforts : []).filter(item => typeof item === 'string').map(id => ({ id })))
         setDefaultEffort(text(obj.defaultEffort) || undefined)
       }
     }).catch(() => {})
@@ -614,11 +620,8 @@ export function BotEditor({ kind, bot, room, state, client, busy, error, perform
               {([
                 ['read-only', s.bots.permReadOnly],
                 ['workspace-write', s.bots.permWorkspace],
-                ...((permission === 'review' || (
-                  Array.isArray(object(state.permissions).options)
-                  && (object(state.permissions).options as unknown[]).some(raw =>
-                    (typeof raw === 'string' ? raw : text(object(raw).id)) === 'review')
-                )) ? [['review', s.dsBotSettings.permReview] as const] : []),
+                ...((permission === 'review' || hasReviewPermission(state))
+                  ? [['review', s.dsBotSettings.permReview] as const] : []),
                 ['danger-full-access', s.bots.permFullAccess],
               ] as const).map(([val, label]) => (
                 <BotChoice key={val} label={label} checked={permission === val} disabled={busy} onPress={() => setPermission(val)} />

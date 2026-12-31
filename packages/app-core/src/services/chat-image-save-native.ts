@@ -5,13 +5,23 @@ import { randomUUID } from 'expo-crypto'
 import { createChatImageSaver, type ChatImageSaveDeps } from './chat-image-save'
 import { exportIosFile } from './ios-file-export'
 
+interface DownloadsNativeModule {
+  supported: boolean
+  prepare(source: string, name: string): Promise<string>
+  finish(uri: string, publish: boolean): Promise<void>
+}
+
+function isDownloadsNativeModule(value: unknown): value is DownloadsNativeModule {
+  return typeof value === 'object' && value !== null
+    && 'supported' in value && typeof value.supported === 'boolean'
+    && 'prepare' in value && typeof value.prepare === 'function'
+    && 'finish' in value && typeof value.finish === 'function'
+}
+
 /** Platform defaults for `createChatImageSaver`; see workspace-file-viewer for the same pipeline. */
 export function createDefaultChatImageSaver() {
-  const downloads = (RN.Platform.OS === 'android' ? RN.NativeModules.DshRemoteDownloads : undefined) as {
-    supported: boolean
-    prepare(source: string, name: string): Promise<string>
-    finish(uri: string, publish: boolean): Promise<void>
-  } | undefined
+  const nativeDownloads: unknown = RN.Platform.OS === 'android' ? RN.NativeModules.DshRemoteDownloads : undefined
+  const downloads = isDownloadsNativeModule(nativeDownloads) ? nativeDownloads : undefined
   const deps: ChatImageSaveDeps = {
     platform: RN.Platform.OS,
     downloads,

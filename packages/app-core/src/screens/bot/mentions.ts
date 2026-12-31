@@ -11,7 +11,9 @@ export function botMentionTarget(href: string, bots: BotEntry[]): string | undef
   } catch { return undefined }
 }
 
-export interface MentionSpan { start: number; end: number; bot: BotEntry; kind?: 'bot' | 'all' }
+export type MentionSpan =
+  | { start: number; end: number; bot: BotEntry; kind?: 'bot' }
+  | { start: number; end: number; bot: { id: 'all'; name: string }; kind: 'all' }
 
 const ALL_MENTION_ALIASES = ['everyone', '所有人', 'all', '全体']
 
@@ -43,7 +45,7 @@ export function botMentionSpans(text: string, bots: BotEntry[], selfId?: string)
     if (!alias) continue
     const end = at + 1 + alias.length
     const matchedLabel = text.slice(at + 1, end)
-    spans.push({ start: at, end, bot: { id: 'all', name: matchedLabel } as BotEntry, kind: 'all' })
+    spans.push({ start: at, end, bot: { id: 'all', name: matchedLabel }, kind: 'all' })
     at = end - 1
   }
   return spans

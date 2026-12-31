@@ -43,6 +43,12 @@ import {
 } from './profile-data'
 import type { ProfileStyles } from './profile-page'
 import { folderBasename, formatScheduleSummary } from './panel-utils'
+
+function hasReviewPermission(state: BotState): boolean {
+  const options = object(state.permissions).options
+  return Array.isArray(options)
+    && options.some(raw => (typeof raw === 'string' ? raw : text(object(raw).id)) === 'review')
+}
 import type { ProfileSubPage, ProfileTopTab } from './use-bot-profile-controller'
 
 type PerformFn = (operation: BotOperation, payload?: BotObject) => Promise<{ ok: boolean; value?: unknown }>
@@ -237,11 +243,8 @@ export function BotDetailSections({
             [
               ['read-only', s.bots.permReadOnly, false],
               ['workspace-write', s.bots.permWorkspace, false],
-              ...((currentPerm === 'review' || (
-                Array.isArray(object(state.permissions).options)
-                && (object(state.permissions).options as unknown[]).some(raw =>
-                  (typeof raw === 'string' ? raw : text(object(raw).id)) === 'review')
-              )) ? [['review', s.dsBotSettings.permReview, false] as const] : []),
+              ...((currentPerm === 'review' || hasReviewPermission(state))
+                ? [['review', s.dsBotSettings.permReview, false] as const] : []),
               ['danger-full-access', s.bots.permFullAccess, true],
             ] as const
           ).map(([val, label, danger]) => {

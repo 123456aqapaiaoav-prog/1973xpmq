@@ -26,14 +26,10 @@ const RAIL_WIDTH = 92
 const THUMB_ITEM_HEIGHT = 112
 const THUMB_PREFETCH_MARGIN = 3
 
-interface RendererMessage {
-  type?: string
-  id?: string
-  index?: number
-  page?: number
-  pages?: number
-  dataUrl?: string
-  code?: string
+type RendererMessage = Record<string, unknown>
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 interface Transfer {
@@ -201,8 +197,12 @@ export function PdfPreview({
 
   const onMessage = (event: WebViewMessageEvent) => {
     let message: RendererMessage
-    try { message = JSON.parse(event.nativeEvent.data) as RendererMessage } catch { return }
-    if (terminal.current || typeof message !== 'object' || message === null) return
+    try {
+      const parsed: unknown = JSON.parse(event.nativeEvent.data)
+      if (!isRecord(parsed)) return
+      message = parsed
+    } catch { return }
+    if (terminal.current) return
     if (message.type === 'ready') {
       if (terminal.current || transfer.current !== undefined) return
       setReady(true)

@@ -506,9 +506,8 @@ export function DsBotCapabilitiesSubpage({
             { id: 'review', label: s.dsBotSettings.permReview, desc: s.dsBotSettings.permReviewDetail },
             { id: 'danger-full-access', label: s.dsBotSettings.permFullAccess, desc: s.dsBotSettings.permFullAccessDetail },
           ]
-          const remoteOpts = Array.isArray(object(effectiveState.permissions).options)
-            ? (object(effectiveState.permissions).options as unknown[])
-            : []
+          const permissionOptions = object(effectiveState.permissions).options
+          const remoteOpts = Array.isArray(permissionOptions) ? permissionOptions : []
           const optionList: { id: string; label: string; desc: string }[] = remoteOpts.length > 0
             ? remoteOpts
                 .map(raw => {

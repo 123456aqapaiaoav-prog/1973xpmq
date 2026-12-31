@@ -30,7 +30,7 @@ export function BotChart({ node, scope }: { node: BotObject; scope: Scope }) {
   const { colors, scheme, highContrast } = useTheme()
   const [table, setTable] = useState(false)
   const [selectedIndex, setSelectedIndex] = useState<number | undefined>(undefined)
-  const categories = (node.categories as unknown[]).map(asText)
+  const categories = (Array.isArray(node.categories) ? node.categories : []).map(asText)
   const series = objects(node.series).map(entry => {
     const rawValues = Array.isArray(entry.values) ? entry.values : Array.isArray(entry.data) ? entry.data : []
     return {

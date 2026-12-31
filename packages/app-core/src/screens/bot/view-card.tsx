@@ -17,6 +17,16 @@ import { BotChart } from './view-chart'
 
 type Reply = (action: string, values: BotObject) => void
 
+function tableRows(node: BotObject): unknown[][] {
+  const rows = node.rows
+  if (!Array.isArray(rows)) return []
+  const result: unknown[][] = []
+  for (const row of rows) {
+    if (Array.isArray(row)) result.push(row)
+  }
+  return result
+}
+
 /** Native components and a bounded expression interpreter; HTML never executes. */
 export function BotViewCard({ pending, busy, reply, dismiss }: { pending: BotObject; busy: boolean; reply: Reply; dismiss?: () => void }) {
   const styles = useThemedStyles(createBotStyles)
@@ -119,7 +129,7 @@ function ViewNode(props: NodeProps) {
     }
     case 'table': return <ScrollView horizontal><View>
       <View style={styles.tableRow}>{objects(node.columns).map((column, i) => <Text key={i} style={styles.cell}>{text(column.label) || text(column.key)}</Text>)}</View>
-      {(node.rows as unknown[][]).map((row, i) => <View key={i} style={styles.tableRow}>{row.map((cell, j) => <Text selectable selectionColor={colors.outlineWidth > 0 ? colors.selectionBg : undefined} key={j} style={styles.cell}>{display(cell)}</Text>)}</View>)}
+      {tableRows(node).map((row, i) => <View key={i} style={styles.tableRow}>{row.map((cell, j) => <Text selectable selectionColor={colors.outlineWidth > 0 ? colors.selectionBg : undefined} key={j} style={styles.cell}>{display(cell)}</Text>)}</View>)}
     </View></ScrollView>
     case 'chart': return <BotChart node={node} scope={scope} />
     case 'sources': return <View style={styles.section}>{objects(node.items).map((item, i) => <View key={i}><Text style={styles.body}>{text(item.label)}</Text><NativeMarkdown text={`<${text(item.url)}>`} /></View>)}</View>

@@ -41,13 +41,10 @@ interface Entry {
   state: MermaidRenderState
 }
 
-interface RendererMessage {
-  type?: unknown
-  id?: unknown
-  width?: unknown
-  height?: unknown
-  svg?: unknown
-  inline?: unknown
+type RendererMessage = Record<string, unknown>
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 const PENDING: MermaidRenderState = { status: 'pending' }
@@ -130,8 +127,11 @@ class MermaidRenderQueue {
 
   onMessage(data: string) {
     let message: RendererMessage
-    try { message = JSON.parse(data) as RendererMessage } catch { return }
-    if (typeof message !== 'object' || message === null) return
+    try {
+      const parsed: unknown = JSON.parse(data)
+      if (!isRecord(parsed)) return
+      message = parsed
+    } catch { return }
     if (message.type === 'ready') {
       if (this.readyTimer !== undefined) clearTimeout(this.readyTimer)
       this.readyTimer = undefined
