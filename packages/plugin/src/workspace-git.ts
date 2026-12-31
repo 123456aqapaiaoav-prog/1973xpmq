@@ -25,6 +25,10 @@ import { RpcError, workspaceFileFailure } from './safe-error.js'
 import type { ResolvedTurnDiffRepo, WorkspaceTurnDiffStore } from './workspace-turn-diff.js'
 
 export const EMPTY_TREE_SHA = '4b825dc642cb6eb9a060e54bf8d69288fbee4904'
+
+function errnoCode(error: unknown): unknown {
+  return error !== null && typeof error === 'object' && 'code' in error ? error.code : undefined
+}
 const ROOT_CACHE_TTL_MS = 5_000
 const ROOT_CACHE_MAX_ENTRIES = 64
 const MAX_STDERR_BYTES = 16 * 1024
@@ -1370,7 +1374,7 @@ export async function validateTargetPath(canonicalRoot: string, relPath: string)
     try {
       dirInfo = await lstat(current)
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      if (errnoCode(error) === 'ENOENT') {
         return { exists: false, isFile: false, absolutePath: join(canonicalRoot, ...segments) }
       }
       throw workspaceFileFailure('WORKSPACE_PATH_DENIED', 'The requested workspace path is unavailable.', 'io')
@@ -1392,7 +1396,7 @@ export async function validateTargetPath(canonicalRoot: string, relPath: string)
   try {
     targetInfo = await lstat(target)
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+    if (errnoCode(error) === 'ENOENT') {
       return { exists: false, isFile: false, absolutePath: target }
     }
     throw workspaceFileFailure('WORKSPACE_PATH_DENIED', 'The requested workspace path is unavailable.', 'io')
@@ -1644,7 +1648,7 @@ async function synthesizeUntrackedFileDiff(
   try {
     handle = await open(absolutePath, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0))
   } catch (error) {
-    const code = (error as NodeJS.ErrnoException).code
+    const code = errnoCode(error)
     if (code === 'ELOOP') {
       throw workspaceFileFailure('WORKSPACE_PATH_DENIED', 'Symbolic links are not supported.', 'symlink')
     }

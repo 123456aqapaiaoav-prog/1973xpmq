@@ -8,6 +8,12 @@ import { CREDENTIALS_LOCK_DIRECTORY_MESSAGE, CREDENTIALS_LOCK_UNSUPPORTED_MESSAG
 import type { SecretStore } from './secret-store.js'
 import { getDefaultSecretStore } from './secret-store-provider.js'
 
+function errnoCode(error: unknown): string | undefined {
+  return error !== null && typeof error === 'object' && 'code' in error && typeof error.code === 'string'
+    ? error.code
+    : undefined
+}
+
 const storedCredentialSchema = z.object({
   schemaVersion: z.literal(1),
   serverUrl: z.string().url(),
@@ -303,7 +309,7 @@ export class ServerCredentialStore {
     try {
       await lstat(this.path)
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return
+      if (errnoCode(error) === 'ENOENT') return
       throw error
     }
     throw new AuthorizationChangedError()
@@ -589,7 +595,7 @@ async function replacePrivateFile(temporary: string, path: string): Promise<void
       await rename(temporary, path)
       return
     } catch (error) {
-      const code = (error as NodeJS.ErrnoException | undefined)?.code
+      const code = errnoCode(error)
       if (!['EPERM', 'EACCES', 'EBUSY', 'EEXIST'].includes(code ?? '')) throw error
       lastError = error
       await new Promise(resolve => setTimeout(resolve, 25 * 2 ** attempt))
@@ -623,7 +629,7 @@ export async function atomicWritePrivate(path: string, contents: string): Promis
       await directory.sync()
     } catch (error) {
       // Some filesystems support file fsync but reject it on directories.
-      if (!['EINVAL', 'ENOTSUP', 'EOPNOTSUPP', 'EPERM', 'EACCES'].includes((error as NodeJS.ErrnoException).code ?? '')) throw error
+      if (!['EINVAL', 'ENOTSUP', 'EOPNOTSUPP', 'EPERM', 'EACCES'].includes(errnoCode(error) ?? '')) throw error
     } finally {
       await directory.close()
     }
@@ -658,7 +664,8 @@ export async function readPrivateJson(path: string): Promise<unknown | undefined
     if (process.platform !== 'win32' && ((await file.stat()).mode & 0o077) !== 0) {
       throw new ServerCredentialsInvalidError('server credentials permissions must be 0600')
     }
-    return JSON.parse(await file.readFile('utf8')) as unknown
+    const parsed: unknown = JSON.parse(await file.readFile('utf8'))
+    return parsed
   } finally {
     await file.close()
   }

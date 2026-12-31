@@ -8,7 +8,11 @@ import { ServerApiError, type FetchImplementation } from './server-api.js';
 import type { HostIdentity } from './identity-store.js';
 import { pairingCreatedSchema, pairingStatusSchema, savedPairingSchema, type PairingCredentials, type PairingAuthorization, type HostPairingView } from './pairing-contract.js';
 import { uuidV7 } from './ids.js';
-const root = '/api/v1/device-pairing/sessions';
+const root = '/api/v1/device-pairing/sessions'
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === 'object' && value !== null && !Array.isArray(value)
+};
 type Saved = z.infer<typeof savedPairingSchema> & { generation?: string };
 const active = new Set(['created', 'claimed', 'approved']);
 function rawKey(text: string): Buffer {
@@ -55,8 +59,9 @@ export class HostPairing {
                 if (status.localSaved || active.has(status.state)) return status;
             }
             const generation = await this.store.authorizationGeneration();
-            const discovery = await this.request('/api/v1/auth/oauth/providers', undefined, undefined, 'GET') as { capabilities?: { devicePairingQr?: unknown } };
-            const compactQr = discovery.capabilities?.devicePairingQr === 'fragment-ticket-v1';
+            const discovery: unknown = await this.request('/api/v1/auth/oauth/providers', undefined, undefined, 'GET');
+            const capabilities = isRecord(discovery) && isRecord(discovery.capabilities) ? discovery.capabilities : undefined;
+            const compactQr = capabilities?.devicePairingQr === 'fragment-ticket-v1';
             const session = pairingCreatedSchema.parse(await this.request(root, JSON.stringify({ v: 1, device: this.descriptor })));
             this.assertHost(session.host);
             if (session.expiresAt <= Date.now() || session.expiresAt > Date.now() + 240000)
@@ -194,13 +199,10 @@ export class HostPairing {
             const text = await response.text();
             if (text.length > 32768)
                 throw new Error('oversized response');
-            const value = JSON.parse(text) as {
-                error?: {
-                    code?: string;
-                };
-            };
+            const value: unknown = JSON.parse(text);
+            const error = isRecord(value) && isRecord(value.error) ? value.error : undefined;
             if (!response.ok) {
-                const code = value.error?.code;
+                const code = error?.code;
                 throw new ServerApiError(typeof code === 'string' && /^[A-Z_]{1,80}$/.test(code) ? code : 'PAIRING_REQUEST_FAILED', 'Pairing failed; recover the original submission if sent.', response.status >= 500 || response.status === 429, response.status);
             }
             return value;

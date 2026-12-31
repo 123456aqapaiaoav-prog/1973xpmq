@@ -47,6 +47,10 @@ export function qualifiedModelId(hostId: string, routeId: string): string {
   return `${hostId}${ROUTE_SEPARATOR}${routeId}`
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
 interface ModelSourceRecord {
   kind: 'model'
   provider: string
@@ -59,16 +63,21 @@ function asAssistantModelSource(message: unknown): {
   message: Record<string, unknown>
   source: ModelSourceRecord
 } | undefined {
-  if (message === null || typeof message !== 'object') return undefined
-  const record = message as Record<string, unknown>
+  if (!isRecord(message)) return undefined
+  const record = message
   if (record.role !== 'assistant') return undefined
   const source = record.source
-  if (source === null || typeof source !== 'object') return undefined
-  const src = source as Record<string, unknown>
-  if (src.kind !== 'model' || typeof src.provider !== 'string' || typeof src.model !== 'string') {
+  if (!isRecord(source)) return undefined
+  if (source.kind !== 'model' || typeof source.provider !== 'string' || typeof source.model !== 'string') {
     return undefined
   }
-  return { message: record, source: src as ModelSourceRecord }
+  const modelSource: ModelSourceRecord = {
+    ...source,
+    kind: 'model',
+    provider: source.provider,
+    model: source.model,
+  }
+  return { message: record, source: modelSource }
 }
 
 function stripReplayState(source: ModelSourceRecord): Record<string, unknown> {
