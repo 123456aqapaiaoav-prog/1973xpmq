@@ -70,12 +70,12 @@ export function isHarnessPromptStarted(frame: MuxStreamFrame): boolean {
   if (event.type !== 'assistant/chunk') return false
   const chunk = event.data.chunk
   if (typeof chunk !== 'object' || chunk === null) return false
-  const value = chunk as Record<string, unknown>
-  if (value.type === 'text-delta' || value.type === 'reasoning-delta') {
-    return typeof value.text === 'string' && value.text.length > 0
+  if (!('type' in chunk)) return false
+  if (chunk.type === 'text-delta' || chunk.type === 'reasoning-delta') {
+    return 'text' in chunk && typeof chunk.text === 'string' && chunk.text.length > 0
   }
-  return value.type === 'tool-call-delta'
-    && (typeof value.argumentsDelta !== 'string' || value.argumentsDelta.length > 0)
+  return chunk.type === 'tool-call-delta'
+    && (!('argumentsDelta' in chunk) || typeof chunk.argumentsDelta !== 'string' || chunk.argumentsDelta.length > 0)
 }
 
 export function record(value: unknown): Record<string, unknown> {

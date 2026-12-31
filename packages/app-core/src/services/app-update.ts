@@ -7,6 +7,10 @@ import { Linking, Platform } from 'react-native'
 import { Alert } from '../ui/alert'
 import { strings as zhCN } from '../locales/i18n'
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
 export const updateUrl = 'https://github.com/liguobao/ds-harness-remote/releases/latest'
 const testFlightUrl = 'https://testflight.apple.com/join/aSkJfmUJ'
 const releaseApiUrl = 'https://api.github.com/repos/liguobao/ds-harness-remote/releases/latest'
@@ -94,15 +98,14 @@ export function useUpdateCheck() {
       }
       const response = await fetch(releaseApiUrl)
       if (!response.ok) throw new Error(`HTTP ${response.status}`)
-      const release = await response.json() as {
-        tag_name?: unknown
-        assets?: Array<{ name?: unknown; browser_download_url?: unknown }>
-      }
-      const latest = String(release.tag_name ?? '').replace(/^v/i, '')
-      const apkAsset = Array.isArray(release.assets)
-        ? release.assets.find(asset => typeof asset.name === 'string' && asset.name.toLowerCase().endsWith('.apk'))
+      const release: unknown = await response.json()
+      const latest = isRecord(release) ? String(release.tag_name ?? '').replace(/^v/i, '') : ''
+      const assets = isRecord(release) && Array.isArray(release.assets) ? release.assets : []
+      const apkAsset = assets.find(asset => isRecord(asset)
+        && typeof asset.name === 'string' && asset.name.toLowerCase().endsWith('.apk'))
+      const downloadUrl = isRecord(apkAsset) && typeof apkAsset.browser_download_url === 'string'
+        ? apkAsset.browser_download_url
         : undefined
-      const downloadUrl = typeof apkAsset?.browser_download_url === 'string' ? apkAsset.browser_download_url : undefined
       if (!silent) updatePhase('idle')
       if (latest !== '' && isNewerVersion(latest, appVersion)) {
         cachedLatestVersion = latest

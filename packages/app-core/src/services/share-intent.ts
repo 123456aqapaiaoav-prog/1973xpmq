@@ -25,9 +25,17 @@ interface DshShareIntentModule {
   releaseInboundShareFiles?: (uris: string[]) => Promise<unknown>
 }
 
+function isDshShareIntentModule(value: unknown): value is DshShareIntentModule {
+  if (typeof value !== 'object' || value === null) return false
+  if ('getInitialShare' in value && typeof value.getInitialShare !== 'function') return false
+  if ('releaseInboundShareFiles' in value && typeof value.releaseInboundShareFiles !== 'function') return false
+  return true
+}
+
 function nativeModule(): DshShareIntentModule | undefined {
   if (Platform.OS !== 'android') return undefined
-  return NativeModules.DshShareIntent as DshShareIntentModule | undefined
+  const module: unknown = NativeModules.DshShareIntent
+  return isDshShareIntentModule(module) ? module : undefined
 }
 
 function coercePositiveSize(value: unknown): number | undefined {

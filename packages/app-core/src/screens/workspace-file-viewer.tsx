@@ -65,14 +65,25 @@ import { continuousRadius, elevationStyle, monoFontFamily } from '../ui/platform
 import { floatingShadow, radius, spacing, type } from '../ui/theme'
 import { useTheme } from '../ui/theme-context'
 
-const downloads = (Platform.OS === 'android' ? NativeModules.DshRemoteDownloads : undefined) as {
+interface DownloadsNativeModule {
   supported: boolean
   mimeForExtension?(extension: string): Promise<string | null>
   chooseFileViewer?(uri: string, mimeType: string, title: string): Promise<void>
   hasPriorExport?(name: string, bytes: number): Promise<boolean>
   prepare(source: string, name: string): Promise<string>
   finish(uri: string, publish: boolean): Promise<void>
-} | undefined
+}
+
+function isDownloadsNativeModule(value: unknown): value is DownloadsNativeModule {
+  return typeof value === 'object' && value !== null
+    && 'supported' in value && typeof value.supported === 'boolean'
+    && 'prepare' in value && typeof value.prepare === 'function'
+    && 'finish' in value && typeof value.finish === 'function'
+    && 'hasPriorExport' in value && typeof value.hasPriorExport === 'function'
+}
+
+const nativeDownloads: unknown = Platform.OS === 'android' ? NativeModules.DshRemoteDownloads : undefined
+const downloads = isDownloadsNativeModule(nativeDownloads) ? nativeDownloads : undefined
 
 const NOTICE_DISMISS_MS = 2500
 const OPEN_CACHE_PREFIX = 'workspace-open-'

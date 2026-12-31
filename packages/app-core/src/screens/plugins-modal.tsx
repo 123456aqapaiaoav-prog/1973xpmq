@@ -409,8 +409,12 @@ function RowCard({ row, bundleEnabled, single, busy, writable, onToggle, onSaved
 
 type Draft = Record<string, string | boolean>
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
 function initialDraft(fields: SchemaField[], value: unknown): Draft {
-  const source = typeof value === 'object' && value !== null ? value as Record<string, unknown> : {}
+  const source = isRecord(value) ? value : {}
   const draft: Draft = {}
   for (const field of fields) {
     const current = source[field.key] ?? field.defaultValue

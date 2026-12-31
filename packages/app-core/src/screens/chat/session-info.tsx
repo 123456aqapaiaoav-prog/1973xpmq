@@ -46,7 +46,9 @@ export function SessionInfo({
   const maxHeight = usePickerListMaxHeight()
   const [networkExpanded, setNetworkExpanded] = useState(false)
   const backend = workspace?.backend ?? session.backend ?? 'harness'
-  const backendLabel = (strings.workspaces as Record<string, unknown>)[backend === 'harness' ? 'dsh' : backend] as string ?? backend
+  const backendKey = backend === 'harness' ? 'dsh' : backend
+  const backendEntry = Object.entries(strings.workspaces).find(([key, value]) => key === backendKey && typeof value === 'string')
+  const backendLabel = backendEntry !== undefined && typeof backendEntry[1] === 'string' ? backendEntry[1] : backend
   const summaryMeta = [
     workspace?.title ?? strings.chat.workspaceNone,
     backendLabel,

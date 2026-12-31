@@ -5,6 +5,12 @@ import { nativeChaChaDecryptor, nativeChaChaEncryptor } from './native-chacha-po
 import type { BinarySocketSender } from './native-websocket-binary'
 import type { DeviceIdentity, RemoteDevice } from '../types'
 
+function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
+  const buffer = new ArrayBuffer(bytes.byteLength)
+  new Uint8Array(buffer).set(bytes)
+  return buffer
+}
+
 export class LanUploadUnavailable extends Error {}
 export class LanUploadSecurityError extends Error {}
 
@@ -55,7 +61,7 @@ export class LanUploadTransport implements RemoteTransport {
         this.removeAbort=()=>this.signal.removeEventListener('abort',abort)
         if(this.signal.aborted){abort();return}
         socket.onopen=()=>{
-          try { if(!this.closed) socket.send(noise.writeHandshake().buffer as ArrayBuffer) }
+          try { if(!this.closed) socket.send(toArrayBuffer(noise.writeHandshake())) }
           catch { this.fail(new LanUploadUnavailable('LAN upload connection failed')) }
         }
         socket.onerror=()=>this.fail(new LanUploadUnavailable('LAN upload socket failed'))

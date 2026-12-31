@@ -151,8 +151,8 @@ export function IntelligentUiCard({ artifact, onSendPrompt }: { artifact: UiArti
       setHeight(Math.min(maxH, Math.max(100, Math.ceil(msg.height) + 8)))
       return
     }
-    if (msg.type !== 'prompt' || !Number.isSafeInteger(msg.id) || typeof msg.text !== 'string') return
-    const id = msg.id as number
+    const id = msg.id
+    if (msg.type !== 'prompt' || typeof id !== 'number' || !Number.isSafeInteger(id) || typeof msg.text !== 'string') return
     const text = msg.text.trim()
     if (text.length === 0 || text.length > MAX_PROMPT
       || !ready.current || !scopeIsActive()) {

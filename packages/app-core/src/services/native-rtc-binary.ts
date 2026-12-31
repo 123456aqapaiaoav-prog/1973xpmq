@@ -11,11 +11,13 @@ export function createNativeRtcSender(native: NativeRtc | undefined): RtcBinaryS
   return (channel, data) => {
     // These fields belong to the pinned react-native-webrtc 124 data channel.
     // A different/native-less implementation retains its own public send method.
-    const raw = channel as { _peerConnectionId?: unknown; _reactTag?: unknown } | null
-    if (!raw || typeof raw._peerConnectionId !== 'number' || !Number.isSafeInteger(raw._peerConnectionId)
-      || raw._peerConnectionId < 0 || raw._peerConnectionId > 0x7fffffff
-      || typeof raw._reactTag !== 'string' || !raw._reactTag || raw._reactTag.length > 128) return false
-    native.send(raw._peerConnectionId, raw._reactTag, new Uint8Array(data))
+    const raw = channel !== null && typeof channel === 'object' ? channel : undefined
+    const peerId = raw !== undefined && '_peerConnectionId' in raw ? raw._peerConnectionId : undefined
+    const reactTag = raw !== undefined && '_reactTag' in raw ? raw._reactTag : undefined
+    if (typeof peerId !== 'number' || !Number.isSafeInteger(peerId)
+      || peerId < 0 || peerId > 0x7fffffff
+      || typeof reactTag !== 'string' || !reactTag || reactTag.length > 128) return false
+    native.send(peerId, reactTag, new Uint8Array(data))
     return true
   }
 }

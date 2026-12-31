@@ -77,6 +77,7 @@ function AccountMembershipRows({ active, baseUrl, identity }: { active: boolean;
 }
 
 type SettingsSection = 'general' | 'chat' | 'bots' | 'permissions' | 'connection' | 'logs' | 'account' | 'about'
+const SETTINGS_SECTIONS: readonly SettingsSection[] = ['general', 'chat', 'bots', 'permissions', 'connection', 'logs', 'account', 'about']
 type SettingsDetailSubpage = 'language' | 'activityDock' | 'quickPromptAction' | 'busySend'
 
 export function SettingsScreen({
@@ -669,7 +670,7 @@ export function SettingsScreen({
         <BlurHeaderFrame inset hasHeaderChip header={<TopBar title={zhCN.settings.title} onBack={signingOut ? undefined : onBack} />}>
           <Screen>
             <View style={styles.settingsNav}>
-              {(Object.keys(sections) as SettingsSection[]).map(id => {
+              {SETTINGS_SECTIONS.map(id => {
                 const selected = id === section
                 return (
                   <View key={id} style={[styles.settingsNavItem, selected && styles.settingsNavSelected]}>

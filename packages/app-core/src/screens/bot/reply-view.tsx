@@ -16,6 +16,10 @@ import { BotAvatar } from './avatar'
 import { botMessageClock } from './clock'
 import { createBotStyles } from './styles'
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
 function formatRelayEvent(reply: BotObject, speakerName: string): { isEvent: boolean; isError?: boolean; body: string } {
   const kind = text(reply.kind)
   if (!kind || kind === 'user') {
@@ -30,7 +34,8 @@ function formatRelayEvent(reply: BotObject, speakerName: string): { isEvent: boo
     }
   }
   if (kind === 'folder') return { isEvent: true, body: text(reply.text) }
-  const label = (s.bots.relayEvents as Record<string, string>)[kind]
+  const relayEvent = Object.entries(s.bots.relayEvents).find(([key, value]) => key === kind && typeof value === 'string')
+  const label = relayEvent !== undefined && typeof relayEvent[1] === 'string' ? relayEvent[1] : undefined
   return { isEvent: true, body: label ? `${speakerName} · ${label}` : '' }
 }
 
@@ -69,6 +74,7 @@ export function BotReplies({ rows, botOf, mentions, adminId, onDownloadPresented
         const role = reply.kind === 'user' || speakerId === '' ? ''
           : speakerId === adminId ? 'Admin' : (botOf?.(speakerId)?.role ?? '')
         const formatted = formatRelayEvent(reply, speakerName)
+        const presented: unknown[] = Array.isArray(reply.presented) ? reply.presented : []
         if (formatted.isEvent) {
           if (!formatted.body) return null
           return (
@@ -109,11 +115,11 @@ export function BotReplies({ rows, botOf, mentions, adminId, onDownloadPresented
                 <TextSelectionScopeProvider rawText={texts.join('\n\n')} getPlainText={markdownPlainText} disableAskAgent>
                   {texts.map((body, index) => (body ? <MentionBody key={index} body={body} mentions={mentions} palette={reply.kind === 'user' ? userBubblePalette : undefined} /> : null))}
                 </TextSelectionScopeProvider>
-                {Array.isArray(reply.presented) && reply.presented.length > 0 && (
+                {presented.length > 0 && (
                   <View style={localStyles.presentedList}>
-                    {(reply.presented as unknown[]).map((rawFile, fileIdx) => {
-                      if (typeof rawFile !== 'object' || rawFile === null) return null
-                      const file = rawFile as BotObject
+                    {presented.map((rawFile, fileIdx) => {
+                      if (!isRecord(rawFile)) return null
+                      const file = rawFile
                       const rawPath = text(file.path)
                       const label = text(file.name) || rawPath.split(/[\\/]/).pop() || 'file'
                       const desc = text(file.description)

@@ -208,7 +208,9 @@ export function useBotConversationPolling({
     let timer: ReturnType<typeof setTimeout> | undefined
     const tick = async () => {
       try {
-        for (const pageCursor of JSON.parse(pendingAsidePages) as unknown[]) {
+        const pageCursors: unknown = JSON.parse(pendingAsidePages)
+        if (!Array.isArray(pageCursors)) return
+        for (const pageCursor of pageCursors) {
           const value = object(await client.call('earlier', { sessionId, ...(pageCursor === null ? {} : { cursor: pageCursor }) }, control.signal))
           if (control.signal.aborted) return
           const cards = new Map(objects(value.btw).filter(card => card.botId === botId).map(card => [card.id, card]))
