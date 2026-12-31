@@ -383,11 +383,19 @@ export class AcpLiveProjection {
       return
     }
     if (follow.closed) return
-    if (kind === 'model_selection' && isRecord(update.selected)
-      && update.selected.provider === this.context.backend && typeof update.selected.model === 'string') {
-      this.context.selectedModels.set(follow.sessionId, update.selected as unknown as AcpModelSelection)
-      this.context.publishProjection(follow.sessionId, 'modelSelection', this.context.modelSelectionProjection(follow.sessionId), this.context.nextProjectionSeq(follow.sessionId))
-      return
+    if (kind === 'model_selection' && isRecord(update.selected)) {
+      const selected = update.selected
+      if (typeof selected.provider === 'string' && selected.provider === this.context.backend
+        && typeof selected.model === 'string') {
+        const modelSelection: AcpModelSelection = {
+          provider: selected.provider,
+          model: selected.model,
+          ...(typeof selected.reasoningEffort === 'string' ? { reasoningEffort: selected.reasoningEffort } : {}),
+        }
+        this.context.selectedModels.set(follow.sessionId, modelSelection)
+        this.context.publishProjection(follow.sessionId, 'modelSelection', this.context.modelSelectionProjection(follow.sessionId), this.context.nextProjectionSeq(follow.sessionId))
+        return
+      }
     }
     if (kind === 'agent_message_chunk' || kind === 'agent_message') {
       const text = extractText(update)

@@ -275,12 +275,13 @@ export class AcpVirtualHarness implements RemoteTypertGatewayTarget {
 
   async open(endpoint: string, payload: unknown, signal: AbortSignal): Promise<AsyncIterable<unknown>> {
     const args = carrierArgs(payload)
-    if (ACP_TOOL_STREAM_ENDPOINTS.some(item => item === endpoint)) {
+    const streamEndpoint = ACP_TOOL_STREAM_ENDPOINTS.find(item => item === endpoint)
+    if (streamEndpoint !== undefined) {
       const sessionId = requiredString(args.workspaceFileScopeId ?? args.agentId ?? args.sessionId, 'sessionId')
       const queue = new AsyncValueQueue(signal)
       const stream = await this.client.openStream(nativeAcpId(sessionId, this.backend), frame => {
         if (frame.frame.method === 'dsh/workspaceTool') queue.push(record(frame.frame.params).value)
-      }, () => queue.close(), signal, { backend: this.backend, endpoint: endpoint as typeof ACP_TOOL_STREAM_ENDPOINTS[number], args })
+      }, () => queue.close(), signal, { backend: this.backend, endpoint: streamEndpoint, args })
       return queue.iterate(() => { void stream.close().catch(() => undefined) })
     }
     if (endpoint === 'workspace/follow') return this.events.workspaceFollow(signal)

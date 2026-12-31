@@ -67,7 +67,8 @@ export interface ResolvedSpawnTarget<TOptions> {
 export function isPromiseLike<T>(value: T | PromiseLike<T>): value is PromiseLike<T> {
   return (typeof value === 'object' || typeof value === 'function')
     && value !== null
-    && typeof (value as PromiseLike<T>).then === 'function'
+    && 'then' in value
+    && typeof value.then === 'function'
 }
 
 /**
@@ -384,7 +385,7 @@ export function spawnCommand(
   options: SpawnOptionsWithoutStdio = {},
 ): ChildProcessWithoutNullStreams {
   const target = resolveSpawnTarget(command, args, options)
-  return spawn(target.file, target.args, target.options) as ChildProcessWithoutNullStreams
+  return spawn(target.file, target.args, target.options)
 }
 
 /** Asynchronously resolve and spawn a stdio child process without blocking the event loop on Windows `where` or shim I/O. */
@@ -399,7 +400,7 @@ export async function spawnCommandAsync(
   const resolvedHooks = signal ? { ...hooks, signal } : hooks
   const target = await resolveSpawnTargetAsync(command, args, options, resolvedHooks)
   signal?.throwIfAborted()
-  return spawn(target.file, target.args, target.options) as ChildProcessWithoutNullStreams
+  return spawn(target.file, target.args, target.options)
 }
 
 /** Execute a one-shot CLI probe safely across POSIX and Windows (`.cmd`/`.bat` aware, `windowsHide: true`). */

@@ -19,6 +19,13 @@ export interface ResolveSecretStoreOptions {
 
 let defaultSecretStore: SecretStore | undefined
 
+function isSafeStorageLike(value: unknown): value is SafeStorageLike {
+  return typeof value === 'object' && value !== null
+    && 'isEncryptionAvailable' in value && typeof value.isEncryptionAvailable === 'function'
+    && 'encryptString' in value && typeof value.encryptString === 'function'
+    && 'decryptString' in value && typeof value.decryptString === 'function'
+}
+
 /** The process-wide store selected explicitly at a Host/CLI entrypoint. */
 export function getDefaultSecretStore(): SecretStore | undefined {
   return defaultSecretStore
@@ -81,12 +88,13 @@ export function configureDefaultSecretStore(options: ResolveSecretStoreOptions =
  * Node-only build or in a client bundle.
  */
 export function loadElectronSafeStorage(): SafeStorageLike | undefined {
-  const versions = process.versions as NodeJS.ProcessVersions & { electron?: string }
-  if (typeof versions.electron !== 'string') return undefined
+  const electronVersion: unknown = Reflect.get(process.versions, 'electron')
+  if (typeof electronVersion !== 'string') return undefined
   try {
     const request = ['electron'].join('')
-    const electron = createRequire(import.meta.url)(request) as { safeStorage?: SafeStorageLike }
-    return electron.safeStorage
+    const electron: unknown = createRequire(import.meta.url)(request)
+    if (typeof electron !== 'object' || electron === null || !('safeStorage' in electron)) return undefined
+    return isSafeStorageLike(electron.safeStorage) ? electron.safeStorage : undefined
   } catch {
     return undefined
   }

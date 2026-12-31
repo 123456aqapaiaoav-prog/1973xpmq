@@ -49,13 +49,17 @@ export function encodeFrame(type: FrameType, stream: number, payload: Uint8Array
 	return bytes;
 }
 
+function isFrameType(value: unknown): value is FrameType {
+	return typeof value === "number" && Number.isInteger(value) && value >= FrameType.Open && value <= FrameType.Window;
+}
+
 export function decodeFrame(bytes: Uint8Array): Frame {
 	if (bytes.byteLength < FRAME_HEADER_BYTES) {
 		throw new ProtocolError("frame too short");
 	}
-	const type = bytes[0] as FrameType;
-	if (type < FrameType.Open || type > FrameType.Window) {
-		throw new ProtocolError(`unknown frame type ${type}`);
+	const type = bytes[0];
+	if (!isFrameType(type)) {
+		throw new ProtocolError(`unknown frame type ${String(type)}`);
 	}
 	const stream = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(1);
 	if (stream === 0) {

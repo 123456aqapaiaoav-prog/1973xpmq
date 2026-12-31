@@ -1,5 +1,5 @@
 import { RemoteClientCore } from '@ds-harness-remote/client-core'
-import { imageFrameReceiver, type CodexAppFrameData, type CodexAppStreamClosedData } from '@ds-harness-remote/protocol'
+import { imageFrameReceiver, imageFragmentSchema, type CodexAppFrameData, type CodexAppStreamClosedData } from '@ds-harness-remote/protocol'
 import type { CodexLoopbackStream, ConnectedRemote, HostAuthorizationControl } from './client-runtime-contract.js'
 import { ClientModeError, isRecord, record, waitForCodexFrames } from './client-runtime-contract.js'
 
@@ -97,19 +97,29 @@ export class ClientCodexStreams {
       this.appendCodexFrame(stream, data)
       return
     }
-    const closed = data as CodexAppStreamClosedData
-    stream.closed = typeof closed.reason === 'string' ? closed.reason : 'closed'
+    stream.closed = isRecord(data) && typeof data.reason === 'string' ? data.reason : 'closed'
     stream.wake()
   }
 
   appendCodexFrame(stream: CodexLoopbackStream, data: unknown): void {
-    if (!isRecord(data) || !isRecord(data.frame) || typeof data.frame.method !== 'string') return
+    if (!isRecord(data) || !isRecord(data.frame) || typeof data.frame.method !== 'string'
+      || typeof data.streamId !== 'string') return
+    let imageFragment: CodexAppFrameData['imageFragment']
+    if (data.imageFragment !== undefined) {
+      const parsed = imageFragmentSchema.safeParse(data.imageFragment)
+      if (!parsed.success) return
+      imageFragment = parsed.data
+    }
     let receive = this.receivers.get(stream)
     if (!receive) {
       receive = imageFrameReceiver('codex')
       this.receivers.set(stream, receive)
     }
-    const complete = receive(data as unknown as CodexAppFrameData)
+    const complete = receive({
+      streamId: data.streamId,
+      frame: { method: data.frame.method, params: data.frame.params },
+      ...(imageFragment === undefined ? {} : { imageFragment }),
+    })
     if (!complete) return
     if (stream.frames.length >= 256) {
       stream.closed = 'overflow'

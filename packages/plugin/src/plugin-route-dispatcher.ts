@@ -12,9 +12,32 @@ const READ_ONLY_BOT_ENDPOINTS = new Set([
   'room-progress', 'earlier', 'notices', 'avatar', 'avatar-library',
 ])
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+interface UploadPayload {
+  sessionId: string
+  mediaType?: string
+  name?: string
+  data: string
+}
+
+function uploadPayload(body: unknown): UploadPayload | undefined {
+  if (!isRecord(body) || !isRecord(body.payload)) return undefined
+  const payload = body.payload
+  if (typeof payload.sessionId !== 'string' || typeof payload.data !== 'string') return undefined
+  return {
+    sessionId: payload.sessionId,
+    data: payload.data,
+    ...(typeof payload.mediaType === 'string' ? { mediaType: payload.mediaType } : {}),
+    ...(typeof payload.name === 'string' ? { name: payload.name } : {}),
+  }
+}
+
 function isReadOnlyBotRoute(route: string, body: unknown): boolean {
-  if (route !== 'api/bot' || typeof body !== 'object' || body === null) return false
-  const endpoint = (body as { endpoint?: unknown }).endpoint
+  if (route !== 'api/bot' || !isRecord(body)) return false
+  const endpoint = body.endpoint
   return typeof endpoint === 'string' && READ_ONLY_BOT_ENDPOINTS.has(endpoint)
 }
 
@@ -29,8 +52,7 @@ export function createPluginRouteDispatcher(
     signal.throwIfAborted()
     const connection = readConnection()
     const handler = connection?.createSharedFetchHandler?.('/api')
-    const upload = route === 'api/session/uploadFileBinary'
-      ? (body as { payload: { sessionId: string; mediaType?: string; name?: string; data: string } }).payload : undefined
+    const upload = route === 'api/session/uploadFileBinary' ? uploadPayload(body) : undefined
     const query = upload === undefined ? '' : `?${new URLSearchParams({ sessionId: upload.sessionId, ...(upload.mediaType === undefined ? {} : { mediaType: upload.mediaType }),
       ...(upload.name === undefined ? {} : { name: upload.name }) })}`
     const contentType = upload === undefined ? 'application/json' : 'application/octet-stream'

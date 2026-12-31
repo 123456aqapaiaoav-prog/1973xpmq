@@ -22,7 +22,8 @@ export function withLocalMentions(gateway: RemoteTypertGatewayTarget, workspace?
       if (request.namespace !== 'session' || request.method !== 'prompt') return gateway.invoke(request)
       const signal = request.signal ?? new AbortController().signal
       const payload = await prepare({ args: request.args }, signal)
-      return gateway.invoke({ ...request, args: (payload as { args: typeof request.args }).args })
+      const args = isMentionRecord(payload) && isMentionRecord(payload.args) ? payload.args : request.args
+      return gateway.invoke({ ...request, args })
     },
     async dispatch(endpoint, payload, signal) {
       return gateway.dispatch(endpoint, endpoint === 'session/prompt'

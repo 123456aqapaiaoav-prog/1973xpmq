@@ -200,10 +200,11 @@ export async function dispatchAcpVirtualRpc(
 ): Promise<TypertRpcResult> {
   try {
     const args = carrierArgs(payload)
-    if (ACP_TOOL_CALL_ENDPOINTS.some(item => item === endpoint)) {
+    const toolCallEndpoint = ACP_TOOL_CALL_ENDPOINTS.find(item => item === endpoint)
+    if (toolCallEndpoint !== undefined) {
       if (!ctx.client.workspaceToolCall) return business(failure('method-not-found', 'The Host does not support ACP workspace tools.'))
       const sessionId = requiredString(args.workspaceFileScopeId ?? args.agentId ?? args.sessionId, 'sessionId')
-      return business(await ctx.client.workspaceToolCall(nativeAcpId(sessionId, ctx.backend), ctx.backend, endpoint as typeof ACP_TOOL_CALL_ENDPOINTS[number], args, signal))
+      return business(await ctx.client.workspaceToolCall(nativeAcpId(sessionId, ctx.backend), ctx.backend, toolCallEndpoint, args, signal))
     }
     if (Object.prototype.hasOwnProperty.call(ACP_VIRTUAL_RPC_HANDLERS, endpoint)) {
       return business(await ACP_VIRTUAL_RPC_HANDLERS[endpoint]!(ctx, args, signal))

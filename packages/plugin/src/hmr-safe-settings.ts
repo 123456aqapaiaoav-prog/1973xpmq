@@ -5,10 +5,8 @@
  * reload reuses the same queue.
  */
 
-type Job<T> = {
-  run: () => Promise<T>
-  resolve: (value: T | PromiseLike<T>) => void
-  reject: (reason?: unknown) => void
+type Job = {
+  run: () => Promise<void>
 }
 
 interface Pump {
@@ -30,7 +28,7 @@ export interface HmrContextLike {
 const PUMP_KEY = Symbol.for('ds-harness-remote.hmr-safe-settings-pump')
 
 function createPump(): Pump {
-  const queue: Job<unknown>[] = []
+  const queue: Job[] = []
   let wake!: () => void
   let sleeping = new Promise<void>(resolve => { wake = resolve })
 
@@ -46,9 +44,9 @@ function createPump(): Pump {
       const job = queue.shift()
       if (job === undefined) continue
       try {
-        job.resolve(await job.run())
-      } catch (error) {
-        job.reject(error)
+        await job.run()
+      } catch {
+        // Each queued job owns the rejection of its own caller.
       }
     }
   })()
@@ -56,15 +54,28 @@ function createPump(): Pump {
   return {
     enqueue<T>(run: () => Promise<T>): Promise<T> {
       return new Promise<T>((resolve, reject) => {
-        queue.push({ run, resolve: resolve as (value: unknown) => void, reject })
+        queue.push({
+          run: async () => {
+            try {
+              resolve(await run())
+            } catch (error) {
+              reject(error)
+            }
+          },
+        })
         wake()
       })
     },
   }
 }
 
-const globalState = globalThis as typeof globalThis & { [PUMP_KEY]?: Pump }
-const pump = globalState[PUMP_KEY] ?? (globalState[PUMP_KEY] = createPump())
+function isPump(value: unknown): value is Pump {
+  return typeof value === 'object' && value !== null && 'enqueue' in value && typeof value.enqueue === 'function'
+}
+
+const existingPump: unknown = Reflect.get(globalThis, PUMP_KEY)
+const pump: Pump = isPump(existingPump) ? existingPump : createPump()
+if (!isPump(existingPump)) Reflect.set(globalThis, PUMP_KEY, pump)
 
 export function runHmrSafe<T>(run: () => Promise<T>, hmr?: HmrContextLike): Promise<T> {
   return pump.enqueue(() => {
