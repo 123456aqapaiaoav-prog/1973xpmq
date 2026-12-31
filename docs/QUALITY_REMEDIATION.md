@@ -63,7 +63,8 @@ Raw type-aware warnings include test doubles, library boundary types and intenti
 | Q3n | JS/TS plugin endpoint/frame/runtime type assertions (17 across 10 files) and file gates | completed | `6ad28a2`; packages build, full plugin tests 157 files / 1,941 passed / 11 skipped (serial), full Oxlint 0 errors / 188 warnings, full repository contracts and contracts tests |
 | Q3o | JS/TS plugin client/frame/path type assertions (22 across 10 files) and file gates | completed | `b116e6e`; packages build, plugin bundles rebuilt, full plugin tests 157 files / 1,941 passed / 11 skipped (serial), full Oxlint 0 errors / 188 warnings, full repository contracts and 14 contracts tests |
 | Q3p | JS/TS plugin adapter/route/error type assertions (20 across 8 files) and file gates | completed | `d37e3e6`; packages build, plugin bundle rebuilt, full plugin tests 157 files / 1,941 passed / 11 skipped (serial), full Oxlint 0 errors / 188 warnings, full repository contracts and 14 contracts tests |
-| Q3q | JS/TS remaining source unsafe type assertions and type-aware unsafe access | queued | — |
+| Q3q | JS/TS plugin pairing/credential/workspace/replay type assertions (12 across 4 files) and file gates | completed | `e7546eb`; builds, plugin bundle verification, targeted tests 7 files / 190 passed, full suite 156/157 files (pre-existing codex-domain timeout), Oxlint and contracts passed |
+| Q3r | JS/TS remaining source unsafe type assertions and type-aware unsafe access | queued | — |
 | Q4 | JS/TS file/function size and complexity hotspots | queued | — |
 | Q5 | JS/TS resource lifecycle, `no-await-in-loop`, `no-console`, unused variables, hook dependencies | queued | — |
 | Q6 | JS/TS test-suite quality debt (type-aware warnings, dead mocks, test-only patterns) | queued | — |
@@ -556,3 +557,25 @@ Verification for Q8b:
 - Full `node scripts/check-repository-contracts.mjs` — passed
 - `git diff --check` — passed
 - Commit: `b93691f`
+
+### Batch Q3q details
+
+- Cleared 12 `no-unsafe-type-assertion` sites across 4 plugin files:
+  - `host-pairing.ts` (2)
+  - `model-share/replay-source.ts` (3)
+  - `server-credentials.ts` (4)
+  - `workspace-git.ts` (3)
+- Replaced discovery/response JSON, replay-source records, errno codes, credential-store reads, and workspace filesystem error codes with runtime guards or typed construction.
+- Added file-level `no-unsafe-type-assertion` gates for these 4 files and rebuilt the plugin bundle.
+
+Verification for Q3q:
+
+- `pnpm --filter './packages/**' -r build` — passed
+- `node scripts/verify-dsh-plugin.mjs` — passed
+- Targeted tests (workspace-git, server-credentials, host-pairing, pairing-failure, model-share): 7 files / 190 passed
+- `pnpm exec oxlint --type-aware --quiet packages apps scripts` — 0 errors / 188 existing warnings
+- Full plugin suite (single worker): 156 files / 1,940 passed / 11 skipped, **1 pre-existing timeout** in `tests/codex-domain.test.ts` (`does not replace a populated reconnect baseline...`); the same test also times out with Q3q stashed at Q3p HEAD, so it is not caused by this batch. The earlier 3 additional codex timeouts passed individually after cleaning a leftover RTC helper process.
+- Full `node scripts/check-repository-contracts.mjs` — passed
+- `node --test scripts/check-repository-contracts.test.mjs` — 14 passed
+- `git diff --check` — passed
+- Commit: `e7546eb`
