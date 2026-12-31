@@ -57,7 +57,8 @@ Raw type-aware warnings include test doubles, library boundary types and intenti
 | Q3h | JS/TS app-core utility files type assertions (12) and file gates | completed | `5322cbc`; app-core check/test, Android/iOS checks, full Oxlint 0 errors / 188 existing warnings |
 | Q3i | JS/TS plugin utility files type assertions (16 across 14 files) and file gates | completed | `cb6e5f2`; packages/plugin build, full plugin tests 157 files / 1,941 passed / 11 skipped (serial workers), full Oxlint 0 errors / 188 existing warnings |
 | Q3j | JS/TS second plugin utility batch type assertions (18 across 16 files) and file gates | completed | `a3c08b7`; packages/plugin build, full plugin tests 157 files / 1,941 passed / 11 skipped (serial workers), full Oxlint 0 errors / 188 existing warnings |
-| Q3k | JS/TS remaining source unsafe type assertions and type-aware unsafe access | queued | — |
+| Q3k | JS/TS app-core screen/service type assertions (15 across 13 files) and file gates | completed | `4c40923`; app-core check/test, Android/iOS checks, packages build, full Oxlint 0 errors / 188 existing warnings |
+| Q3l | JS/TS remaining source unsafe type assertions and type-aware unsafe access | queued | — |
 | Q4 | JS/TS file/function size and complexity hotspots | queued | — |
 | Q5 | JS/TS resource lifecycle, `no-await-in-loop`, `no-console`, unused variables, hook dependencies | queued | — |
 | Q6 | JS/TS test-suite quality debt (type-aware warnings, dead mocks, test-only patterns) | queued | — |
@@ -350,3 +351,34 @@ Verification for Q3j:
 - `node scripts/check-repository-contracts.mjs --manifests-only` — passed
 - `git diff --check` — passed
 - Commit: `a3c08b7`
+
+### Batch Q3k details
+
+- Cleared 15 `no-unsafe-type-assertion` findings across 13 app-core files:
+  - `screens/bot/reply-view.tsx` (3)
+  - `screens/bot/use-bot-conversation-polling.ts`
+  - `screens/chat/session-info.tsx`
+  - `screens/intelligent-ui-card.tsx`
+  - `screens/plugins-modal.tsx`
+  - `screens/settings-screen.tsx`
+  - `screens/workspace-file-viewer.tsx`
+  - `services/app-update.ts`
+  - `services/lan-upload-transport.ts`
+  - `services/native-rtc-binary.ts`
+  - `services/native-websocket-binary.ts`
+  - `services/share-intent.ts`
+  - `state/session-state.ts`
+- Replaced native-module, release-response, presented-list, event-target, JSON, timeout and record casts with runtime checks; the settings navigation now iterates a typed section list.
+- Added file-level `no-unsafe-type-assertion` gates for these 13 files.
+
+Verification for Q3k:
+
+- `pnpm --filter './packages/**' -r build` — passed
+- `pnpm --filter '@ds-harness-remote/app-core' check` — passed
+- `pnpm --filter '@ds-harness-remote/app-core' test` — 138 files / 1,228 tests passed
+- `pnpm --dir apps/android check` — passed
+- `pnpm --dir apps/ios check` — passed
+- `pnpm exec oxlint --type-aware --quiet packages apps scripts` — 0 errors / 188 existing warnings
+- `node scripts/check-repository-contracts.mjs --manifests-only` — passed
+- `git diff --check` — passed
+- Commit: `4c40923`
