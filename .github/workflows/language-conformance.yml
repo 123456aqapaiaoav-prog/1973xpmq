@@ -17,7 +17,7 @@ permissions:
 jobs:
   go:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: tools/protocol-codec/go
@@ -33,6 +33,17 @@ jobs:
         run: test -z "$(gofmt -l .)"
       - name: Vet
         run: go vet ./...
+      - name: Install Go quality tools
+        run: |
+          go install honnef.co/go/tools/cmd/staticcheck@latest
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+          GOFLAGS="-ldflags=-w" go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@latest
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - name: Static analysis and vulnerability check
+        run: |
+          staticcheck ./...
+          govulncheck ./...
+          golangci-lint run ./...
       - name: Test with coverage
         run: |
           go test -race -count=1 -coverprofile=coverage.out ./...
