@@ -60,7 +60,8 @@ Raw type-aware warnings include test doubles, library boundary types and intenti
 | Q3k | JS/TS app-core screen/service type assertions (15 across 13 files) and file gates | completed | `4c40923`; app-core check/test, Android/iOS checks, packages build, full Oxlint 0 errors / 188 existing warnings |
 | Q3l | JS/TS app-core bot/renderer type assertions (10 across 9 files) and file gates | completed | `63a4068`; app-core check/test, Android/iOS checks, packages build, full Oxlint 0 errors / 188 existing warnings |
 | Q3m | JS/TS app-core helper files type assertions (27 across 11 files) and file gates | completed | `9a3657e`; app-core check/test, Android/iOS checks, packages build, full Oxlint 0 errors / 188 existing warnings |
-| Q3n | JS/TS remaining source unsafe type assertions and type-aware unsafe access | queued | — |
+| Q3n | JS/TS plugin endpoint/frame/runtime type assertions (17 across 10 files) and file gates | completed | `6ad28a2`; packages build, full plugin tests 157 files / 1,941 passed / 11 skipped (serial), full Oxlint 0 errors / 188 warnings, full repository contracts and contracts tests |
+| Q3o | JS/TS remaining source unsafe type assertions and type-aware unsafe access | queued | — |
 | Q4 | JS/TS file/function size and complexity hotspots | queued | — |
 | Q5 | JS/TS resource lifecycle, `no-await-in-loop`, `no-console`, unused variables, hook dependencies | queued | — |
 | Q6 | JS/TS test-suite quality debt (type-aware warnings, dead mocks, test-only patterns) | queued | — |
@@ -458,3 +459,29 @@ Verification for Q8a:
 - `git diff --check` — passed
 - Commit: `0e97934`
 - Commit: `7b9e5df` (credential boundary allowlist repair)
+
+### Batch Q3n details
+
+- Cleared 17 `no-unsafe-type-assertion` sites across 10 plugin files:
+  - `acp/virtual-harness.ts`
+  - `acp/virtual-live.ts`
+  - `acp/virtual-rpc-router.ts`
+  - `acp/windows-spawn.ts` (3)
+  - `client-codex-streams.ts` (2)
+  - `hmr-safe-settings.ts` (2)
+  - `hostc/protocol/frame.ts`
+  - `local-mention-upload.ts`
+  - `plugin-route-dispatcher.ts` (2)
+  - `secret-store-provider.ts` (2)
+- Replaced endpoint unions, model-selection records, child-process spawn results, Codex frame reception, HMR queue callbacks/global pump state, frame type bytes, upload bodies, dispatcher payloads, and Electron safeStorage module loads with guards or typed construction.
+- Added file-level `no-unsafe-type-assertion` gates for these 10 files and rebuilt the committed plugin bundle.
+
+Verification for Q3n:
+
+- `pnpm --filter './packages/**' -r build` — passed
+- Full plugin suite with one worker: 157 files / 1,941 passed / 11 skipped
+- `pnpm exec oxlint --type-aware --quiet packages apps scripts` — 0 errors / 188 existing warnings
+- Full `node scripts/check-repository-contracts.mjs` — passed
+- `node --test scripts/check-repository-contracts.test.mjs` — 14 passed
+- `git diff --check` — passed
+- Commit: `6ad28a2`
