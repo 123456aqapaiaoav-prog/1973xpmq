@@ -33,8 +33,15 @@ jobs:
         run: test -z "$(gofmt -l .)"
       - name: Vet
         run: go vet ./...
-      - name: Test
-        run: go test -race -count=1 ./...
+      - name: Test with coverage
+        run: |
+          go test -race -count=1 -coverprofile=coverage.out ./...
+          coverage=$(go tool cover -func=coverage.out | awk '/^total:/ {print $3}')
+          awk -v c="${coverage%\%}" 'BEGIN { if (c+0 < 90) { printf "Go codec coverage %s is below 90%%\n", c; exit 1 } }'
+      - name: Fuzz smoke
+        run: go test -run=^$ -fuzz=FuzzRoundTrip -fuzztime=5s
+      - name: Benchmark smoke
+        run: go test -run=^$ -bench=. -benchtime=1x -benchmem
 
   rust:
     runs-on: ubuntu-latest
@@ -55,3 +62,7 @@ jobs:
         run: cargo clippy --locked --all-targets --all-features -- -D warnings
       - name: Test
         run: cargo test --locked --all-targets --all-features
+      - name: Test documentation
+        run: cargo test --locked --doc
+      - name: Build documentation
+        run: RUSTDOCFLAGS="-D warnings" cargo doc --locked --no-deps

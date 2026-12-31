@@ -23,6 +23,15 @@ impl std::fmt::Display for DecodeError {
 impl std::error::Error for DecodeError {}
 
 /// Encodes bytes as unpadded URL-safe Base64.
+///
+/// # Examples
+///
+/// ```
+/// use dsh_remote_protocol_codec::base64url::encode;
+///
+/// assert_eq!(encode(b"hello"), "aGVsbG8");
+/// ```
+#[must_use]
 pub fn encode(data: &[u8]) -> String {
     let mut output = String::with_capacity(data.len().div_ceil(3) * 4);
     let (chunks, remainder) = data.as_chunks::<3>();
@@ -64,6 +73,14 @@ pub fn encode(data: &[u8]) -> String {
 /// Returns [`DecodeError::InvalidLength`] when the input length is invalid, or
 /// [`DecodeError::InvalidCharacter`] when a character is outside the unpadded
 /// URL-safe Base64 alphabet.
+///
+/// # Examples
+///
+/// ```
+/// use dsh_remote_protocol_codec::base64url::decode;
+///
+/// assert_eq!(decode("aGVsbG8").unwrap(), b"hello".to_vec());
+/// ```
 pub fn decode(value: &str) -> Result<Vec<u8>, DecodeError> {
     let bytes = value.as_bytes();
     if bytes.len() % 4 == 1 {
@@ -117,5 +134,47 @@ fn decode_symbol(byte: u8) -> Result<u8, DecodeError> {
         b'-' => Ok(62),
         b'_' => Ok(63),
         _ => Err(DecodeError::InvalidCharacter),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{decode, encode, DecodeError};
+
+    #[test]
+    fn encodes_empty_input() {
+        assert_eq!(encode(&[]), "");
+    }
+
+    #[test]
+    fn round_trips_bytes() {
+        assert_eq!(decode("aGVsbG8"), Ok(b"hello".to_vec()));
+    }
+
+    #[test]
+    fn rejects_invalid_length() {
+        assert_eq!(decode("a"), Err(DecodeError::InvalidLength));
+    }
+
+    #[test]
+    fn rejects_invalid_character() {
+        assert_eq!(decode("ab+c"), Err(DecodeError::InvalidCharacter));
+    }
+
+    #[test]
+    fn accepts_non_canonical_trailing_bits() {
+        assert_eq!(decode("AB"), Ok(vec![0]));
+    }
+
+    #[test]
+    fn error_messages_are_stable() {
+        assert_eq!(
+            DecodeError::InvalidLength.to_string(),
+            "invalid base64url length"
+        );
+        assert_eq!(
+            DecodeError::InvalidCharacter.to_string(),
+            "invalid base64url character"
+        );
     }
 }

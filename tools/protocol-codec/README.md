@@ -14,13 +14,17 @@ This directory contains independent Go and Rust implementations of the protocol'
 cd tools/protocol-codec/go
 gofmt -l .
 go vet ./...
-go test ./...
-go test -run=^$ -bench=. -benchmem
+go test -race -count=1 -coverprofile=coverage.out ./...
+go tool cover -func=coverage.out
+go test -run=^$ -fuzz=FuzzRoundTrip -fuzztime=5s
+go test -run=^$ -bench=. -benchtime=1x -benchmem
 
 cd ../rust
 cargo fmt --check
 cargo clippy --all-targets --all-features -- -D warnings
 cargo test --all-targets --all-features
+cargo test --doc
+RUSTDOCFLAGS="-D warnings" cargo doc --no-deps
 ```
 
-The CI workflow `.github/workflows/language-conformance.yml` runs the formatting, vet/clippy and test gates for both implementations.
+The CI workflow `.github/workflows/language-conformance.yml` runs formatting, vet/clippy, tests, coverage (Go ≥90%), a fuzz smoke, benchmark smoke, Rust doctests and warning-free documentation for both implementations.
