@@ -42,7 +42,7 @@
 - [贡献指南](CONTRIBUTING.zh.md)（[English](../.github/CONTRIBUTING.md)）：环境准备、构建与验证命令、多语言同步、PR 与安全上报规范。
 - [TODO](TODO.md) 只保留待办与已知限制；版本变更写入 [CHANGELOG](CHANGELOG.md)。
 - [经验记录](EXPERIENCE.md)：外部研究与本地验证经验、适用条件、置信度和未验证范围。
-- [质量整改台账](QUALITY_REMEDIATION.md)：按四份语言质量文件分批复核、修复和验证质量债。
+- [质量整改台账](QUALITY_REMEDIATION_LEDGER.md)：按四份语言质量文件分批复核、修复和验证质量债。
 - [协议 base64url Go/Rust 参考实现](../tools/protocol-codec/README.md)：与 TypeScript 协议 codec 对齐的独立实现和 CI 门禁。
 - 当前版本和依赖以各包 manifest、lockfile 与源码为准；发布状态以正式 Release 为准。
 - 协议变化同步 `protocol.md`、共享 schema 与消费端，不另建重复契约。

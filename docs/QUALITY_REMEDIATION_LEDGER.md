@@ -2,6 +2,8 @@
 
 Source of truth: the four language quality files provided for Go, JavaScript, Kotlin and Rust. This ledger tracks the batch-by-batch remediation of the repository. A batch is complete only after implementation, relevant verification, record update, commit and push.
 
+Rule-to-batch mapping: [QUALITY_RULE_MATRIX.md](QUALITY_RULE_MATRIX.md).
+
 ## Scope
 
 - JavaScript/TypeScript: `.ts`, `.tsx`, `.js`, `.mjs`, `.cjs`.
