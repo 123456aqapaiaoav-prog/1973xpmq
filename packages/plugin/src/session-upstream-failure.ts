@@ -336,7 +336,7 @@ export function projectSessionUpstreamFailure(
   if (raw instanceof Error) {
     const attached = readSessionUpstreamFailure(raw)
     if (attached !== undefined) return projectSessionUpstreamFailure(attached, maxBytes)
-    const rawCode = (raw as { code?: unknown }).code
+    const rawCode: unknown = Reflect.get(raw, 'code')
     const fallback: Record<string, unknown> = {
       ...(typeof rawCode === 'string' || (typeof rawCode === 'number' && Number.isFinite(rawCode))
         ? { code: rawCode }
@@ -498,7 +498,7 @@ function projectChildValue(
     if (attached !== undefined) {
       return projectChildValue(attached, depth, budget, seen)
     }
-    const rawCode = (value as { code?: unknown }).code
+    const rawCode: unknown = Reflect.get(value, 'code')
     const fallback: Record<string, unknown> = {
       ...(typeof rawCode === 'string' || (typeof rawCode === 'number' && Number.isFinite(rawCode))
         ? { code: rawCode }

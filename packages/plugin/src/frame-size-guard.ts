@@ -23,39 +23,37 @@ export function mayExceedJsonUtf8Limit(value: unknown, limitBytes: number): bool
       total += 4
       return total > limitBytes
     }
-    const kind = typeof node
-    if (kind === 'string') {
+    if (typeof node === 'string') {
       // Worst-case JSON escape is `\uXXXX` (6 ASCII bytes per UTF-16 code unit).
-      total += (node as string).length * 6 + 2
+      total += node.length * 6 + 2
       return total > limitBytes
     }
-    if (kind === 'number') {
+    if (typeof node === 'number') {
       total += 32
       return total > limitBytes
     }
-    if (kind === 'boolean') {
+    if (typeof node === 'boolean') {
       total += 5
       return total > limitBytes
     }
-    if (kind !== 'object') return true
+    if (typeof node !== 'object' || node === null) return true
 
-    const obj = node as Record<string, unknown>
-    if (typeof obj.toJSON === 'function') return true
+    if ('toJSON' in node && typeof node.toJSON === 'function') return true
 
-    if (Array.isArray(obj)) {
+    if (Array.isArray(node)) {
       total += 2
       if (total > limitBytes) return true
-      for (let i = 0; i < obj.length; i += 1) {
+      for (let i = 0; i < node.length; i += 1) {
         if (i > 0) total += 1
-        if (visit(obj[i], depth + 1)) return true
+        if (visit(node[i], depth + 1)) return true
       }
       return false
     }
 
-    const proto: unknown = Object.getPrototypeOf(obj)
+    const proto: unknown = Object.getPrototypeOf(node)
     if (proto !== Object.prototype && proto !== null) return true
 
-    const keys = Object.keys(obj)
+    const keys = Object.keys(node)
     total += 2
     if (total > limitBytes) return true
     for (let i = 0; i < keys.length; i += 1) {
@@ -63,7 +61,7 @@ export function mayExceedJsonUtf8Limit(value: unknown, limitBytes: number): bool
       // `,"key":` with worst-case key escaping.
       total += key.length * 6 + 4
       if (total > limitBytes) return true
-      if (visit(obj[key], depth + 1)) return true
+      if (visit(Reflect.get(node, key), depth + 1)) return true
     }
     return false
   }

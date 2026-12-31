@@ -2,6 +2,10 @@ import type { RemoteWorkspaceSelection, WorkspacesClientServiceLike } from './ty
 
 export const pendingWorkspaceSelectionKey = 'dsh-remote:pending-workspace-selection'
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
 /** Keep a stored target session when the Host pending selection omitted or replaced it. */
 export function mergePendingWorkspaceSelection(
   host: RemoteWorkspaceSelection | undefined,
@@ -24,17 +28,34 @@ export function storedWorkspaceSelection(): RemoteWorkspaceSelection | undefined
   const raw = window.sessionStorage.getItem(pendingWorkspaceSelectionKey)
   if (raw === null) return undefined
   try {
-    const value = JSON.parse(raw) as Partial<RemoteWorkspaceSelection>
-    if (typeof value.targetDeviceId !== 'string' || typeof value.workspaceId !== 'string') throw new Error('invalid')
-    if (value.backend !== undefined
-      && value.backend !== 'harness'
-      && value.backend !== 'codex'
-      && (typeof value.backend !== 'string' || !/^[a-z0-9][a-z0-9_-]{0,31}$/i.test(value.backend) || value.backend.toLowerCase() === 'acp')) throw new Error('invalid')
-    if (value.sessionId !== undefined && typeof value.sessionId !== 'string') throw new Error('invalid')
-    const receipt = value.notification
-    if (receipt !== undefined && (!receipt || typeof receipt.id !== 'string' || !receipt.id || receipt.id.length > 256
-      || !value.sessionId || (receipt.updatedAt !== undefined && !Number.isSafeInteger(receipt.updatedAt)))) throw new Error('invalid')
-    return value as RemoteWorkspaceSelection
+    const value: unknown = JSON.parse(raw)
+    if (!isRecord(value)) throw new Error('invalid')
+    const targetDeviceId = value.targetDeviceId
+    const workspaceId = value.workspaceId
+    if (typeof targetDeviceId !== 'string' || typeof workspaceId !== 'string') throw new Error('invalid')
+    const backend = value.backend
+    if (backend !== undefined
+      && backend !== 'harness'
+      && backend !== 'codex'
+      && (typeof backend !== 'string' || !/^[a-z0-9][a-z0-9_-]{0,31}$/i.test(backend) || backend.toLowerCase() === 'acp')) throw new Error('invalid')
+    const sessionId = value.sessionId
+    if (sessionId !== undefined && typeof sessionId !== 'string') throw new Error('invalid')
+    let notification: RemoteWorkspaceSelection['notification']
+    if (value.notification !== undefined) {
+      if (!isRecord(value.notification)) throw new Error('invalid')
+      const id = value.notification.id
+      const updatedAt = value.notification.updatedAt
+      if (typeof id !== 'string' || !id || id.length > 256 || !sessionId
+        || (updatedAt !== undefined && !Number.isSafeInteger(updatedAt))) throw new Error('invalid')
+      notification = { id, ...(typeof updatedAt === 'number' ? { updatedAt } : {}) }
+    }
+    return {
+      targetDeviceId,
+      workspaceId,
+      ...(typeof backend === 'string' ? { backend } : {}),
+      ...(typeof sessionId === 'string' ? { sessionId } : {}),
+      ...(notification === undefined ? {} : { notification }),
+    }
   } catch {
     window.sessionStorage.removeItem(pendingWorkspaceSelectionKey)
     return undefined

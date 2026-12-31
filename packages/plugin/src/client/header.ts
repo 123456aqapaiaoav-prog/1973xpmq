@@ -25,10 +25,13 @@ export function createRemoteSessionHeaderAction(React: ClientReact, portal?: Por
     const [hostReference, setHostReference] = React.useState<{ label: string; platform: string; deviceId: string; invocation: string } | undefined>(undefined)
     React.useEffect(() => {
       const onReference = (event: Event): void => {
-        const detail = (event as CustomEvent).detail
+        if (!('detail' in event)) return
+        const detail = event.detail
         if (detail === null || typeof detail !== 'object') return
-        if (typeof detail.label !== 'string' || typeof detail.platform !== 'string' || typeof detail.deviceId !== 'string' || typeof detail.invocation !== 'string') return
-        setHostReference(detail)
+        if (!('label' in detail) || !('platform' in detail) || !('deviceId' in detail) || !('invocation' in detail)) return
+        const { label, platform, deviceId, invocation } = detail
+        if (typeof label !== 'string' || typeof platform !== 'string' || typeof deviceId !== 'string' || typeof invocation !== 'string') return
+        setHostReference({ label, platform, deviceId, invocation })
       }
       window.addEventListener('dsh-remote-host-reference', onReference)
       return () => window.removeEventListener('dsh-remote-host-reference', onReference)
@@ -176,7 +179,7 @@ export function hideLocalSessionActions(): () => void {
   inspect(document.body)
   const observer = new MutationObserver(records => {
     for (const record of records) {
-      if (record.type === 'attributes') inspect(record.target as Element)
+      if (record.type === 'attributes' && record.target instanceof Element) inspect(record.target)
       for (const node of Array.from(record.addedNodes)) {
         if (node instanceof Element) inspect(node)
       }

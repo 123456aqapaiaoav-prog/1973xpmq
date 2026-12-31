@@ -18,11 +18,15 @@ export function useAccountVerification(React: ClientReact, scope: unknown) {
     setCode,
     clear,
     handle(error: unknown): boolean {
-      const failure = error as { code?: string; details?: { challenge?: unknown; serverUrl?: unknown } } | undefined
-      if (failure?.code === 'TWO_FACTOR_EXPIRED') clear()
-      if (failure?.code !== 'TWO_FACTOR_REQUIRED'
-        || typeof failure.details?.challenge !== 'string' || typeof failure.details.serverUrl !== 'string') return false
-      setPending({ challenge: failure.details.challenge, serverUrl: failure.details.serverUrl })
+      if (error === null || typeof error !== 'object') return false
+      const code = 'code' in error && typeof error.code === 'string' ? error.code : undefined
+      if (code === 'TWO_FACTOR_EXPIRED') clear()
+      if (code !== 'TWO_FACTOR_REQUIRED' || !('details' in error)) return false
+      const details = error.details
+      if (details === null || typeof details !== 'object') return false
+      if (!('challenge' in details) || typeof details.challenge !== 'string'
+        || !('serverUrl' in details) || typeof details.serverUrl !== 'string') return false
+      setPending({ challenge: details.challenge, serverUrl: details.serverUrl })
       setCode('')
       return true
     },
@@ -32,7 +36,7 @@ export function useAccountVerification(React: ClientReact, scope: unknown) {
         React.createElement('input', {
           value: code, disabled: busy, autoComplete: 'one-time-code', maxLength: 64,
           placeholder: t('twoFactorCode'), 'aria-label': t('twoFactorCode'),
-          onChange: (event: Event) => setCode((event.target as HTMLInputElement).value),
+          onChange: (event: Event) => setCode(event.target instanceof HTMLInputElement ? event.target.value : ''),
         }),
         React.createElement('button', { type: 'button', disabled: busy, onClick: clear }, t('twoFactorRestart')),
       )

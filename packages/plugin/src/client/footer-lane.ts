@@ -58,6 +58,12 @@ export interface FooterSeatView {
 
 const NO_FACTS: FooterSeatFacts = { row: null, lane: false, wrapped: false, count: 0, rowWidth: Number.NaN }
 
+function defaultFooterSeatView(): FooterSeatView | undefined {
+  const getComputedStyle: unknown = Reflect.get(globalThis, 'getComputedStyle')
+  if (typeof getComputedStyle !== 'function') return undefined
+  return { getComputedStyle: element => Reflect.apply(getComputedStyle, globalThis, [element]) }
+}
+
 /** Width one row needs to keep the label form for `count` occupants. */
 export function footerRequiredWidth(count: number): number {
   if (count <= 0) return 0
@@ -94,7 +100,7 @@ export function occupiesFooterSeat(entry: { position?: string; width?: number; h
  * is not the row either. This function reads layout only; it never mutates the
  * host DOM (injecting `flex-wrap` here would push the settings row down).
  */
-export function measureFooterSeat(entry: Element | null | undefined, view: FooterSeatView | undefined = globalThis as unknown as FooterSeatView): FooterSeatFacts {
+export function measureFooterSeat(entry: Element | null | undefined, view: FooterSeatView | undefined = defaultFooterSeatView()): FooterSeatFacts {
   const styleOf = view !== undefined && typeof view.getComputedStyle === 'function' ? view.getComputedStyle.bind(view) : null
   if (entry === null || entry === undefined || styleOf === null) return { ...NO_FACTS }
   let node: Element | null = entry
@@ -111,7 +117,7 @@ export function measureFooterSeat(entry: Element | null | undefined, view: Foote
       lane: style.flexDirection.startsWith('row'),
       wrapped: style.flexWrap !== 'nowrap',
       count: 1,
-      rowWidth: (row as HTMLElement).clientWidth,
+      rowWidth: 'clientWidth' in row && typeof row.clientWidth === 'number' ? row.clientWidth : Number.NaN,
     }
     if (!facts.lane) return facts
     const collect = (container: Element): void => {

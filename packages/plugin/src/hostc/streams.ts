@@ -205,7 +205,8 @@ class HttpStream implements Stream {
 		}
 		try {
 			// Async iteration pauses the local response while we wait for window.
-			for await (const chunk of response as AsyncIterable<Buffer>) {
+			for await (const chunk of response) {
+				if (!Buffer.isBuffer(chunk)) continue
 				for (let offset = 0; offset < chunk.byteLength; offset += MAX_CHUNK_BYTES) {
 					const part = chunk.subarray(offset, offset + MAX_CHUNK_BYTES);
 					while (!this.finished && this.sendCredit < part.byteLength) {
@@ -277,7 +278,7 @@ class WebSocketStream implements Stream {
 		if (url.host !== target.host) {
 			throw new Error("request path escapes the target");
 		}
-		const requestHeaders: Record<string, string> = Object.create(null) as Record<string, string>;
+		const requestHeaders: Record<string, string> = Object.create(null);
 		for (const [name, value] of toLocalRequestHeaders(this.open.headers, publicOrigin, target)) {
 			const lower = name.toLowerCase();
 			if (lower !== "host") {
@@ -340,7 +341,7 @@ class WebSocketStream implements Stream {
 				return;
 			}
 			if (this.settled) {
-				const code = (error as { code?: unknown }).code === "WS_ERR_UNSUPPORTED_MESSAGE_LENGTH" ? 1009 : 1011;
+				const code = 'code' in error && error.code === "WS_ERR_UNSUPPORTED_MESSAGE_LENGTH" ? 1009 : 1011;
 				send(FrameType.End, this.id, encodeClose({ code, reason: error.message }));
 			} else {
 				send(FrameType.Reset, this.id, encodeText("Local Web server unavailable"));

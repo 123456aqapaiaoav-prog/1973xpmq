@@ -1,7 +1,10 @@
 import { randomUUID } from 'node:crypto'
 import { RpcError } from '../safe-error.js'
 type Obj = Record<string, unknown>
-const object = (v: unknown): Obj => v !== null && typeof v === 'object' && !Array.isArray(v) ? v as Obj : {}
+function isRecord(value: unknown): value is Obj {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+const object = (v: unknown): Obj => isRecord(v) ? v : {}
 type Detail = {threadId: string; record: unknown; bytes: number; until: number}
 const details = new WeakMap<object, Map<string, Detail>>()
 const MAX_CACHE = 16 * 1024 * 1024
@@ -21,7 +24,8 @@ export async function previewCall(peer: object, input: unknown, invoke: (input: 
   if (call.method !== 'dsh/sessionHistory' || Object.keys(call).some(k => !['method', 'params', 'previewHistory'].includes(k)))
     throw new RpcError('INVALID_MESSAGE', 'History preview is read-only.')
   const result = object(await invoke({method: call.method, params: call.params}))
-  if (!Array.isArray(result.records) || typeof params.threadId !== 'string') return result
+  const threadId = params.threadId
+  if (!Array.isArray(result.records) || typeof threadId !== 'string') return result
   let cache = details.get(peer)
   if (!cache) details.set(peer, cache = new Map())
   for (const [id, value] of cache) if (value.until < Date.now()) cache.delete(id)
@@ -38,7 +42,7 @@ export async function previewCall(peer: object, input: unknown, invoke: (input: 
       throw new RpcError('RESPONSE_TOO_LARGE', 'History requires chunked transfer.')
     }
     const id = randomUUID()
-    pending.set(id, {threadId: params.threadId as string, record: raw, bytes, until: Date.now() + 10 * 60_000})
+    pending.set(id, {threadId, record: raw, bytes, until: Date.now() + 10 * 60_000})
     pendingBytes += bytes
     const message = object(data.message)
     const images = Array.isArray(message.content) ? message.content.flatMap(value => {

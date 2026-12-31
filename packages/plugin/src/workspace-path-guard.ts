@@ -123,7 +123,7 @@ async function resolveNearestRealpath(
       const combined = suffix.length === 0 ? resolved : pathApi.join(resolved, ...suffix)
       return normalizeCandidate(combined, targetPlatform)
     } catch (error) {
-      const code = (error as NodeJS.ErrnoException | undefined)?.code
+      const code = error !== null && typeof error === 'object' && 'code' in error ? error.code : undefined
       if (code !== undefined && code !== 'ENOENT' && code !== 'ENOTDIR') return undefined
       const parent = pathApi.dirname(current)
       if (parent === current) return undefined
@@ -337,6 +337,12 @@ export async function assertAllowedWorkspacePath(
   path: unknown,
   options?: AssertWorkspacePathOptions,
 ): Promise<string> {
+  if (typeof path !== 'string') {
+    throw new RpcError(
+      options?.invalidCode ?? 'INVALID_MESSAGE',
+      options?.invalidMessage ?? INVALID_WORKSPACE_PATH_MESSAGE,
+    )
+  }
   const result = await inspectWorkspacePath(path, options)
   if (!result.allowed) {
     if (result.kind === 'invalid') {
@@ -350,5 +356,5 @@ export async function assertAllowedWorkspacePath(
       options?.deniedMessage ?? DENIED_WORKSPACE_PATH_MESSAGE,
     )
   }
-  return path as string
+  return path
 }

@@ -11,6 +11,10 @@ import type {
 import type { StatusFeed } from '../status-stream.js'
 export type { TaskNotificationsPreference } from './types.js'
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
 const ALERT_STATUSES = new Set(['waiting_approval', 'waiting_question', 'completed_unread', 'failed_unread'])
 const ACK_UNREAD_STATUSES = new Set(['completed_unread', 'failed_unread'])
 const BUILTIN_ACP = new Set(['cursor', 'antigravity', 'pi', 'opencode', 'claude', 'hermes', 'kimi', 'copilot'])
@@ -124,7 +128,8 @@ export function currentDesktopSessionId(): string | undefined {
   try {
     const raw = window.localStorage.getItem('dsh.sessions.current')
     if (raw === null) return undefined
-    const parsed = JSON.parse(raw) as { sessionId?: unknown }
+    const parsed: unknown = JSON.parse(raw)
+    if (!isRecord(parsed) || !('sessionId' in parsed)) return undefined
     return typeof parsed.sessionId === 'string' && parsed.sessionId.length > 0 ? parsed.sessionId : undefined
   } catch {
     return undefined
@@ -227,8 +232,8 @@ function closeNotice(notice: Notification | undefined): void {
 }
 
 function isAttentionItem(value: unknown): value is TaskNotificationItem {
-  if (typeof value !== 'object' || value === null) return false
-  const item = value as Record<string, unknown>
+  if (!isRecord(value)) return false
+  const item = value
   return typeof item.id === 'string' && item.id.length > 0 && item.id.length <= 256
     && typeof item.backend === 'string'
     && (item.acpAdapter === undefined || typeof item.acpAdapter === 'string')
