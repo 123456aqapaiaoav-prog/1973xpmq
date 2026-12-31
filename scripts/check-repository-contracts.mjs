@@ -72,6 +72,7 @@ export const ALLOWED_PLUGIN_FS_WRITE_FILES = new Map([
   // Local Host state storage ($DSH_HOME/ds-harness-remote & ACP catalog)
   ['packages/plugin/src/identity-store.ts', 'local Host identity & migration storage'],
   ['packages/plugin/src/server-credentials.ts', 'local Host credentials & V2 refresh lock'],
+  ['packages/plugin/src/secret-store.ts', 'local Host credential storage (SafeStorage fallback)'],
   ['packages/plugin/src/host-pairing.ts', 'local Host pairing state'],
   ['packages/plugin/src/host-log-store.ts', 'local Host log store'],
   ['packages/plugin/src/model-share/settings-store.ts', 'local model-sharing policy storage'],
