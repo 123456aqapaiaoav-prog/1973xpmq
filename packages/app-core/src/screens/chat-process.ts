@@ -329,9 +329,9 @@ function computeProcessDetail(tool: ToolActivity): string | undefined {
     if (args !== null && typeof args === 'object') {
       if (
         (tool.toolName === 'todo_write' || (tool.toolKey ?? '').endsWith('todo_write')) &&
-        Array.isArray((args as Record<string, unknown>).todos)
+        'todos' in args && Array.isArray(args.todos)
       ) {
-        const rawTodos = (args as { todos: unknown[] }).todos
+        const rawTodos = args.todos
         const validTodos = rawTodos.filter((t): t is { content?: string; status?: string } => typeof t === 'object' && t !== null)
         const done = validTodos.filter(t => t.status === 'completed').length
         const total = validTodos.length

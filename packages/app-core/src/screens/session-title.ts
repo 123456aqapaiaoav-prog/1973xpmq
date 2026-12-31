@@ -127,17 +127,17 @@ function sessionTitleCandidate(session: RemoteSession): string | undefined {
   const projectionTitle = projectionValues === undefined ? undefined : pickProjectTitleFromProjections(projectionValues)
   if (projectionTitle !== undefined) return projectionTitle
 
-  const name = trimString((session as { name?: unknown }).name)
+  const name = trimString(Reflect.get(session, 'name'))
   if (name !== undefined) return name
 
-  const label = trimString((session as { label?: unknown }).label)
+  const label = trimString(Reflect.get(session, 'label'))
   if (label !== undefined) return label
 
   const title = trimString(session.title)
   if (title !== undefined) return title
 
   return trimString(projectionValues?.summary)
-    ?? trimString((session as { summary?: unknown }).summary)
+    ?? trimString(Reflect.get(session, 'summary'))
 }
 
 function sessionSummaryCandidates(session: RemoteSession, primaryCandidate?: string): string[] {
@@ -152,7 +152,7 @@ function sessionSummaryCandidates(session: RemoteSession, primaryCandidate?: str
   push(primaryCandidate)
   push(sessionTitleCandidate(session))
   push(session.projections?.values?.summary)
-  push((session as { summary?: unknown }).summary)
+  push(Reflect.get(session, 'summary'))
   push(session.title)
   return results
 }

@@ -42,15 +42,25 @@ const UNAVAILABLE_MESSAGES: Readonly<Record<string, string>> = {
 export function hasAcpBackendFor(connection: AcpConnection, backend: string): boolean {
   const key = Object.hasOwn(LEGACY_HAS_METHOD, backend) ? LEGACY_HAS_METHOD[backend] : undefined
   const legacy = key ? connection[key] : undefined
-  if (typeof legacy === 'function') return (legacy as () => boolean).call(connection)
+  if (typeof legacy === 'function') return Boolean(Reflect.apply(legacy, connection, []))
   return connection.hasAcpBackend(backend)
+}
+
+function isLegacyAcpClient(value: unknown): value is AgentAcpClient {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
 /** Resolve the authenticated Host ACP client instance for a managed ACP backend. */
 export function acpClientForBackend(connection: AcpConnection, backend: string): AgentAcpClient {
   const key = Object.hasOwn(LEGACY_REQUIRE_METHOD, backend) ? LEGACY_REQUIRE_METHOD[backend] : undefined
   const legacy = key ? connection[key] : undefined
-  if (typeof legacy === 'function') return (legacy as () => AgentAcpClient).call(connection)
+  if (typeof legacy === 'function') {
+    const result: unknown = Reflect.apply(legacy, connection, [])
+    if (!isLegacyAcpClient(result)) {
+      throw new Error('The legacy ACP backend method returned an invalid client.')
+    }
+    return result
+  }
   return connection.requireAcpBackend(backend)
 }
 

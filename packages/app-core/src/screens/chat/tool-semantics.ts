@@ -3,6 +3,10 @@ import { commandDescription } from '../../lib/command-description'
 import { processDetail, toolActivity, toolDisplayName, type ProcessActivity } from '../chat-process'
 import { getActiveLanguage, strings } from '../../locales/i18n'
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
 /**
  * Semantic presentation archetype for a tool call. Drives dedicated icons,
  * content layout, and active micro-motion instead of displaying raw tool keys
@@ -67,9 +71,7 @@ function parseArgumentsObject(tool: ToolActivity): Record<string, unknown> | und
   if (!trimmed.startsWith('{')) return undefined
   try {
     const parsed: unknown = JSON.parse(trimmed)
-    if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) {
-      return parsed as Record<string, unknown>
-    }
+    if (isRecord(parsed)) return parsed
   } catch {
     // Partial streaming JSON arguments fall back cleanly to summary/detail.
   }
@@ -161,8 +163,8 @@ export function extractEditDiffStats(args: Record<string, unknown> | undefined):
     let added = 0
     let removed = 0
     for (const chunk of chunks) {
-      if (chunk === null || typeof chunk !== 'object') continue
-      const c = chunk as Record<string, unknown>
+      if (!isRecord(chunk)) continue
+      const c = chunk
       const chunkOld = typeof c.TargetContent === 'string' ? c.TargetContent
         : typeof c.old_string === 'string' ? c.old_string
           : typeof c.old_str === 'string' ? c.old_str : ''

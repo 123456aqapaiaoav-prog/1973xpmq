@@ -111,10 +111,21 @@ const CALLOUT_TITLES: Record<string, string> = {
   CAUTION: '注意',
 }
 
+function calloutType(value: string | undefined): CalloutInfo['type'] {
+  switch ((value ?? 'NOTE').toUpperCase()) {
+    case 'TIP': return 'TIP'
+    case 'WARNING': return 'WARNING'
+    case 'INFO': return 'INFO'
+    case 'IMPORTANT': return 'IMPORTANT'
+    case 'CAUTION': return 'CAUTION'
+    default: return 'NOTE'
+  }
+}
+
 export function parseCallout(text: string): CalloutInfo | null {
   const match = text.match(/^\[!(NOTE|TIP|WARNING|INFO|IMPORTANT|CAUTION)\][^\S\r\n]*(?:([^\r\n]+))?(?:\r?\n([\s\S]*))?$/i)
   if (!match) return null
-  const type = (match[1] ?? 'NOTE').toUpperCase() as CalloutInfo['type']
+  const type = calloutType(match[1])
   const customTitle = match[2]?.trim()
   const title = customTitle || CALLOUT_TITLES[type] || type
   const body = match[3]?.trim() ?? ''
@@ -146,7 +157,7 @@ export function parseCalloutNode(node: MarkdownNode): CalloutNodeInfo | null {
   const match = firstToken.content.match(/^\[!(NOTE|TIP|WARNING|INFO|IMPORTANT|CAUTION)\][^\S\r\n]*(.*)$/i)
   if (!match) return null
 
-  const type = (match[1] ?? 'NOTE').toUpperCase() as CalloutInfo['type']
+  const type = calloutType(match[1])
   const firstTokenTitlePart = match[2] || ''
   const remainingHeaderTokensText = headerTokens.slice(1).map((t: Token) => t.content).join('')
   const customTitle = (firstTokenTitlePart + remainingHeaderTokensText).trim()

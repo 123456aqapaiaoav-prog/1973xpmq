@@ -1,5 +1,9 @@
 import type { BotObject } from '../../services/bot-catalog'
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
 /**
  * ds-bot group rounds return one compact `JSON.stringify({ replies, passed,
  * failed? })` tool result (ds-bot/src/host/groups.js). Each reply is either a
@@ -51,8 +55,7 @@ export function parseBotReplies(raw: string | undefined | null): BotObject[] | u
 function hostTruncated(candidate: string): boolean {
   try {
     const parsed: unknown = JSON.parse(candidate)
-    if (typeof parsed !== 'object' || parsed === null) return false
-    return (parsed as { truncated?: unknown }).truncated === true
+    return isRecord(parsed) && parsed.truncated === true
   } catch { return false }
 }
 
@@ -66,8 +69,7 @@ function parseReplyArray(candidate: string): BotObject[] | undefined {
 }
 
 function isReplyEnvelope(parsed: unknown): parsed is { replies: unknown[] } {
-  return typeof parsed === 'object' && parsed !== null
-    && Array.isArray((parsed as { replies?: unknown }).replies)
+  return isRecord(parsed) && Array.isArray(parsed.replies)
 }
 
 const REPLY_KINDS = new Set([
@@ -78,8 +80,8 @@ const REPLY_KINDS = new Set([
 
 /** ds-bot reply entries always carry spoken text, a known status kind, or presented files. */
 function isReplyEntry(entry: unknown): entry is BotObject {
-  if (typeof entry !== 'object' || entry === null) return false
-  const record = entry as Record<string, unknown>
+  if (!isRecord(entry)) return false
+  const record = entry
   return typeof record.text === 'string'
     || (typeof record.kind === 'string' && REPLY_KINDS.has(record.kind))
     || (Array.isArray(record.presented) && record.presented.length > 0)
@@ -89,12 +91,12 @@ function isReplyEntry(entry: unknown): entry is BotObject {
 function unwrapEnvelopes(candidate: string, seen: Set<string>): string[] {
   let parsed: unknown
   try { parsed = JSON.parse(candidate) } catch { return [] }
-  if (typeof parsed !== 'object' || parsed === null) return []
+  if (!isRecord(parsed)) return []
   const inner: string[] = []
   const push = (value: unknown) => {
     if (typeof value === 'string' && value.length > 0 && !seen.has(value)) { seen.add(value); inner.push(value) }
   }
-  const record = parsed as Record<string, unknown>
+  const record = parsed
   push(record.text)
   collectBlocks(record.content, push)
   return inner
@@ -104,8 +106,8 @@ function collectBlocks(value: unknown, push: (text: string) => void, depth = 0):
   // Tool results are untrusted; deeper envelopes retain the ordinary renderer.
   if (depth >= 32 || !Array.isArray(value)) return
   for (const block of value) {
-    if (typeof block !== 'object' || block === null) continue
-    const record = block as Record<string, unknown>
+    if (!isRecord(block)) continue
+    const record = block
     if (typeof record.text === 'string') push(record.text)
     collectBlocks(record.content, push, depth + 1)
   }

@@ -99,8 +99,9 @@ export async function readAcpBackendHistory(
   const result = signal !== undefined || backend === 'antigravity'
     ? await client.transferCall('dsh/sessionHistory', params, signal)
     : await client.transferCall('dsh/sessionHistory', params)
-  if (typeof result !== 'object' || result === null || Array.isArray(result) || !Array.isArray((result as { events?: unknown }).events)) {
+  if (typeof result !== 'object' || result === null || Array.isArray(result)
+    || !('events' in result) || !Array.isArray(result.events)) {
     throw new Error(`Invalid ${acpBackendLabel(backend)} history response.`)
   }
-  return (result as { events: unknown[] }).events
+  return result.events
 }

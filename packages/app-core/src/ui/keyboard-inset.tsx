@@ -8,15 +8,22 @@ const LAYOUT_ANIMATION_TYPES: Record<string, LayoutAnimationType> = LayoutAnimat
 const KeyboardInsetActiveContext = createContext(false)
 
 type KeyboardInsetsNativeModule = {
-  startObserving?: () => Promise<{ paddingBottom?: number; imeVisible?: boolean } | null>
-  addListener?: (eventName: string) => void
-  removeListeners?: (count: number) => void
+  startObserving: () => Promise<{ paddingBottom?: number; imeVisible?: boolean } | null>
+  addListener: (eventName: string) => void
+  removeListeners: (count: number) => void
+}
+
+function isKeyboardInsetsNativeModule(value: unknown): value is KeyboardInsetsNativeModule {
+  return typeof value === 'object' && value !== null
+    && 'startObserving' in value && typeof value.startObserving === 'function'
+    && 'addListener' in value && typeof value.addListener === 'function'
+    && 'removeListeners' in value && typeof value.removeListeners === 'function'
 }
 
 function androidNativeKeyboardInsets(): KeyboardInsetsNativeModule | undefined {
   if (Platform.OS !== 'android') return undefined
-  const mod = NativeModules?.DshRemoteKeyboardInsets as KeyboardInsetsNativeModule | undefined
-  return mod && typeof mod.startObserving === 'function' ? mod : undefined
+  const mod: unknown = NativeModules?.DshRemoteKeyboardInsets
+  return isKeyboardInsetsNativeModule(mod) ? mod : undefined
 }
 
 /**
@@ -93,7 +100,7 @@ function AndroidNativeKeyboardInset({
       animatedPaddingBottom.setValue(visible ? Math.max(0, paddingBottom) : Math.max(safeBottomRef.current, paddingBottom))
     }
 
-    const emitter = new NativeEventEmitter(nativeModule as NonNullable<typeof NativeModules.DshRemoteKeyboardInsets>)
+    const emitter = new NativeEventEmitter(nativeModule)
     const subscription = emitter.addListener(
       'remoteKeyboardInsetsChanged',
       (event: { paddingBottom?: number; imeVisible?: boolean }) => {

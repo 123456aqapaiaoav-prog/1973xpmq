@@ -40,6 +40,15 @@ import {
   type TriggerMode,
 } from './model'
 
+function isTargetMode(value: string): value is TargetMode {
+  return value === 'current' || value === 'existing' || value === 'new'
+}
+
+function isSchedulePreset(value: string): value is SchedulePreset {
+  return value === 'daily' || value === 'workdays' || value === 'weekly' || value === 'monthly'
+    || value === 'hourly' || value === 'minutely' || value === 'once' || value === 'cron'
+}
+
 export interface UseAutomationFormParams {
   selectedSession: RemoteSession | undefined
   availableSessions: readonly RemoteSession[]
@@ -242,11 +251,11 @@ export function useAutomationForm({
       if (found !== undefined) setFormModel(found.name)
     } else if (expandedRow === 'project') {
       setFormWorkspaceId(key)
-    } else if (expandedRow === 'sendTo') {
-      setFormTargetMode(key as TargetMode)
-    } else if (expandedRow === 'repeat') {
+    } else if (expandedRow === 'sendTo' && isTargetMode(key)) {
+      setFormTargetMode(key)
+    } else if (expandedRow === 'repeat' && isSchedulePreset(key)) {
       setTimingDirty(true)
-      const nextPreset = key as SchedulePreset
+      const nextPreset = key
       setFormPreset(nextPreset)
       setFormKind(presetToKind(nextPreset))
     } else if (expandedRow === 'time') {

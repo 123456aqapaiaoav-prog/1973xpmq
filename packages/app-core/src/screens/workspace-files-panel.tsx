@@ -133,8 +133,9 @@ export function WorkspaceFilesPanel({
         setRevision(v => v + 1)
       }
     } catch (e) {
-      if (!controller.signal.aborted && (e as Error | undefined)?.name !== 'AbortError') {
-        const code = (e as { code?: string })?.code
+      const errorName = e !== null && typeof e === 'object' && 'name' in e ? e.name : undefined
+      const code = e !== null && typeof e === 'object' && 'code' in e ? e.code : undefined
+      if (!controller.signal.aborted && errorName !== 'AbortError') {
         const msg = code === 'FEATURE_NOT_SUPPORTED' || code === 'UPLOAD_WORKSPACE_UNAVAILABLE'
           ? t.chat.uploadUnavailable
           : sessionToolsError(e)

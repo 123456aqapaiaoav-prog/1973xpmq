@@ -183,8 +183,8 @@ export function sessionChatImageLoader(session: RemoteSession) {
         }
       } else {
         const result = await acpClient.transferCall('dsh/sessionHistory', { sessionId: nativeId, backend })
-        if (typeof result === 'object' && result !== null && Array.isArray((result as { events?: unknown }).events)) {
-          events = (result as { events: unknown[] }).events
+        if (typeof result === 'object' && result !== null && 'events' in result && Array.isArray(result.events)) {
+          events = result.events
         }
         acpHistoryExhausted = true
       }
