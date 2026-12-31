@@ -56,7 +56,8 @@ Raw type-aware warnings include test doubles, library boundary types and intenti
 | Q3g | JS/TS client-core utility files type assertions (10) and file gates | completed | `ba172fb`; client-core/plugin tests, full Oxlint 0 errors / 188 existing warnings |
 | Q3h | JS/TS app-core utility files type assertions (12) and file gates | completed | `5322cbc`; app-core check/test, Android/iOS checks, full Oxlint 0 errors / 188 existing warnings |
 | Q3i | JS/TS plugin utility files type assertions (16 across 14 files) and file gates | completed | `cb6e5f2`; packages/plugin build, full plugin tests 157 files / 1,941 passed / 11 skipped (serial workers), full Oxlint 0 errors / 188 existing warnings |
-| Q3j | JS/TS remaining source unsafe type assertions and type-aware unsafe access | queued | — |
+| Q3j | JS/TS second plugin utility batch type assertions (18 across 16 files) and file gates | completed | `a3c08b7`; packages/plugin build, full plugin tests 157 files / 1,941 passed / 11 skipped (serial workers), full Oxlint 0 errors / 188 existing warnings |
+| Q3k | JS/TS remaining source unsafe type assertions and type-aware unsafe access | queued | — |
 | Q4 | JS/TS file/function size and complexity hotspots | queued | — |
 | Q5 | JS/TS resource lifecycle, `no-await-in-loop`, `no-console`, unused variables, hook dependencies | queued | — |
 | Q6 | JS/TS test-suite quality debt (type-aware warnings, dead mocks, test-only patterns) | queued | — |
@@ -329,3 +330,23 @@ Verification for Q3i:
 - `git diff --check` — passed
 - Verification note: default-worker full plugin runs hit 5s/10s `codex-domain` timing-test timeouts under current host load; the affected tests passed in isolation, and no test timeout, assertion, or gate was changed. The serial full-suite run is the recorded pass.
 - Commit: `cb6e5f2`
+
+### Batch Q3j details
+
+- Cleared 18 `no-unsafe-type-assertion` findings across 16 additional plugin files:
+  - `acp/adapters/copilot-process.ts`
+  - `client/hive-settings.ts`, `client/lan-web.ts`, `client/page-globals.ts`, `client/pairing-errors.ts`, `client/pairing.ts`
+  - `codex/app-server.ts`, `codex/history-reader.ts`, `codex/sanitizers.ts`
+  - `host-log-store.ts`
+  - `model-share/failures.ts`, `plugin-stream.ts`, `remote-directory-browser.ts`, `terminal-policy.ts`, `update-check.ts`, `workspace-upload-authority.ts`
+- Replaced DOM target, npm response, record, error-code, timer, stdout chunk, and unknown payload casts with runtime guards or explicit typed construction.
+- Added file-level `no-unsafe-type-assertion` gates for these 16 files and rebuilt both plugin bundles.
+
+Verification for Q3j:
+
+- `pnpm --filter './packages/**' -r build` — passed
+- Full plugin suite with one worker: `vitest run --minWorkers=1 --maxWorkers=1` — 157 files / 1,941 passed / 11 skipped
+- `pnpm exec oxlint --type-aware --quiet packages apps scripts` — 0 errors / 188 existing warnings
+- `node scripts/check-repository-contracts.mjs --manifests-only` — passed
+- `git diff --check` — passed
+- Commit: `a3c08b7`
