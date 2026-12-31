@@ -58,7 +58,8 @@ Raw type-aware warnings include test doubles, library boundary types and intenti
 | Q3i | JS/TS plugin utility files type assertions (16 across 14 files) and file gates | completed | `cb6e5f2`; packages/plugin build, full plugin tests 157 files / 1,941 passed / 11 skipped (serial workers), full Oxlint 0 errors / 188 existing warnings |
 | Q3j | JS/TS second plugin utility batch type assertions (18 across 16 files) and file gates | completed | `a3c08b7`; packages/plugin build, full plugin tests 157 files / 1,941 passed / 11 skipped (serial workers), full Oxlint 0 errors / 188 existing warnings |
 | Q3k | JS/TS app-core screen/service type assertions (15 across 13 files) and file gates | completed | `4c40923`; app-core check/test, Android/iOS checks, packages build, full Oxlint 0 errors / 188 existing warnings |
-| Q3l | JS/TS remaining source unsafe type assertions and type-aware unsafe access | queued | — |
+| Q3l | JS/TS app-core bot/renderer type assertions (10 across 9 files) and file gates | completed | `63a4068`; app-core check/test, Android/iOS checks, packages build, full Oxlint 0 errors / 188 existing warnings |
+| Q3m | JS/TS remaining source unsafe type assertions and type-aware unsafe access | queued | — |
 | Q4 | JS/TS file/function size and complexity hotspots | queued | — |
 | Q5 | JS/TS resource lifecycle, `no-await-in-loop`, `no-console`, unused variables, hook dependencies | queued | — |
 | Q6 | JS/TS test-suite quality debt (type-aware warnings, dead mocks, test-only patterns) | queued | — |
@@ -382,3 +383,30 @@ Verification for Q3k:
 - `node scripts/check-repository-contracts.mjs --manifests-only` — passed
 - `git diff --check` — passed
 - Commit: `4c40923`
+
+### Batch Q3l details
+
+- Cleared 10 `no-unsafe-type-assertion` findings across 9 app-core files:
+  - `screens/bot/ds-bot-settings-subpages.tsx`
+  - `screens/bot/editor.tsx` (2)
+  - `screens/bot/mentions.ts`
+  - `screens/bot/profile-sections.tsx`
+  - `screens/bot/view-card.tsx`
+  - `screens/bot/view-chart.tsx`
+  - `screens/pdf-preview.tsx`
+  - `services/chat-image-save-native.ts`
+  - `ui/mermaid/mermaid-renderer.tsx`
+- Replaced option-list, effort-list, mention target, table-row, chart category, native module, and renderer JSON casts with runtime validation and typed construction.
+- Added file-level `no-unsafe-type-assertion` gates for these 9 files.
+
+Verification for Q3l:
+
+- `pnpm --filter './packages/**' -r build` — passed
+- `pnpm --filter '@ds-harness-remote/app-core' check` — passed
+- `pnpm --filter '@ds-harness-remote/app-core' test` — 138 files / 1,228 tests passed
+- `pnpm --dir apps/android check` — passed
+- `pnpm --dir apps/ios check` — passed
+- `pnpm exec oxlint --type-aware --quiet packages apps scripts` — 0 errors / 188 existing warnings
+- `node scripts/check-repository-contracts.mjs --manifests-only` — passed
+- `git diff --check` — passed
+- Commit: `63a4068`
