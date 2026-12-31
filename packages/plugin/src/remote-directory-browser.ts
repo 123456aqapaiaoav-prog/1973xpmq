@@ -39,7 +39,9 @@ export async function createHostChildDirectory(parent: unknown, name: unknown): 
     await mkdir(target)
     return target
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'EEXIST') throw new RpcError('ALREADY_EXISTS', 'The name is already in use.')
+    if (error !== null && typeof error === 'object' && 'code' in error && error.code === 'EEXIST') {
+      throw new RpcError('ALREADY_EXISTS', 'The name is already in use.')
+    }
     throw new RpcError('DIRECTORY_CREATE_FAILED', 'Could not create the folder.')
   }
 }

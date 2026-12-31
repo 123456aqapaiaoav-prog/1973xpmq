@@ -122,8 +122,9 @@ export class PluginUpdateChecker {
         headers: { accept: 'application/json' },
       })
       if (!response.ok) throw new Error(`dist-tags responded ${response.status}`)
-      const tags = await response.json() as Record<string, unknown>
-      if (typeof tags.latest !== 'string' || !SEMVER_PATTERN.test(tags.latest)) return undefined
+      const tags: unknown = await response.json()
+      if (typeof tags !== 'object' || tags === null || Array.isArray(tags)
+        || !('latest' in tags) || typeof tags.latest !== 'string' || !SEMVER_PATTERN.test(tags.latest)) return undefined
       return tags.latest
     } finally {
       clearTimeout(timeout)

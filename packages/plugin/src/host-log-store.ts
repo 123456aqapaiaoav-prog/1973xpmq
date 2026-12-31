@@ -293,16 +293,24 @@ function sanitizeLogMessage(message: string): string {
   return `${collapsed.slice(0, MAX_LINE_CHARS)}...`
 }
 
+function parseLogLevel(value: string | undefined): LogLevel {
+  switch (value?.toLowerCase()) {
+    case 'debug': return 'debug'
+    case 'warn': return 'warn'
+    case 'error': return 'error'
+    default: return 'info'
+  }
+}
+
 function parsePersistedLine(line: string, seq: number): PluginLogEntry {
   const match = line.match(/^(\d{4}-\d{2}-\d{2}T\S+)\s+\[(DEBUG|INFO|WARN|ERROR)\]\s+(.*)$/)
   if (match === null) {
     return { seq, timestamp: '', level: 'info', line }
   }
-  const level = match[2]!.toLowerCase() as LogLevel
   return {
     seq,
-    timestamp: match[1]!,
-    level,
+    timestamp: match[1] ?? '',
+    level: parseLogLevel(match[2]),
     line,
   }
 }
@@ -325,7 +333,7 @@ async function readTailUtf8(filePath: string, totalSize: number, maxBytes: numbe
 }
 
 function isEnoent(error: unknown): boolean {
-  return typeof error === 'object' && error !== null && (error as { code?: unknown }).code === 'ENOENT'
+  return typeof error === 'object' && error !== null && 'code' in error && error.code === 'ENOENT'
 }
 
 function safeFsErrorMessage(error: unknown): string {

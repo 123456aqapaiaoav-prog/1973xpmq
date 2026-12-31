@@ -30,10 +30,13 @@ return primitives.Switch }
   ));
 
   // packages/plugin/src/client/page-globals.ts
+  function isHarnessWindow(value) {
+    return value !== window && "__ModuleLoader__" in value;
+  }
   function harnessPage() {
     let parent = window.parent;
     try {
-      if (parent !== void 0 && parent !== window && window.__ModuleLoader__ !== void 0 && parent.__ModuleLoader__ === window.__ModuleLoader__) return parent;
+      if (isHarnessWindow(parent) && window.__ModuleLoader__ !== void 0 && parent.__ModuleLoader__ === window.__ModuleLoader__) return parent;
     } catch {
     }
     return window;
@@ -4719,7 +4722,7 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
             disabled: disabled || pending,
             "aria-label": `${memberName(agent)} \xB7 ${t("hiveMode")}`,
             onChange: (event) => {
-              let mode = event.target.value;
+              let target = event.target, mode = target !== null && typeof target == "object" && "value" in target && typeof target.value == "string" ? target.value : "";
               mode === current || !agent.options.some((option) => option.id === mode) || (mode === "full-access" || mode === "bypassPermissions") && !page.confirm(t(
                 mode === "full-access" ? "hiveFullConfirm" : "hiveBypassConfirm",
                 { title: room.title, name: memberName(agent) }
@@ -4817,7 +4820,7 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
   // packages/plugin/src/client/pairing-errors.ts
   init_page_globals();
   function pairingFailureMessage(reason, t) {
-    let source = reason, code = typeof source?.details?.remoteCode == "string" ? source.details.remoteCode : typeof source?.code == "string" ? source.code : void 0;
+    let source = reason !== null && typeof reason == "object" ? reason : void 0, details = source !== void 0 && "details" in source && typeof source.details == "object" && source.details !== null ? source.details : void 0, remoteCode = details !== void 0 && "remoteCode" in details && typeof details.remoteCode == "string" ? details.remoteCode : void 0, directCode = source !== void 0 && "code" in source && typeof source.code == "string" ? source.code : void 0, code = remoteCode ?? directCode;
     switch (code) {
       case "PAIRING_UNSUPPORTED":
         return t("pairingUnsupported");
@@ -4945,6 +4948,10 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
   }
 
   // packages/plugin/src/client/pairing.ts
+  function eventValue(event) {
+    let target = event.target;
+    return target !== null && typeof target == "object" && "value" in target && typeof target.value == "string" ? target.value : "";
+  }
   function createHostPairingPanel(React) {
     return function(props) {
       let { t } = props, [view, setView] = React.useState(void 0), [image, setImage] = React.useState(void 0), [now, setNow] = React.useState(Date.now()), [code, setCode] = React.useState(""), [busy, setBusy] = React.useState(!props.disabled && !!props.serverUrl), [locked, setLocked] = React.useState(!1), [error, setError] = React.useState(void 0), mounted = React.useRef(!1), flight = React.useRef(!1), epoch = React.useRef(0), hydratedServer = React.useRef(void 0), prevServerUrl = React.useRef(props.serverUrl), attempts = React.useRef(/* @__PURE__ */ new Set()), completed = React.useRef(void 0), completing = React.useRef(void 0), completion = React.useRef(props.onComplete);
@@ -5137,7 +5144,7 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
             disabled: busy,
             placeholder: t("pairingCode"),
             "aria-label": t("pairingCode"),
-            onChange: (event) => setCode(event.target.value.replace(/[^0-9]/g, "").slice(0, 8))
+            onChange: (event) => setCode(eventValue(event).replace(/[^0-9]/g, "").slice(0, 8))
           })),
           React.createElement("p", { className: "dshRemotePairingCodeWarning" }, t("pairingWarning")),
           React.createElement("div", { className: "dshRemotePairingCodeActions" }, React.createElement("button", { type: "submit", className: "dshRemoteSave", disabled: busy || props.disabled || !/^[0-9]{8}$/.test(code) }, t("pairingConfirm")), React.createElement("button", { type: "button", className: "dshRemoteDiscard", disabled: busy || props.disabled, onClick: () => void run("cancel") }, t("pairingCancel")))
@@ -11251,12 +11258,18 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
       protocol = location.protocol, hostname = location.hostname, origin = location.origin, search = location.search;
     else
       return;
-    if (!(protocol !== "http:" || typeof hostname != "string" || !IP_HOST.test(hostname)) && !((hostname.startsWith("127.") || hostname === "[::1]") && !globalThis.performance?.getEntriesByType?.("navigation")[0]?.serverTiming?.some((metric) => metric.name === "dsh-lan")) && !(typeof search == "string" && new URLSearchParams(search).get("dshDesktop") === "1") && !(typeof origin != "string" || origin.length === 0))
-      try {
-        return new URL("/__remote/lan-status", origin);
-      } catch {
-        return;
+    if (!(protocol !== "http:" || typeof hostname != "string" || !IP_HOST.test(hostname))) {
+      if (hostname.startsWith("127.") || hostname === "[::1]") {
+        let navigation = globalThis.performance?.getEntriesByType?.("navigation")[0], serverTiming = navigation !== void 0 && "serverTiming" in navigation ? navigation.serverTiming : void 0;
+        if (!Array.isArray(serverTiming) || !serverTiming.some((metric) => metric !== null && typeof metric == "object" && "name" in metric && metric.name === "dsh-lan")) return;
       }
+      if (!(typeof search == "string" && new URLSearchParams(search).get("dshDesktop") === "1") && !(typeof origin != "string" || origin.length === 0))
+        try {
+          return new URL("/__remote/lan-status", origin);
+        } catch {
+          return;
+        }
+    }
   }
   function createLanWebProbe(original, location, options = {}) {
     if (options.desktop === !0) return;

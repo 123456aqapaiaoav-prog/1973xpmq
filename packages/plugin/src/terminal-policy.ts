@@ -4,6 +4,10 @@ import { RpcError } from './safe-error.js'
 import type { TypertRpcResult } from './typert-gateway-contract.js'
 import { parseCodexSessionId } from './codex/session-id.js'
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
 export const TERMINAL_CALLS = new Set(['terminal/environment', 'terminal/shells', 'terminal/list',
   'terminal/create', 'terminal/write', 'terminal/resize', 'terminal/rename', 'terminal/close'])
 export const TERMINAL_STREAMS = new Set(['terminal/follow', 'terminal/retain', 'terminal/watch'])
@@ -72,7 +76,7 @@ export class TerminalPolicy {
       this.attachments.delete(reservation.key)
     }
     if (endpoint === 'terminal/list' && result.ok && Array.isArray(result.value)) {
-      const args = (payload as { args: Record<string, unknown> }).args
+      const args = isRecord(payload) && 'args' in payload && isRecord(payload.args) ? payload.args : {}
       const session = args.sessionId ?? args.agentId
       return { ok: true, value: this.ownedRoster(session, result.value) }
     }

@@ -108,8 +108,8 @@ export class CodexHistoryReader {
         }
         const inlineFull = rawTurn.itemsView === 'full'
           || rawTurn.itemsView === undefined && itemsView === 'full' && Array.isArray(rawTurn.items)
-        const items = inlineFull ? rawTurn.items as unknown[] : await this.readThreadItems(threadId, rawTurn.id)
-        if (items.some(item => !isRecord(item))) {
+        const items: unknown = inlineFull ? rawTurn.items : await this.readThreadItems(threadId, rawTurn.id)
+        if (!Array.isArray(items) || items.some(item => !isRecord(item))) {
           throw new RpcError('CODEX_INVALID_RESPONSE', 'Codex App Server returned an invalid history Item.')
         }
         return { ...rawTurn, items }

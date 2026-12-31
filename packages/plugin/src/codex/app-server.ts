@@ -172,7 +172,11 @@ export class CodexAppServerClient implements CodexAppServerLike {
       if (this.process === child) this.handleProcessFailure('CODEX_APP_SERVER_EXITED', error)
     })
     child.stdout.on('data', chunk => {
-      if (this.process === child) this.consumeStdout(child, Buffer.from(chunk as Uint8Array))
+      if (this.process !== child) return
+      const data: unknown = chunk
+      if (typeof data === 'string') this.consumeStdout(child, Buffer.from(data))
+      else if (data instanceof Uint8Array) this.consumeStdout(child, Buffer.from(data))
+      else if (data instanceof ArrayBuffer) this.consumeStdout(child, Buffer.from(new Uint8Array(data)))
     })
     child.stderr.on('data', chunk => {
       if (this.process !== child) return

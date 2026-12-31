@@ -50,8 +50,9 @@ export class CopilotAcpClient extends ClaudeAcpClient {
 
   override async call(method: string, params: unknown, timeoutMs?: number): Promise<unknown> {
     const result = await super.call(method, params, timeoutMs)
-    if (method === 'session/new') {
-      const token = this.sessionLoadToken((result as { sessionId: string }).sessionId)
+    if (method === 'session/new' && typeof result === 'object' && result !== null
+      && 'sessionId' in result && typeof result.sessionId === 'string') {
+      const token = this.sessionLoadToken(result.sessionId)
       if (token) this.freshSessions.add(token)
     }
     return result

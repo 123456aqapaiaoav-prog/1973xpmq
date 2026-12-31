@@ -60,7 +60,9 @@ export function createHiveRoomList(React: ClientReact) {
         value: current, disabled: disabled || pending,
         'aria-label': `${memberName(agent)} · ${t('hiveMode')}`,
         onChange: (event: Event) => {
-          const mode = (event.target as HTMLSelectElement).value
+          const target = event.target
+          const mode = target !== null && typeof target === 'object'
+            && 'value' in target && typeof target.value === 'string' ? target.value : ''
           if (mode === current || !agent.options.some(option => option.id === mode)) return
           if ((mode === 'full-access' || mode === 'bypassPermissions')
             && !window.confirm(t(mode === 'full-access' ? 'hiveFullConfirm' : 'hiveBypassConfirm',

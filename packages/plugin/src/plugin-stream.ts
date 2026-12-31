@@ -171,7 +171,8 @@ export async function connectPluginStream(client: Pick<RemoteClientCore, 'rpc' |
     release()
   })
   const offEvent = client.onEvent(({ event, data }) => {
-    if (event !== 'plugin.stream.frame' || (data as { id?: unknown } | null)?.id !== id) return
+    if (event !== 'plugin.stream.frame' || data === null || typeof data !== 'object'
+      || !('id' in data) || data.id !== id) return
     const result = pluginStreamFrameSchema.safeParse(data)
     if (!result.success) return channel.close()
     const frame = result.data

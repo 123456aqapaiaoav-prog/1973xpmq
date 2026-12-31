@@ -10,9 +10,15 @@ import { messageOf } from './presentation.js'
  * falls back to the existing message mapping.
  */
 export function pairingFailureMessage(reason: unknown, t: Translate): string {
-  const source = reason as { code?: string; details?: { remoteCode?: string } } | null
-  const code = typeof source?.details?.remoteCode === 'string' ? source.details.remoteCode
-    : typeof source?.code === 'string' ? source.code : undefined
+  const source = reason !== null && typeof reason === 'object' ? reason : undefined
+  const details = source !== undefined && 'details' in source && typeof source.details === 'object' && source.details !== null
+    ? source.details
+    : undefined
+  const remoteCode = details !== undefined && 'remoteCode' in details && typeof details.remoteCode === 'string'
+    ? details.remoteCode
+    : undefined
+  const directCode = source !== undefined && 'code' in source && typeof source.code === 'string' ? source.code : undefined
+  const code = remoteCode ?? directCode
   switch (code) {
     case 'PAIRING_UNSUPPORTED': return t('pairingUnsupported')
     case 'PAIRING_DEVICE_CONFLICT': return t('pairingDeviceConflict')

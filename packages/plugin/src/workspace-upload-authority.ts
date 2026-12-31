@@ -3,6 +3,10 @@ import { parseCodexSessionId } from './codex/session-id.js'
 import { RpcError } from './safe-error.js'
 import type { LocalTypertGateway } from './typert-gateway-contract.js'
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
 /** Resolve a session workspace root only through backend authority; never accept a Client cwd/path. */
 export function resolveSessionWorkspaceRoot(
   gateway: LocalTypertGateway | undefined,
@@ -43,8 +47,10 @@ export function resolveSessionWorkspaceRoot(
     // The official authenticated Peer filters this list by session visibility.
     const result = await gateway.dispatch('session/list', { args: { _request: {} } }, signal)
     signal.throwIfAborted()
-    const value = result.ok ? result.value as { items?: { sessionId?: string; cwd?: string }[] } | undefined : undefined
-    return value?.items?.find(item => item.sessionId === sessionId)?.cwd
+    const value = result.ok ? result.value : undefined
+    if (!isRecord(value) || !Array.isArray(value.items)) return undefined
+    const item = value.items.find(entry => isRecord(entry) && entry.sessionId === sessionId)
+    return isRecord(item) && typeof item.cwd === 'string' ? item.cwd : undefined
   }
 }
 

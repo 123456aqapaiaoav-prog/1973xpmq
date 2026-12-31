@@ -27,11 +27,14 @@ export function parseCallEnvelope(input: unknown): { method: string; params: unk
 export function parseRespond(input: unknown): { requestHandle: string; decision: 'accept' | 'decline' | 'cancel' } {
   if (!isRecord(input)
     || typeof input.requestHandle !== 'string'
-    || !['accept', 'decline', 'cancel'].includes(String(input.decision))
     || Object.keys(input).some(key => key !== 'requestHandle' && key !== 'decision')) {
     throw new RpcError('INVALID_MESSAGE', 'The Codex approval response is invalid.')
   }
-  return input as { requestHandle: string; decision: 'accept' | 'decline' | 'cancel' }
+  const decision = input.decision
+  if (decision !== 'accept' && decision !== 'decline' && decision !== 'cancel') {
+    throw new RpcError('INVALID_MESSAGE', 'The Codex approval response is invalid.')
+  }
+  return { requestHandle: input.requestHandle, decision }
 }
 
 export function accountCanRun(result: unknown): boolean {

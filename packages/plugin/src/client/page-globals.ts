@@ -1,10 +1,14 @@
 // Harness can run this package's script in a same-origin iframe. The Remote
 // controls are rendered into the Harness page by the shared React renderer.
 // Browser bundles use that same page for DOM operations and page-wide hooks.
+function isHarnessWindow(value: Window): value is Window & typeof globalThis {
+  return value !== window && '__ModuleLoader__' in value
+}
+
 function harnessPage(): Window & typeof globalThis {
-  const parent = window.parent as Window & typeof globalThis | undefined
+  const parent = window.parent
   try {
-    if (parent !== undefined && parent !== window && window.__ModuleLoader__ !== undefined
+    if (isHarnessWindow(parent) && window.__ModuleLoader__ !== undefined
       && parent.__ModuleLoader__ === window.__ModuleLoader__) return parent
   } catch {
     // A Web client embedded by another origin has its own page and loader.

@@ -48,7 +48,7 @@ function hostLabel(hostName: string, hostId: string): string {
 /** Map an RPC error from the lending Host onto a user-facing explanation. */
 export function explainHostRejection(error: unknown, hostName: string, hostId: string, modelId: string): BorrowFailure {
   const host = hostLabel(hostName, hostId)
-  const remoteCode = (error as { code?: unknown } | null)?.code
+  const remoteCode = error !== null && typeof error === 'object' && 'code' in error ? error.code : undefined
   const detail = error instanceof Error ? error.message : typeof error === 'string' ? error : ''
   const lower = detail.toLowerCase()
 

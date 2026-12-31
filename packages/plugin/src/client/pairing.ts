@@ -6,6 +6,12 @@ import { messageOf } from './presentation.js'
 import { pairingFailureMessage } from './pairing-errors.js'
 import { loginQrPlaceholder } from './login.js'
 
+function eventValue(event: Event): string {
+  const target = event.target
+  return target !== null && typeof target === 'object'
+    && 'value' in target && typeof target.value === 'string' ? target.value : ''
+}
+
 export function createHostPairingPanel(React: ClientReact) {
   return function HostPairingPanel(props: {
     control: <T>(endpoint: string, payload?: unknown) => Promise<T>
@@ -214,7 +220,7 @@ export function createHostPairingPanel(React: ClientReact) {
       } }, React.createElement('label', null, React.createElement('input', {
         type: 'text', inputMode: 'numeric', autoComplete: 'off', pattern: '[0-9]{8}', maxLength: 8, value: code, disabled: busy,
         placeholder: t('pairingCode'), 'aria-label': t('pairingCode'),
-        onChange: (event: Event) => setCode((event.target as HTMLInputElement).value.replace(/[^0-9]/g, '').slice(0, 8)),
+        onChange: (event: Event) => setCode(eventValue(event).replace(/[^0-9]/g, '').slice(0, 8)),
       })), React.createElement('p', { className: 'dshRemotePairingCodeWarning' }, t('pairingWarning')),
       React.createElement('div', { className: 'dshRemotePairingCodeActions' }, React.createElement('button', { type: 'submit', className: 'dshRemoteSave', disabled: busy || props.disabled || !/^[0-9]{8}$/.test(code) }, t('pairingConfirm')), React.createElement('button', { type: 'button', className: 'dshRemoteDiscard', disabled: busy || props.disabled, onClick: () => void run('cancel') }, t('pairingCancel')))),
       error === undefined ? null : React.createElement('p', { role: 'alert', className: 'dshRemoteError' }, error),
