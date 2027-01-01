@@ -1017,3 +1017,4 @@ Verification for Q7:
 - Remaining source assertion count: 449.
 - Blockers: none. Runnable evidence: plugin lifecycle start/stop tests and
   Android/iOS workspace checks passed in the surrounding verification run.
+- Commit: `64c8403`.
