@@ -77,7 +77,8 @@ Raw type-aware warnings include test doubles, library boundary types and intenti
 | Q3z | JS/TS app-core Codex history event/view type assertions (2 in 1 file) and file gate | completed | `3366ec8`; app-core check/test 138 files / 1,228 passed, Android/iOS checks, packages build, Oxlint/contracts passed |
 | Q3aa | JS/TS app-core terminal retention/frame type assertions (2 in 1 file) and file gate | completed | `2bfe835`; app-core check/test 138 files / 1,228 passed, Android/iOS checks, packages build, Oxlint/contracts passed |
 | Q3ab | JS/TS plugin ACP virtual-history event type assertions (2 in 1 file) and file gate | completed | `567e7c8`; builds, bundle verification, targeted tests 3 files / 62 passed, lifecycle 16 passed, Oxlint/contracts passed |
-| Q3ac | JS/TS remaining source unsafe type assertions and type-aware unsafe access | queued | — |
+| Q3ac | JS/TS plugin Antigravity transcript-watcher records (2 in 1 file) and file gate | completed | `d6840c5`; builds, bundle verification, targeted tests 3 files / 36 passed, lifecycle 16 passed, Oxlint/contracts passed |
+| Q3ad | JS/TS remaining source unsafe type assertions and type-aware unsafe access | queued | — |
 | Q4 | JS/TS file/function size and complexity hotspots | queued | — |
 | Q5 | JS/TS resource lifecycle, `no-await-in-loop`, `no-console`, unused variables, hook dependencies | queued | — |
 | Q6 | JS/TS test-suite quality debt (type-aware warnings, dead mocks, test-only patterns) | queued | — |
@@ -839,3 +840,23 @@ Verification for Q3ab:
 - Runnable evidence: shared build and bundle verification passed; lifecycle tests start/stop the plugin.
 - Retrospective summary: the initial reconstruction changed object identity for valid events; the existing identity test caught it and the final code preserves identity for valid entries while constructing only normalized malformed-time entries.
 - Commit: `567e7c8`
+
+### Batch Q3ac details
+
+- Cleared 2 `no-unsafe-type-assertion` sites in `plugin/src/acp/adapters/antigravity/transcript-watcher.ts` by normalizing parsed records into `StepLogRecord` instead of asserting JSON results.
+- Preserved permissive partial records required by existing tests: missing status defaults to `RUNNING`, missing timestamps normalize to empty strings, and malformed optional fields are dropped.
+- Added the file-level `no-unsafe-type-assertion` gate; rebuilt the plugin bundle.
+
+Verification for Q3ac:
+
+- `pnpm --filter './packages/**' -r build` — passed
+- `node scripts/verify-dsh-plugin.mjs` — passed
+- Targeted tests (Antigravity watcher/loader/process): 3 files / 36 passed
+- Plugin lifecycle start/stop tests: 16 passed
+- `pnpm exec oxlint --type-aware --quiet packages apps scripts` — 0 errors / 188 existing warnings
+- Full `node scripts/check-repository-contracts.mjs` — passed
+- `node --test scripts/check-repository-contracts.test.mjs` — 14 passed
+- `git diff --check` — passed
+- Runnable evidence: shared build and bundle verification passed; lifecycle tests start/stop the plugin.
+- Retrospective summary: the first strict guard rejected existing partial-record fixtures (14 failures); normalization retained permissive input compatibility and all 36 targeted tests then passed.
+- Commit: `d6840c5`
