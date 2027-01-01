@@ -68,7 +68,8 @@ Raw type-aware warnings include test doubles, library boundary types and intenti
 | Q3q | JS/TS plugin pairing/credential/workspace/replay type assertions (12 across 4 files) and file gates | completed | `e7546eb`; builds, plugin bundle verification, targeted tests 7 files / 190 passed, full suite 156/157 files (pre-existing codex-domain timeout), Oxlint and contracts passed |
 | Q3r | JS/TS plugin route/upload/rpc-client type assertions (15 across 4 files) and file gates | completed | `6d7b839`; builds, bundle verification, targeted tests 8 files / 106 passed, plugin lifecycle 16 passed, Oxlint/contracts passed; full plugin suite retains pre-existing codex-domain timeout |
 | Q3s | JS/TS plugin identity/secret/worktree/loopback type assertions (9 across 4 files) and file gates | completed | `013da49`; builds, bundle verification, targeted tests 8 files / 98 passed / 3 skipped, lifecycle 16 passed, Oxlint/contracts passed |
-| Q3t | JS/TS remaining source unsafe type assertions and type-aware unsafe access | queued | — |
+| Q3t | JS/TS plugin config/codex-policy/opencode type assertions (9 across 3 files) and file gates | completed | `2fd7ae5`; builds, bundle verification, targeted tests 5 files / 71 passed, lifecycle 16 passed, Oxlint/contracts passed |
+| Q3u | JS/TS remaining source unsafe type assertions and type-aware unsafe access | queued | — |
 | Q4 | JS/TS file/function size and complexity hotspots | queued | — |
 | Q5 | JS/TS resource lifecycle, `no-await-in-loop`, `no-console`, unused variables, hook dependencies | queued | — |
 | Q6 | JS/TS test-suite quality debt (type-aware warnings, dead mocks, test-only patterns) | queued | — |
@@ -633,3 +634,27 @@ Verification for Q3s:
 - Runnable evidence: package build and bundle verification passed; lifecycle tests load/start/stop the plugin; no GUI startup applies to this plugin library boundary.
 - Retrospective summary: all changes are localized boundary guards; no API or dependency changes. No subagents were used; validation was serial and targeted. Residual risk is the pre-existing full-suite timeout.
 - Commit: `013da49`
+
+### Batch Q3t details
+
+- Cleared 9 `no-unsafe-type-assertion` sites across 3 plugin files:
+  - `acp/adapters/opencode-process.ts` (3)
+  - `codex/method-policy.ts` (3)
+  - `config.ts` (3)
+- Replaced session-update params/archive entries/stdout chunks, Codex schema keys/parse results, and volatile-schema probing with runtime guards and typed reconstruction.
+- Added file-level `no-unsafe-type-assertion` gates for these 3 files and rebuilt the plugin bundle.
+
+Verification for Q3t:
+
+- `pnpm --filter './packages/**' -r build` — passed
+- `node scripts/verify-dsh-plugin.mjs` — passed
+- Targeted tests (config, ACP method policy, OpenCode process/native API, Codex virtual harness): 5 files / 71 passed
+- Plugin lifecycle start/stop tests: 16 passed
+- `pnpm exec oxlint --type-aware --quiet packages apps scripts` — 0 errors / 188 existing warnings
+- Full `node scripts/check-repository-contracts.mjs` — passed
+- `node --test scripts/check-repository-contracts.test.mjs` — 14 passed
+- `git diff --check` — passed
+- Full plugin suite retains the known pre-existing `codex-domain` timeout; Q3t targeted coverage passed with no new failure.
+- Runnable evidence: package build and bundle verification passed; lifecycle tests load/start/stop the plugin; no GUI startup applies to this plugin library boundary.
+- Retrospective summary: behavior-preserving guards only, no public API or dependency changes. Residual risk remains the pre-existing full-suite timeout.
+- Commit: `2fd7ae5`
