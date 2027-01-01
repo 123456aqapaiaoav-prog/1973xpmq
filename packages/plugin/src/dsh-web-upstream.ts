@@ -38,6 +38,25 @@ function originalObject(value: unknown): unknown {
   return typeof value === 'object' && value !== null ? (Reflect.get(value, cordisOriginal) ?? value) : value
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function isWebServerLike(value: unknown): value is { getOrigin(): string } {
+  return isRecord(value) && typeof value.getOrigin === 'function'
+}
+
+function isDshWebBrowserAuth(value: unknown): value is DshWebBrowserAuth {
+  return isRecord(value)
+    && typeof value.authenticatedUrl === 'function'
+    && typeof value.authorizeIndex === 'function'
+    && typeof value.requestRejection === 'function'
+}
+
+function hasEntryUrlAdmit(value: unknown): value is { admit: DshWebEntryUrlAuth['admit'] } {
+  return isRecord(value) && typeof value.admit === 'function'
+}
+
 function safeGetService(ctx: DshWebContextLike | undefined, name: string): unknown {
   if (ctx === undefined) return undefined
   try {
@@ -96,9 +115,9 @@ export function resolveDshWebRuntime(
 
 /** Plugin HTTP handlers may exist without a mounted Web GUI. */
 export function resolvePluginWebRuntime(ctx: DshWebContextLike, rootCtx?: DshWebContextLike): DshWebRuntime | undefined {
-  const listener = safeGetService(ctx, 'webServer') as { getOrigin?(): string } | undefined
-  const auth = safeGetService(ctx, 'connection') as (Partial<DshWebBrowserAuth> & { admit?: DshWebEntryUrlAuth['admit'] }) | undefined
-  if (typeof listener?.getOrigin !== 'function') return
+  const listener = safeGetService(ctx, 'webServer')
+  const auth = safeGetService(ctx, 'connection')
+  if (!isWebServerLike(listener)) return
   let origin: URL
   try {
     origin = new URL(listener.getOrigin())
@@ -106,13 +125,9 @@ export function resolvePluginWebRuntime(ctx: DshWebContextLike, rootCtx?: DshWeb
     return
   }
   if (!['http:', 'https:'].includes(origin.protocol) || origin.href !== origin.origin + '/') return
-  if (typeof auth?.authenticatedUrl === 'function'
-    && typeof auth.authorizeIndex === 'function'
-    && typeof auth.requestRejection === 'function') {
-    return { origin, auth: auth as DshWebBrowserAuth }
-  }
-  const rawAuth = originalObject(auth) as { admit?: DshWebEntryUrlAuth['admit'] } | undefined
-  if (typeof rawAuth?.admit !== 'function') return
+  if (isDshWebBrowserAuth(auth)) return { origin, auth }
+  const rawAuth = originalObject(auth)
+  if (!hasEntryUrlAdmit(rawAuth)) return
   const entries: unknown[] = []
   const emitEntryUrls = (target: DshWebContextLike | undefined): void => {
     try {
@@ -131,7 +146,7 @@ export function resolvePluginWebRuntime(ctx: DshWebContextLike, rootCtx?: DshWeb
     origin,
     entryAuth: {
       entryUrl,
-      admit: request => rawAuth.admit!(request),
+      admit: request => rawAuth.admit(request),
     },
     authIdentity: rawAuth,
     listenerIdentity: originalObject(listener),
