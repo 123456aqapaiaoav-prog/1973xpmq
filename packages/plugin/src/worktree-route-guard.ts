@@ -8,6 +8,10 @@ import { RpcError } from './safe-error.js'
 
 const exec = promisify(execFile)
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
 /** Require an exact registered workspace path before the local plugin changes Git state. */
 export async function guardWorktreeRoute(
   gateway: LocalTypertGateway | undefined,
@@ -77,11 +81,11 @@ async function assertSafeLayout(root: string): Promise<void> {
     try {
       if (!(await lstat(path)).isDirectory()) throw new Error('redirected worktree layout')
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
+      if (error === null || typeof error !== 'object' || !('code' in error) || error.code !== 'ENOENT') throw error
     }
   }
 }
 
 function record(value: unknown): Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}
+  return isRecord(value) ? value : {}
 }

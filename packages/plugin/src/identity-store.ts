@@ -887,12 +887,15 @@ export async function assertOwnedRemoteStorage(
     }
     if (names.has('server-credentials.json')) {
       // Use the existing strict schema and permission checks without refreshing or writing.
-      const raw = JSON.parse(await readFile(join(directory, 'server-credentials.json'), 'utf8')) as { serverUrl?: unknown; deviceId?: unknown }
-      if (typeof raw.serverUrl !== 'string') throw rejected('IDENTITY_INVALID')
-      const expectedDeviceId = role === 'client' && typeof raw.deviceId === 'string' && z.string().uuid().safeParse(raw.deviceId).success
-        ? raw.deviceId
+      const raw: unknown = JSON.parse(await readFile(join(directory, 'server-credentials.json'), 'utf8'))
+      if (raw === null || typeof raw !== 'object' || !('serverUrl' in raw)) throw rejected('IDENTITY_INVALID')
+      const serverUrl = raw.serverUrl
+      if (typeof serverUrl !== 'string') throw rejected('IDENTITY_INVALID')
+      const rawDeviceId = 'deviceId' in raw ? raw.deviceId : undefined
+      const expectedDeviceId = role === 'client' && typeof rawDeviceId === 'string' && z.string().uuid().safeParse(rawDeviceId).success
+        ? rawDeviceId
         : record.deviceId
-      const credentials = await new ServerCredentialStore(directory, { secretStore }).load(raw.serverUrl, expectedDeviceId)
+      const credentials = await new ServerCredentialStore(directory, { secretStore }).load(serverUrl, expectedDeviceId)
       if (credentials === undefined) throw rejected('IDENTITY_INVALID')
       const origin = new URL(credentials.serverUrl)
       if (!['http:', 'https:'].includes(origin.protocol)) throw rejected('IDENTITY_INVALID')
@@ -1362,7 +1365,8 @@ function isScopedClientDirectory(directory: string): boolean {
 
 async function isSecretBackedIdentityFile(devicePath: string): Promise<boolean> {
   try {
-    const record = JSON.parse(await readFile(devicePath, 'utf8')) as { secretStorage?: unknown }
+    const record: unknown = JSON.parse(await readFile(devicePath, 'utf8'))
+    if (record === null || typeof record !== 'object' || !('secretStorage' in record)) return false
     return record.secretStorage === 'os' || record.secretStorage === 'file'
   } catch {
     return false

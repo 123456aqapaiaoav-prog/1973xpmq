@@ -42,7 +42,9 @@ async function replaceFile(temporary: string, path: string): Promise<void> {
       await rename(temporary, path)
       return
     } catch (error) {
-      const code = (error as NodeJS.ErrnoException | undefined)?.code
+      const code = error !== null && typeof error === 'object' && 'code' in error && typeof error.code === 'string'
+        ? error.code
+        : undefined
       if (!RETRYABLE_REPLACE_CODES.has(code ?? '')) throw error
       lastError = error
       await new Promise(resolve => setTimeout(resolve, 25 * 2 ** attempt))
@@ -101,7 +103,7 @@ export class FileSecretStore implements SecretStore {
     try {
       return await readFile(this.path(key), 'utf8')
     } catch (error) {
-      if ((error as NodeJS.ErrnoException | undefined)?.code === 'ENOENT') return undefined
+      if (error !== null && typeof error === 'object' && 'code' in error && error.code === 'ENOENT') return undefined
       throw error
     }
   }

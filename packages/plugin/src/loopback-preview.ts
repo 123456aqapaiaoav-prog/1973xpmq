@@ -147,9 +147,10 @@ export class LoopbackPreview {
     try {
       const chunks: Buffer[] = []; let length = 0
       for await (const chunk of req) {
-        length += (chunk as Buffer).length
+        if (!Buffer.isBuffer(chunk)) throw new RpcError('INVALID_MESSAGE', 'Preview request body must be binary.')
+        length += chunk.length
         if (length > LOOPBACK_MAX_BODY_BYTES) throw new RpcError('PAYLOAD_TOO_LARGE', 'Preview request body is limited to 1 MiB.')
-        chunks.push(chunk as Buffer)
+        chunks.push(chunk)
       }
       const head = await this.client.rpc<LoopbackHttpHead>('loopback.call', { op: 'http.open', id, port,
         path: req.url ?? '/', method: req.method ?? 'GET', headers: this.headers(req, port),
@@ -198,7 +199,7 @@ export class LoopbackPreview {
     const close = (): void => { controller.abort(); socket.terminate(); void this.release(id) }
     socket.on('error', close); socket.on('close', close)
     socket.on('message', (data, binary) => {
-      const bytes = Buffer.from(data as Buffer)
+      const bytes = Array.isArray(data) ? Buffer.concat(data) : Buffer.isBuffer(data) ? data : Buffer.from(new Uint8Array(data))
       queued += bytes.length; count += 1
       if (queued > 1024 * 1024 || count > 256) { close(); return }
       input = input.then(async () => {
