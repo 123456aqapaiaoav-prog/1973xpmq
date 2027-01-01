@@ -44,8 +44,18 @@ export class StdioAcpAdapter {
   constructor(private readonly config: AcpIdeConfig) { this.backend = config.id }
   private ensure() { if (!this.child) this.child = spawn(this.config.command, this.config.args ?? [], { cwd: this.config.cwd, stdio: 'pipe', windowsHide: true }); return this.child }
   async initialize(params: AcpInitializeParams): Promise<AcpInitializeResult> { await this.call('initialize', params); return { protocolVersion: 1, capability: 'agent.acp.v1', backend: this.backend, capabilities: ['session.new','session.load','session.prompt','session.cancel'] } }
-  async sessionNew(params: AcpSessionParams) { const r = await this.call('session/new', params) as { sessionId?: string }; if (!r.sessionId) throw new Error('INVALID_MESSAGE'); return { sessionId: r.sessionId } }
-  async sessionLoad(params: AcpSessionParams) { const r = await this.call('session/load', params) as { sessionId?: string }; if (!r.sessionId) throw new Error('INVALID_MESSAGE'); return { sessionId: r.sessionId } }
+  async sessionNew(params: AcpSessionParams) {
+    const result: unknown = await this.call('session/new', params)
+    if (result === null || typeof result !== 'object' || !('sessionId' in result)
+      || typeof result.sessionId !== 'string' || result.sessionId.length === 0) throw new Error('INVALID_MESSAGE')
+    return { sessionId: result.sessionId }
+  }
+  async sessionLoad(params: AcpSessionParams) {
+    const result: unknown = await this.call('session/load', params)
+    if (result === null || typeof result !== 'object' || !('sessionId' in result)
+      || typeof result.sessionId !== 'string' || result.sessionId.length === 0) throw new Error('INVALID_MESSAGE')
+    return { sessionId: result.sessionId }
+  }
   async prompt(params: AcpPromptParams, emit: (u: AcpSessionUpdate) => Promise<void>) { await this.call('session/prompt', params, async n => emit({ sessionId: params.sessionId, update: n, seq: this.nextId++ })) }
   async cancel(p: AcpCancelParams) { await this.call('session/cancel', p) }
   async setMode(p: AcpSetModeParams) { await this.call('session/set_mode', p) }

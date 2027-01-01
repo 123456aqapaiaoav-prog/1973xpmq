@@ -115965,7 +115965,7 @@ var PeerTransferStore = class {
 // packages/plugin/src/encoded-message.ts
 var encodedPublishHandlers = /* @__PURE__ */ new WeakMap();
 function attachEncodedPublish(publish, publishEncoded) {
-  encodedPublishHandlers.set(publish, publishEncoded);
+  encodedPublishHandlers.set(publish, (event2, data2, encoded) => Reflect.apply(publishEncoded, void 0, [event2, data2, encoded]));
   return publish;
 }
 function publishWithEncoded(publish, event2, data2, encoded) {

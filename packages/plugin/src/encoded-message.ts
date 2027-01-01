@@ -17,7 +17,8 @@ export function attachEncodedPublish<TEvent extends string, TData>(
   publish: (event: TEvent, data: TData) => Promise<void>,
   publishEncoded: (event: TEvent, data: TData, encoded: EncodedRemoteMessage) => Promise<void>,
 ): (event: TEvent, data: TData) => Promise<void> {
-  encodedPublishHandlers.set(publish, publishEncoded as EncodedPublishHandler)
+  encodedPublishHandlers.set(publish, (event, data, encoded) =>
+    Reflect.apply(publishEncoded, undefined, [event, data, encoded]))
   return publish
 }
 
