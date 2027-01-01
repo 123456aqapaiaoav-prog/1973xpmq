@@ -70,7 +70,8 @@ Raw type-aware warnings include test doubles, library boundary types and intenti
 | Q3s | JS/TS plugin identity/secret/worktree/loopback type assertions (9 across 4 files) and file gates | completed | `013da49`; builds, bundle verification, targeted tests 8 files / 98 passed / 3 skipped, lifecycle 16 passed, Oxlint/contracts passed |
 | Q3t | JS/TS plugin config/codex-policy/opencode type assertions (9 across 3 files) and file gates | completed | `2fd7ae5`; builds, bundle verification, targeted tests 5 files / 71 passed, lifecycle 16 passed, Oxlint/contracts passed |
 | Q3u | JS/TS plugin ACP/stdin and encoded-publish type assertions (3 across 2 files) and file gates | completed | `4bba0f3`; builds, bundle verification, ACP gateway/stdio and single-encode tests 3 files / 79 passed, lifecycle 16 passed, Oxlint/contracts passed |
-| Q3v | JS/TS remaining source unsafe type assertions and type-aware unsafe access | queued | — |
+| Q3v | JS/TS plugin remote-tools/session-list-cache type assertions (6 across 2 files) and file gates | completed | `fd160a8`; builds, bundle verification, targeted tests 3 files / 31 passed, lifecycle 16 passed, Oxlint/contracts passed |
+| Q3w | JS/TS remaining source unsafe type assertions and type-aware unsafe access | queued | — |
 | Q4 | JS/TS file/function size and complexity hotspots | queued | — |
 | Q5 | JS/TS resource lifecycle, `no-await-in-loop`, `no-console`, unused variables, hook dependencies | queued | — |
 | Q6 | JS/TS test-suite quality debt (type-aware warnings, dead mocks, test-only patterns) | queued | — |
@@ -682,3 +683,26 @@ Verification for Q3u:
 - Runnable evidence: package build and bundle verification passed; lifecycle tests load/start/stop the plugin. No GUI startup applies to this plugin library boundary.
 - Retrospective summary: minimal guard-only changes; no API or dependency changes. Residual risk is the pre-existing full-suite timeout.
 - Commit: `4bba0f3`
+
+### Batch Q3v details
+
+- Cleared 6 `no-unsafe-type-assertion` sites across 2 plugin files:
+  - `remote-tools.ts` (3)
+  - `session-list-cache.ts` (3)
+- Replaced tool metadata keys/registry/inbox event casts and session projection/result/promise placeholders with runtime guards or typed construction.
+- Added file-level `no-unsafe-type-assertion` gates for these 2 files and rebuilt the plugin bundle.
+
+Verification for Q3v:
+
+- `pnpm --filter './packages/**' -r build` — passed
+- `node scripts/verify-dsh-plugin.mjs` — passed
+- Targeted tests (remote-tools, remote-session-tools, session-list-cache): 3 files / 31 passed
+- Plugin lifecycle start/stop tests: 16 passed
+- `pnpm exec oxlint --type-aware --quiet packages apps scripts` — 0 errors / 188 existing warnings
+- Full `node scripts/check-repository-contracts.mjs` — passed
+- `node --test scripts/check-repository-contracts.test.mjs` — 14 passed
+- `git diff --check` — passed
+- Full plugin suite retains the known pre-existing `codex-domain` timeout; Q3v targeted coverage passed with no new failure.
+- Runnable evidence: package build and bundle verification passed; lifecycle tests load/start/stop the plugin; no GUI startup applies to this plugin library boundary.
+- Retrospective summary: guard-only changes preserving behavior; no API or dependency changes. Residual risk is the pre-existing full-suite timeout.
+- Commit: `fd160a8`
