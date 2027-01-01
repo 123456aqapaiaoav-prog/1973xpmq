@@ -1,0 +1,163 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>CognitiveComplexMethod:InlineSelection.kt$InlineSelection$override fun onTouchEvent(event: MotionEvent): Boolean</ID>
+    <ID>CognitiveComplexMethod:InlineSelection.kt$ProseGesture$fun dispatch( event: MotionEvent, active: InlineSelection?, findOrigin: () -&gt; TextView?, takeOver: (InlineSelection) -&gt; Unit, ): Boolean</ID>
+    <ID>CognitiveComplexMethod:RemoteDownloadsModule.kt$RemoteDownloadsModule$@ReactMethod fun prepare( source: String, name: String, promise: Promise, )</ID>
+    <ID>CognitiveComplexMethod:RemoteForegroundService.kt$RemoteForegroundService$private fun notification(): Notification</ID>
+    <ID>CognitiveComplexMethod:RemoteForegroundService.kt$RemoteForegroundService.Companion$@SuppressLint("MissingPermission") fun notifyAttention( context: Context, hostId: String, deepLinkUrl: String, tag: String, title: String, body: String, )</ID>
+    <ID>CognitiveComplexMethod:RemoteForegroundService.kt$RemoteForegroundService.Companion$fun clearAttentionAlerts( context: Context, hostId: String, )</ID>
+    <ID>CognitiveComplexMethod:RemoteHardwareEnterModule.kt$RemoteHardwareEnterModule$@ReactMethod fun setActive( active: Boolean, token: Int, reactTag: Int, )</ID>
+    <ID>CognitiveComplexMethod:RemoteHardwareEnterModule.kt$RemoteHardwareEnterModule.Companion$fun handleDispatchKeyEvent( event: KeyEvent, focusedView: View?, ): Boolean</ID>
+    <ID>CognitiveComplexMethod:RemoteProcessTextModule.kt$RemoteProcessTextModule$@ReactMethod fun revealSelection( reactTag: Int, start: Int, end: Int, )</ID>
+    <ID>CognitiveComplexMethod:RemoteShareIntentModule.kt$RemoteShareIntentModule$private fun extractShare(intent: Intent?): WritableMap?</ID>
+    <ID>ComplexCondition:InlineSelection.kt$InlineSelection$handle === leftHandle &amp;&amp; (index &lt; end.block || (index == end.block &amp;&amp; edge.offset &lt; end.offset))</ID>
+    <ID>ComplexCondition:InlineSelection.kt$InlineSelection$handle === rightHandle &amp;&amp; (index &gt; start.block || (index == start.block &amp;&amp; edge.offset &gt; start.offset))</ID>
+    <ID>ComplexCondition:InlineSelection.kt$InlineSelection.Companion$view is TextView &amp;&amp; view !is EditText &amp;&amp; view.isTextSelectable &amp;&amp; view.layout != null &amp;&amp; view.text.isNotEmpty() &amp;&amp; marker(view) == group</ID>
+    <ID>ComplexCondition:RemoteDownloadsModule.kt$RemoteDownloadsModule$Build.VERSION.SDK_INT &lt; 29 || !bytes.isFinite() || bytes &lt; 0 || bytes &gt; maxFileBytes</ID>
+    <ID>CyclomaticComplexMethod:InlineSelection.kt$InlineSelection.Companion$fun create(origin: TextView): InlineSelection?</ID>
+    <ID>CyclomaticComplexMethod:InlineSelection.kt$ProseGesture$fun dispatch( event: MotionEvent, active: InlineSelection?, findOrigin: () -&gt; TextView?, takeOver: (InlineSelection) -&gt; Unit, ): Boolean</ID>
+    <ID>CyclomaticComplexMethod:RemoteDownloadsModule.kt$RemoteDownloadsModule$@ReactMethod fun prepare( source: String, name: String, promise: Promise, )</ID>
+    <ID>CyclomaticComplexMethod:RemoteForegroundService.kt$RemoteForegroundService$private fun notification(): Notification</ID>
+    <ID>CyclomaticComplexMethod:RemoteForegroundService.kt$RemoteForegroundService.Companion$@SuppressLint("MissingPermission") fun notifyAttention( context: Context, hostId: String, deepLinkUrl: String, tag: String, title: String, body: String, )</ID>
+    <ID>CyclomaticComplexMethod:RemoteForegroundService.kt$RemoteForegroundService.Companion$fun clearAttentionAlerts( context: Context, hostId: String, )</ID>
+    <ID>CyclomaticComplexMethod:RemoteHardwareEnterModule.kt$RemoteHardwareEnterModule.Companion$fun handleDispatchKeyEvent( event: KeyEvent, focusedView: View?, ): Boolean</ID>
+    <ID>CyclomaticComplexMethod:RemoteShareIntentModule.kt$RemoteShareIntentModule$private fun extractShare(intent: Intent?): WritableMap?</ID>
+    <ID>CyclomaticComplexMethod:RemoteShareIntentModule.kt$RemoteShareIntentModule$private fun sanitizeFileName( raw: String, mimeType: String?, ): String</ID>
+    <ID>EmptyFunctionBlock:RemoteProcessTextModule.kt$RemoteProcessTextModule${}</ID>
+    <ID>EmptyFunctionBlock:RemoteShareIntentModule.kt$RemoteShareIntentModule${}</ID>
+    <ID>InvalidPackageDeclaration:InlineSelection.kt$package io.github.liguobao.dshremote</ID>
+    <ID>InvalidPackageDeclaration:RemoteDownloadsModule.kt$package io.github.liguobao.dshremote</ID>
+    <ID>InvalidPackageDeclaration:RemoteForegroundService.kt$package io.github.liguobao.dshremote</ID>
+    <ID>InvalidPackageDeclaration:RemoteForegroundServiceModule.kt$package io.github.liguobao.dshremote</ID>
+    <ID>InvalidPackageDeclaration:RemoteForegroundServicePackage.kt$package io.github.liguobao.dshremote</ID>
+    <ID>InvalidPackageDeclaration:RemoteHardwareEnterModule.kt$package io.github.liguobao.dshremote</ID>
+    <ID>InvalidPackageDeclaration:RemoteKeyboardInsetsModule.kt$package io.github.liguobao.dshremote</ID>
+    <ID>InvalidPackageDeclaration:RemoteProcessTextModule.kt$package io.github.liguobao.dshremote</ID>
+    <ID>InvalidPackageDeclaration:RemoteShareIntentModule.kt$package io.github.liguobao.dshremote</ID>
+    <ID>LongMethod:InlineSelection.kt$ProseGesture$fun dispatch( event: MotionEvent, active: InlineSelection?, findOrigin: () -&gt; TextView?, takeOver: (InlineSelection) -&gt; Unit, ): Boolean</ID>
+    <ID>LongMethod:RemoteDownloadsModule.kt$RemoteDownloadsModule$@ReactMethod fun prepare( source: String, name: String, promise: Promise, )</ID>
+    <ID>LongMethod:RemoteForegroundService.kt$RemoteForegroundService$private fun notification(): Notification</ID>
+    <ID>LongMethod:RemoteForegroundService.kt$RemoteForegroundService.Companion$@SuppressLint("MissingPermission") fun notifyAttention( context: Context, hostId: String, deepLinkUrl: String, tag: String, title: String, body: String, )</ID>
+    <ID>LongMethod:RemoteForegroundService.kt$RemoteForegroundService.Companion$fun notifyTask( context: Context, hostId: String, sessionId: String, title: String, body: String, )</ID>
+    <ID>LongMethod:RemoteHardwareEnterModule.kt$RemoteHardwareEnterModule.Companion$fun handleDispatchKeyEvent( event: KeyEvent, focusedView: View?, ): Boolean</ID>
+    <ID>LongMethod:RemoteShareIntentModule.kt$RemoteShareIntentModule$private fun extractShare(intent: Intent?): WritableMap?</ID>
+    <ID>LongMethod:RemoteShareIntentModule.kt$RemoteShareIntentModule$private fun sanitizeFileName( raw: String, mimeType: String?, ): String</ID>
+    <ID>LongParameterList:RemoteForegroundService.kt$RemoteForegroundService.Companion$( context: Context, hostId: String, deepLinkUrl: String, tag: String, title: String, body: String, )</ID>
+    <ID>LongParameterList:RemoteForegroundService.kt$RemoteForegroundService.Companion$( hostId: String, deepLinkUrl: String, badge: String, title: String, statusText: String, isWaitingInput: Boolean, updatedAtMs: Long, summary: String = "", extraCount: Int = 0, phase: String = "", startedAtMs: Long = 0, countText: String = "", )</ID>
+    <ID>LongParameterList:RemoteForegroundService.kt$RemoteForegroundService.Companion$( hostId: String, sessionId: String, badge: String, title: String, statusText: String, isWaitingInput: Boolean, updatedAtMs: Long, summary: String = "", startedAtMs: Long = 0, countText: String = "", )</ID>
+    <ID>LongParameterList:RemoteForegroundServiceModule.kt$RemoteForegroundServiceModule$( hostId: String, deepLinkUrl: String, badge: String, title: String, statusText: String, isWaitingInput: Boolean, updatedAtMs: Double, summary: String, extraCount: Int, phase: String, startedAtMs: Double, countText: String, promise: Promise, )</ID>
+    <ID>LongParameterList:RemoteForegroundServiceModule.kt$RemoteForegroundServiceModule$( hostId: String, deepLinkUrl: String, badge: String, title: String, statusText: String, isWaitingInput: Boolean, updatedAtMs: Double, summary: String, extraCount: Int, promise: Promise, )</ID>
+    <ID>LongParameterList:RemoteForegroundServiceModule.kt$RemoteForegroundServiceModule$( hostId: String, sessionId: String, badge: String, title: String, statusText: String, isWaitingInput: Boolean, updatedAtMs: Double, summary: String, promise: Promise, )</ID>
+    <ID>LoopWithTooManyJumpStatements:InlineSelection.kt$InlineSelection$for</ID>
+    <ID>LoopWithTooManyJumpStatements:RemoteForegroundService.kt$RemoteForegroundService.Companion$for</ID>
+    <ID>LoopWithTooManyJumpStatements:RemoteShareIntentModule.kt$RemoteShareIntentModule$for</ID>
+    <ID>MagicNumber:InlineSelection.kt$InlineSelection$14</ID>
+    <ID>MagicNumber:InlineSelection.kt$InlineSelection$22</ID>
+    <ID>MagicNumber:InlineSelection.kt$InlineSelection$24</ID>
+    <ID>MagicNumber:InlineSelection.kt$InlineSelection$26</ID>
+    <ID>MagicNumber:InlineSelection.kt$InlineSelection$7</ID>
+    <ID>MagicNumber:InlineSelection.kt$InlineSelection$9</ID>
+    <ID>MagicNumber:InlineSelection.kt$InlineSelection.&lt;no name provided&gt;$20</ID>
+    <ID>MagicNumber:InlineSelection.kt$InlineSelection.&lt;no name provided&gt;$28</ID>
+    <ID>MagicNumber:InlineSelection.kt$InlineSelection.&lt;no name provided&gt;$3</ID>
+    <ID>MagicNumber:InlineSelection.kt$InlineSelection.&lt;no name provided&gt;$40</ID>
+    <ID>MagicNumber:InlineSelection.kt$InlineSelection.&lt;no name provided&gt;$6</ID>
+    <ID>MagicNumber:RemoteChaChaPolyModule.kt$RemoteChaChaPolyModule$12</ID>
+    <ID>MagicNumber:RemoteChaChaPolyModule.kt$RemoteChaChaPolyModule$16</ID>
+    <ID>MagicNumber:RemoteChaChaPolyModule.kt$RemoteChaChaPolyModule$28</ID>
+    <ID>MagicNumber:RemoteChaChaPolyModule.kt$RemoteChaChaPolyModule$32</ID>
+    <ID>MagicNumber:RemoteChaChaPolyModule.kt$RemoteChaChaPolyModule$65519</ID>
+    <ID>MagicNumber:RemoteChaChaPolyModule.kt$RemoteChaChaPolyModule$65535</ID>
+    <ID>MagicNumber:RemoteDownloadsModule.kt$RemoteDownloadsModule$1024</ID>
+    <ID>MagicNumber:RemoteDownloadsModule.kt$RemoteDownloadsModule$1024L</ID>
+    <ID>MagicNumber:RemoteDownloadsModule.kt$RemoteDownloadsModule$29</ID>
+    <ID>MagicNumber:RemoteDownloadsModule.kt$RemoteDownloadsModule$32</ID>
+    <ID>MagicNumber:RemoteDownloadsModule.kt$RemoteDownloadsModule$64</ID>
+    <ID>MagicNumber:RemoteDownloadsModule.kt$RemoteDownloadsModule.Playback$48</ID>
+    <ID>MagicNumber:RemoteForegroundService.kt$RemoteForegroundService$0x3fffffff</ID>
+    <ID>MagicNumber:RemoteForegroundService.kt$RemoteForegroundService$1000</ID>
+    <ID>MagicNumber:RemoteForegroundService.kt$RemoteForegroundService$160</ID>
+    <ID>MagicNumber:RemoteForegroundService.kt$RemoteForegroundService$3</ID>
+    <ID>MagicNumber:RemoteForegroundService.kt$RemoteForegroundService$32</ID>
+    <ID>MagicNumber:RemoteForegroundService.kt$RemoteForegroundService$34</ID>
+    <ID>MagicNumber:RemoteForegroundService.kt$RemoteForegroundService$35</ID>
+    <ID>MagicNumber:RemoteForegroundService.kt$RemoteForegroundService$36</ID>
+    <ID>MagicNumber:RemoteForegroundService.kt$RemoteForegroundService$3600</ID>
+    <ID>MagicNumber:RemoteForegroundService.kt$RemoteForegroundService$58</ID>
+    <ID>MagicNumber:RemoteForegroundService.kt$RemoteForegroundService$60</ID>
+    <ID>MagicNumber:RemoteForegroundService.kt$RemoteForegroundService$77</ID>
+    <ID>MagicNumber:RemoteForegroundService.kt$RemoteForegroundService$86400</ID>
+    <ID>MagicNumber:RemoteForegroundService.kt$RemoteForegroundService.Companion$0x20</ID>
+    <ID>MagicNumber:RemoteForegroundService.kt$RemoteForegroundService.Companion$0x3f</ID>
+    <ID>MagicNumber:RemoteForegroundService.kt$RemoteForegroundService.Companion$0x3fffffff</ID>
+    <ID>MagicNumber:RemoteForegroundService.kt$RemoteForegroundService.Companion$0x7f</ID>
+    <ID>MagicNumber:RemoteForegroundService.kt$RemoteForegroundService.Companion$0x7fffffff</ID>
+    <ID>MagicNumber:RemoteForegroundService.kt$RemoteForegroundService.Companion$0xff</ID>
+    <ID>MagicNumber:RemoteForegroundService.kt$RemoteForegroundService.Companion$100</ID>
+    <ID>MagicNumber:RemoteForegroundService.kt$RemoteForegroundService.Companion$12</ID>
+    <ID>MagicNumber:RemoteForegroundService.kt$RemoteForegroundService.Companion$150</ID>
+    <ID>MagicNumber:RemoteForegroundService.kt$RemoteForegroundService.Companion$16</ID>
+    <ID>MagicNumber:RemoteForegroundService.kt$RemoteForegroundService.Companion$24</ID>
+    <ID>MagicNumber:RemoteForegroundService.kt$RemoteForegroundService.Companion$26</ID>
+    <ID>MagicNumber:RemoteForegroundService.kt$RemoteForegroundService.Companion$3</ID>
+    <ID>MagicNumber:RemoteForegroundService.kt$RemoteForegroundService.Companion$33</ID>
+    <ID>MagicNumber:RemoteForegroundService.kt$RemoteForegroundService.Companion$4</ID>
+    <ID>MagicNumber:RemoteForegroundService.kt$RemoteForegroundService.Companion$400</ID>
+    <ID>MagicNumber:RemoteForegroundService.kt$RemoteForegroundService.Companion$6</ID>
+    <ID>MagicNumber:RemoteForegroundService.kt$RemoteForegroundService.Companion$64</ID>
+    <ID>MagicNumber:RemoteForegroundService.kt$RemoteForegroundService.Companion$8</ID>
+    <ID>MagicNumber:RemoteForegroundServiceModule.kt$RemoteForegroundServiceModule$10</ID>
+    <ID>MagicNumber:RemoteForegroundServiceModule.kt$RemoteForegroundServiceModule$100</ID>
+    <ID>MagicNumber:RemoteForegroundServiceModule.kt$RemoteForegroundServiceModule$150</ID>
+    <ID>MagicNumber:RemoteForegroundServiceModule.kt$RemoteForegroundServiceModule$400</ID>
+    <ID>MagicNumber:RemoteForegroundServiceModule.kt$RemoteForegroundServiceModule$50</ID>
+    <ID>MagicNumber:RemoteKeyboardInsetsModule.kt$RemoteKeyboardInsetsModule$0.25</ID>
+    <ID>MagicNumber:RemoteProcessTextModule.kt$RemoteProcessTextModule$3</ID>
+    <ID>MagicNumber:RemoteShareIntentModule.kt$RemoteShareIntentModule$180</ID>
+    <ID>MagicNumber:RemoteShareIntentModule.kt$RemoteShareIntentModule$32</ID>
+    <ID>MagicNumber:RemoteWebRtcBinaryModule.kt$RemoteWebRtcBinaryModule$128</ID>
+    <ID>MagicNumber:RemoteWebRtcBinaryModule.kt$RemoteWebRtcBinaryModule$16384</ID>
+    <ID>MagicNumber:RemoteWebSocketBinaryModule.kt$RemoteWebSocketBinaryModule$65535</ID>
+    <ID>MagicNumber:RemoteX25519Module.kt$RemoteX25519Module$32</ID>
+    <ID>MagicNumber:RemoteX25519Module.kt$RemoteX25519Module$33</ID>
+    <ID>NestedBlockDepth:InlineSelection.kt$ProseGesture$fun dispatch( event: MotionEvent, active: InlineSelection?, findOrigin: () -&gt; TextView?, takeOver: (InlineSelection) -&gt; Unit, ): Boolean</ID>
+    <ID>NestedBlockDepth:RemoteForegroundService.kt$RemoteForegroundService$@SuppressLint("WakelockTimeout") private fun startRuntime()</ID>
+    <ID>NestedBlockDepth:RemoteForegroundService.kt$RemoteForegroundService$private fun notification(): Notification</ID>
+    <ID>NestedBlockDepth:RemoteForegroundService.kt$RemoteForegroundService$private fun releaseRuntime()</ID>
+    <ID>NestedBlockDepth:RemoteForegroundService.kt$RemoteForegroundService.Companion$fun clearAttentionAlerts( context: Context, hostId: String, )</ID>
+    <ID>NestedBlockDepth:RemoteForegroundServiceModule.kt$RemoteForegroundServiceModule$@ReactMethod fun requestIgnoreBatteryOptimizations(promise: Promise)</ID>
+    <ID>ReturnCount:InlineSelection.kt$InlineSelection$override fun onTouchEvent(event: MotionEvent): Boolean</ID>
+    <ID>ReturnCount:InlineSelection.kt$InlineSelection.&lt;no name provided&gt;$override fun onActionItemClicked( mode: ActionMode, item: MenuItem, ): Boolean</ID>
+    <ID>ReturnCount:InlineSelection.kt$InlineSelection.&lt;no name provided&gt;$override fun run()</ID>
+    <ID>ReturnCount:InlineSelection.kt$InlineSelection.Companion$fun create(origin: TextView): InlineSelection?</ID>
+    <ID>ReturnCount:InlineSelection.kt$ProseGesture$fun dispatch( event: MotionEvent, active: InlineSelection?, findOrigin: () -&gt; TextView?, takeOver: (InlineSelection) -&gt; Unit, ): Boolean</ID>
+    <ID>ReturnCount:RemoteForegroundService.kt$RemoteForegroundService.Companion$@SuppressLint("MissingPermission") fun notifyAttention( context: Context, hostId: String, deepLinkUrl: String, tag: String, title: String, body: String, )</ID>
+    <ID>ReturnCount:RemoteForegroundService.kt$RemoteForegroundService.Companion$private fun parseSafeDeepLinkUri(deepLinkUrl: String): Uri?</ID>
+    <ID>ReturnCount:RemoteForegroundService.kt$RemoteForegroundService.Companion$private fun sanitizeAttentionTag( rawTag: String, hostKey: String, targetKey: String, ): String</ID>
+    <ID>ReturnCount:RemoteHardwareEnterModule.kt$RemoteHardwareEnterModule.Companion$fun handleDispatchKeyEvent( event: KeyEvent, focusedView: View?, ): Boolean</ID>
+    <ID>ReturnCount:RemoteHardwareEnterModule.kt$RemoteHardwareEnterModule.Companion$private fun isHardwareKeyboardEvent(event: KeyEvent): Boolean</ID>
+    <ID>ReturnCount:RemoteKeyboardInsetsModule.kt$RemoteKeyboardInsetsModule$private fun attachToCurrentActivity()</ID>
+    <ID>ReturnCount:RemoteKeyboardInsetsModule.kt$RemoteKeyboardInsetsModule$private fun currentInsetPair(): Pair&lt;Double, Boolean&gt;?</ID>
+    <ID>ReturnCount:RemoteShareIntentModule.kt$RemoteShareIntentModule$private fun copyUriToCache( uri: Uri, defaultMime: String?, maxBytes: Long, ): CopiedShareItem?</ID>
+    <ID>ReturnCount:RemoteShareIntentModule.kt$RemoteShareIntentModule$private fun extractShare(intent: Intent?): WritableMap?</ID>
+    <ID>ReturnCount:RemoteShareIntentModule.kt$RemoteShareIntentModule$private fun openShareInputStream(uri: Uri): InputStream?</ID>
+    <ID>TooGenericExceptionCaught:RemoteForegroundService.kt$RemoteForegroundService$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:RemoteForegroundService.kt$RemoteForegroundService.Companion$e: Throwable</ID>
+    <ID>TooGenericExceptionCaught:RemoteForegroundServiceModule.kt$RemoteForegroundServiceModule$e: Exception</ID>
+    <ID>TooGenericExceptionCaught:RemoteForegroundServiceModule.kt$RemoteForegroundServiceModule$e: Throwable</ID>
+    <ID>TooGenericExceptionCaught:RemoteShareIntentModule.kt$RemoteShareIntentModule$error: Throwable</ID>
+    <ID>TooManyFunctions:InlineSelection.kt$InlineSelection : ViewOnPreDrawListener</ID>
+    <ID>TooManyFunctions:RemoteDownloadsModule.kt$RemoteDownloadsModule : ReactContextBaseJavaModuleLifecycleEventListener</ID>
+    <ID>TooManyFunctions:RemoteForegroundService.kt$RemoteForegroundService : Service</ID>
+    <ID>TooManyFunctions:RemoteForegroundService.kt$RemoteForegroundService$Companion</ID>
+    <ID>TooManyFunctions:RemoteForegroundServiceModule.kt$RemoteForegroundServiceModule : ReactContextBaseJavaModule</ID>
+    <ID>TooManyFunctions:RemoteKeyboardInsetsModule.kt$RemoteKeyboardInsetsModule : ReactContextBaseJavaModuleLifecycleEventListener</ID>
+    <ID>TooManyFunctions:RemoteShareIntentModule.kt$RemoteShareIntentModule : ReactContextBaseJavaModuleActivityEventListener</ID>
+    <ID>UnusedParameter:RemoteHardwareEnterModule.kt$RemoteHardwareEnterModule$count: Int</ID>
+    <ID>UnusedParameter:RemoteHardwareEnterModule.kt$RemoteHardwareEnterModule$eventName: String</ID>
+    <ID>UnusedParameter:RemoteKeyboardInsetsModule.kt$RemoteKeyboardInsetsModule$eventName: String</ID>
+    <ID>UseRequire:RemoteShareIntentModule.kt$RemoteShareIntentModule$throw IllegalArgumentException("share_too_large")</ID>
+  </CurrentIssues>
+</SmellBaseline>

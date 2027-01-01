@@ -16,7 +16,7 @@ under `E:\DSH\agent-prompt-pack\quality-txt\`, applied to the repository in
 - Languages: 4 (Go, JavaScript/TypeScript, Kotlin, Rust)
 - Dimensions: 7 (correctness/error handling, type safety, complexity/file size,
   resource lifecycle, tests/coverage, static gates, CI)
-- Rule rows in the rule matrix: 28 (18 covered, 8 in_progress, 0 blocked,
+- Rule rows in the rule matrix: 28 (19 covered, 7 in_progress, 0 blocked,
   2 queued; all `rescan_status` values remain `pending`)
 - In-scope source/test file inventory (excluding `.git`, `node_modules`,
   `vendor`, `dist`, `build`, `target`, `coverage`, `generated`, `.next`, `out`):
@@ -38,11 +38,11 @@ remediated, and no independent cold-start audit has completed.
 The authoritative mapping is [QUALITY_RULE_MATRIX.md](QUALITY_RULE_MATRIX.md).
 At the interim point:
 
-- Covered (18): 3 JavaScript rows (correctness, `no-explicit-any`, static
-  gates), all 7 Go rows, 5 Rust rows, and 3 Kotlin rows (correctness, type
-  safety, line length).
-- In progress (8): `JS-TYPE-002`, `JS-TEST-001`, `JS-CI-001`, `RS-TEST-001`,
-  and 4 Kotlin rows (resource lifecycle, tests, static gates, CI).
+- Covered (19): 3 JavaScript rows (correctness, `no-explicit-any`, static
+  gates), all 7 Go rows, 5 Rust rows, and 4 Kotlin rows (correctness, type
+  safety, line length, static gates).
+- In progress (7): `JS-TYPE-002`, `JS-TEST-001`, `JS-CI-001`, `RS-TEST-001`,
+  and 3 Kotlin rows (resource lifecycle, tests, CI).
 - Queued (2): `JS-CPLX-001`, `JS-RES-001`.
 - Blocked (0): the Kotlin toolchain was unblocked long enough to build a debug
   APK; ktlint/detekt, native tests and release verification remain in Q7.
@@ -104,9 +104,11 @@ the “every in-scope file covered” acceptance criterion is not met.
 - Rust Q8a/Q8b fmt/clippy/tests/docs gates were previously verified; Q8c
   coverage/Miri/loom/fuzz/mutation work remains queued.
 - Kotlin compile/APK gate is unblocked: JDK 17, Android SDK 36, NDK
-  27.1.12297006, CMake 3.30.5 and Gradle 9.3.1 built a debug APK; the custom
-  Kotlin quality gate is wired into `apps/android` check. ktlint/detekt and
-  native tests remain in progress.
+  27.1.12297006, CMake 3.30.5 and Gradle 9.3.1 built a debug APK. ktlint 1.8.0
+  and detekt 1.23.8 pass on JDK 17 and 21 through
+  `tools/kotlin-quality`; detekt uses `maxIssues: 0` and a 157-entry baseline.
+  The custom Kotlin gate remains in `apps/android` check. Native tests and
+  runtime device/emulator verification remain in progress.
 
 ## 7. Runnable evidence
 
@@ -114,9 +116,10 @@ Completed batches passed affected package builds, targeted tests and plugin
 bundle verification; plugin lifecycle tests demonstrated load/start/stop.
 App-core check and the full app-core suite passed for the app-core batches.
 Android/iOS checks verify workspace data-plane configuration, not a native
-device launch. Q7 also produced a real debug APK from `apps/android/android`
-(package `io.github.liguobao.dshremote`, versionCode 81); no device or emulator
-was available for start/open verification.
+device launch. Q7 also produced real debug and release APKs from
+`apps/android/android` (package `io.github.liguobao.dshremote`, versionCode 81);
+the release APK embeds the generated Hermes bundle with matching SHA-256. No
+device or emulator was available for start/open verification.
 
 Limitations:
 

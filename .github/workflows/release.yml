@@ -414,6 +414,7 @@ jobs:
         run: |
           chmod +x apps/android/android/gradlew
           apps/android/android/gradlew \
+            --init-script "$GITHUB_WORKSPACE/apps/android/plugins/gradle/android-native-compat.init.gradle" \
             -p apps/android/android \
             :app:assembleRelease \
             --no-daemon \

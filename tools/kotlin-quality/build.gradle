@@ -1,0 +1,63 @@
+plugins {
+    id 'base'
+}
+
+repositories {
+    mavenCentral()
+}
+
+configurations {
+    ktlint {
+        attributes {
+            attribute(org.gradle.api.attributes.Bundling.BUNDLING_ATTRIBUTE, objects.named(org.gradle.api.attributes.Bundling, org.gradle.api.attributes.Bundling.SHADOWED))
+        }
+    }
+    detekt
+}
+
+dependencies {
+    ktlint 'com.pinterest.ktlint:ktlint-cli:1.8.0'
+    detekt 'io.gitlab.arturbosch.detekt:detekt-cli:1.23.8'
+}
+
+def repoRoot = rootProject.projectDir.parentFile.parentFile
+def pluginsDir = new File(repoRoot, 'apps/android/plugins/remote-foreground-service')
+def transportDir = new File(repoRoot, 'apps/android/modules/remote-transport/android/src/main/java/io/github/liguobao/dshremote/transport')
+def kotlinFiles = fileTree(dir: pluginsDir, includes: ['**/*.kt']) + fileTree(dir: transportDir, includes: ['**/*.kt'])
+def ktlintConfig = new File(repoRoot, '.editorconfig').absolutePath
+
+tasks.register('ktlintCheck', JavaExec) {
+    group = 'verification'
+    description = 'Runs ktlint on the tracked Android Kotlin sources.'
+    classpath = configurations.ktlint
+    mainClass = 'com.pinterest.ktlint.Main'
+    args = ['--editorconfig=' + ktlintConfig, '--reporter=plain'] + kotlinFiles.files.collect { it.absolutePath }
+}
+
+tasks.register('ktlintFormat', JavaExec) {
+    group = 'verification'
+    description = 'Formats the tracked Android Kotlin sources with ktlint.'
+    classpath = configurations.ktlint
+    mainClass = 'com.pinterest.ktlint.Main'
+    args = ['--editorconfig=' + ktlintConfig, '-F'] + kotlinFiles.files.collect { it.absolutePath }
+}
+
+def detektInput = [pluginsDir.absolutePath, transportDir.absolutePath].join(',')
+def detektConfig = new File(projectDir, 'detekt.yml').absolutePath
+def detektBaseline = new File(projectDir, 'detekt-baseline.xml').absolutePath
+
+tasks.register('detekt', JavaExec) {
+    group = 'verification'
+    description = 'Runs detekt on the tracked Android Kotlin sources.'
+    classpath = configurations.detekt
+    mainClass = 'io.gitlab.arturbosch.detekt.cli.Main'
+    args = ['--input', detektInput, '--config', detektConfig, '--build-upon-default-config', '--baseline', detektBaseline, '--base-path', repoRoot.absolutePath, '--language-version', '2.1']
+}
+
+tasks.register('detektBaseline', JavaExec) {
+    group = 'verification'
+    description = 'Creates the detekt baseline for the tracked Android Kotlin sources.'
+    classpath = configurations.detekt
+    mainClass = 'io.gitlab.arturbosch.detekt.cli.Main'
+    args = ['--input', detektInput, '--config', detektConfig, '--build-upon-default-config', '--create-baseline', '--baseline', detektBaseline, '--base-path', repoRoot.absolutePath, '--language-version', '2.1']
+}

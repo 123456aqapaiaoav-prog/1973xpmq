@@ -20,6 +20,10 @@ packages/plugin/dist/*
 .deps/
 artifacts/
 
+# Standalone Kotlin quality Gradle project
+tools/kotlin-quality/.gradle/
+tools/kotlin-quality/build/
+
 # Local verification screenshots and recordings
 /docs/screenshots/
 

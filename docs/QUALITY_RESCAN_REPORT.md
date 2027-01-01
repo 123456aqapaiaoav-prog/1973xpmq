@@ -38,7 +38,7 @@ Assertion distribution:
 | R-002 | JavaScript/TypeScript / complexity | JS-CPLX-001 | Q4 queued; no final complexity/file-size evidence | P2 | open | Run complexity and file-size audit; split or document hotspots | Q4 |
 | R-003 | JavaScript/TypeScript / resource lifecycle | JS-RES-001 | Q5 queued; no final listeners/timers/streams audit | P1 | open | Audit lifecycle and async loops; add targeted leak checks | Q5 |
 | R-004 | JavaScript/TypeScript / tests | JS-TEST-001 | Q6 queued; full plugin suite retains pre-existing `codex-domain` timeout | P1 | open | Address test debt and the baseline timeout without weakening tests | Q6 |
-| R-005 | Kotlin / all dimensions | KT-* | 3 Kotlin rows covered, 4 in_progress; JDK/Gradle/Android SDK unblocked and debug APK built; ktlint/detekt and native tests pending | P1 | open | Finish Q7 lint/detekt, native/device tests and release APK verification | Q7 |
+| R-005 | Kotlin / all dimensions | KT-* | 4 Kotlin rows covered, 3 in_progress; ktlint/detekt pass on JDK 17/21 and debug/release APKs built; native tests and device runtime pending | P1 | open | Finish Q7 native/device tests and a fresh CI run | Q7 |
 | R-006 | Rust / tests and coverage | RS-TEST-001 | Q8c queued; coverage/Miri/loom/fuzz/mutation evidence incomplete | P1 | open | Implement and run Q8c gates | Q8c |
 | R-007 | JavaScript/TypeScript / static gates and CI | JS-GATE-001, JS-CI-001, Q9 | Q9 queued; final strict/coverage/CI evidence not collected | P2 | open | Complete Q9 strict gate, coverage and CI audit | Q9 |
 | R-008 | Runtime / cold start | — | No clean-environment build/start/open/shutdown verification was performed for the whole project | P0 gate gap | open | Run isolated clean-environment build and runtime smoke before acceptance | all |
@@ -47,7 +47,7 @@ Assertion distribution:
 
 ## Coverage and consistency
 
-- Rule matrix: 28 rows — 18 covered, 8 in_progress, 0 blocked, 2 queued; all
+- Rule matrix: 28 rows — 19 covered, 7 in_progress, 0 blocked, 2 queued; all
   `rescan_status` values remain `pending`.
 - Completed batches: Q1, Q2, Q3a–Q3ae, Q8a, Q8b (35).
 - Remaining batches: Q3af, Q4, Q5, Q6, Q7 (in_progress), Q8c, Q9.

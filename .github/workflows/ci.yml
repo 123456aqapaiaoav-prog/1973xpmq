@@ -144,7 +144,7 @@ jobs:
                 ios=true
                 break
                 ;;
-              apps/android/*)
+              apps/android/*|tools/kotlin-quality/*)
                 android=true
                 ;;
               apps/ios/*)
@@ -258,6 +258,35 @@ jobs:
 
       - name: Verify packed Host WebRTC fallback and installation closure
         run: node scripts/verify-packed-webrtc.mjs
+
+  kotlin-quality:
+    name: Kotlin quality (JDK ${{ matrix.java }})
+    needs: changes
+    if: needs.changes.outputs.android == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        java: [17, 21]
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '9.3.1'
+
+      - name: Run Kotlin quality gates
+        working-directory: tools/kotlin-quality
+        run: gradle ktlintCheck detekt --no-daemon
 
   xfs-refresh:
     name: Test credential locks on XFS
@@ -438,6 +467,7 @@ jobs:
         run: |
           chmod +x apps/android/android/gradlew
           apps/android/android/gradlew \
+            --init-script "$GITHUB_WORKSPACE/apps/android/plugins/gradle/android-native-compat.init.gradle" \
             -p apps/android/android \
             :app:assembleRelease \
             --no-daemon \

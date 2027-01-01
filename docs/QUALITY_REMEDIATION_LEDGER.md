@@ -84,7 +84,7 @@ Raw type-aware warnings include test doubles, library boundary types and intenti
 | Q4 | JS/TS file/function size and complexity hotspots | queued | — |
 | Q5 | JS/TS resource lifecycle, `no-await-in-loop`, `no-console`, unused variables, hook dependencies | queued | — |
 | Q6 | JS/TS test-suite quality debt (type-aware warnings, dead mocks, test-only patterns) | queued | — |
-| Q7 | Kotlin: empty catches, line length, null safety, coroutines, ktlint/detekt/Android gates | in_progress | `409dace`; Kotlin source fixes, checked gate, debug APK build; ktlint/detekt and native tests pending |
+| Q7 | Kotlin: empty catches, line length, null safety, coroutines, ktlint/detekt/Android gates | in_progress | `409dace` + follow-up; ktlint/detekt pass on JDK 17/21, CI matrix added, debug/release APKs built; native tests and device runtime pending |
 | Q8a | Go/Rust: Rust unit tests/doctests/docs, Go coverage/fuzz/benchmark CI gates | completed | `0e97934`; Go coverage 90.9%, fuzz smoke, benchmark smoke; Rust fmt/clippy/tests (6 unit + 6 integration), doctests, docs; full repository contracts passed after credential boundary repair `7b9e5df` |
 | Q8b | Go codec: staticcheck, govulncheck and golangci-lint CI/local gates | completed | `b93691f`; Go vet/test/staticcheck/govulncheck/golangci-lint passed, YAML parsed, full repository contracts passed |
 | Q8c | Go/Rust: Rust coverage, Miri/loom/fuzz/mutation gates as applicable | queued | — |
@@ -915,27 +915,42 @@ Verification for Q3ae:
   `!!`, `GlobalScope`, `runBlocking` and `Dispatchers.Unconfined`.
 - Added `apps/android/plugins/with-kotlin-quality.js` and registered it in
   `app.json`; generated projects now set `kotlin.code.style=official`.
+- Added `.editorconfig` Kotlin settings (`indent_size = 4`,
+  `max_line_length = 120`, `ktlint_code_style = ktlint_official`) and formatted
+  all 13 tracked Kotlin files with ktlint 1.8.0.
+- Added the standalone `tools/kotlin-quality` Gradle project (ktlint 1.8.0,
+  detekt 1.23.8, JDK 17/21) with a 157-entry detekt baseline and
+  `build.maxIssues: 0`; added the `kotlin-quality` CI job.
+- Added `apps/android/plugins/gradle/android-native-compat.init.gradle` and
+  `expo-build-properties` `android.cmakeVersion = "3.30.5"` so clean clones,
+  `scripts/install-android-release.sh`, CI APK and release jobs apply the CMake
+  and explicit `-lc++_shared` fix without a machine-local init script.
 - Unblocked the native toolchain with JDK 17.0.2, Gradle 9.3.1, Android SDK 36,
-  NDK 27.1.12297006 and CMake 3.30.5. The local build required CMake 3.30.5 and
-  explicit `-lc++_shared` linkage for native autolinking targets (the SDK's
-  default CMake 3.22.1 omitted the C++ runtime and failed with undefined
-  `std::__ndk1`/`__cxa_*` symbols).
-- Re-ran `expo prebuild --platform android --no-install` and a real debug APK
-  build (`gradle assembleDebug -PreactNativeArchitectures=arm64-v8a`).
+  NDK 27.1.12297006 and CMake 3.30.5.
+- Re-ran `expo prebuild --platform android --no-install` and built both the
+  debug and release APKs with the tracked init script and formatted Kotlin
+  source. The release APK embeds the generated Hermes bundle whose SHA-256 is
+  `1725ea6681d416661a93286e5eaeb59e1af6932d8b11c50cb5abee5d19b2901d`.
 
 Verification for Q7:
 
 - `node apps/android/scripts/check-kotlin-quality.mjs` — 13 files, 0 findings
 - `pnpm --filter @ds-harness-remote/android check` — passed
 - `pnpm --filter @ds-harness-remote/android test` — 1 file / 4 tests passed
+- `tools/kotlin-quality/gradlew ktlintCheck detekt --no-daemon` — passed on JDK
+  17 and JDK 21
 - `pnpm exec oxlint --type-aware --quiet packages apps scripts` — 0 errors /
   188 existing warnings
 - `pnpm --dir apps/ios check` — passed
-- `gradle assembleDebug -PreactNativeArchitectures=arm64-v8a` — `BUILD SUCCESSFUL`
+- `gradle --init-script ../plugins/gradle/android-native-compat.init.gradle` plus `assembleDebug -PreactNativeArchitectures=arm64-v8a` — `BUILD SUCCESSFUL`
 - `aapt2 dump badging` — package `io.github.liguobao.dshremote`, versionCode 81,
   minSdk 26, targetSdk 36
+- `gradle --offline --init-script ../plugins/gradle/android-native-compat.init.gradle`
+  with `:app:assembleRelease -PreactNativeArchitectures=arm64-v8a` — `BUILD SUCCESSFUL`
+  (464 tasks, 276 executed, 188 up-to-date); release APK embedded bundle hash
+  matches the generated bundle.
 - Evidence: `docs/quality-evidence/Q7/README.md`
-- Remaining Q7 work: ktlint/detekt configuration and CI execution, native-module
-  tests or device/emulator smoke, release APK verification, and a CI APK job.
-- Commit: `409dace` (records the Kotlin source fixes, Kotlin gate, prebuild style
-  plugin, native toolchain evidence and Q7 documentation).
+- Remaining Q7 work: native-module tests or device/emulator smoke, and a fresh
+  CI run of `kotlin-quality` / `android-apk`.
+- Commit: `409dace` (initial Q7 source fixes and toolchain evidence); the
+  ktlint/detekt/CI follow-up commit is recorded below after push.

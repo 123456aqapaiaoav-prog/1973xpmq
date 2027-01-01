@@ -133,14 +133,19 @@ configuration uses the development keystore; this script does not change signing
 
 The current React Native/Expo template targets Android SDK 36 with NDK
 `27.1.12297006`, build-tools `36.0.0`, CMake `3.30.5` and Gradle `9.3.1`; use a
-JDK 17 runtime for the Gradle plugin toolchain. The generated native project
-requires the build to link `libc++_shared` explicitly; with the SDK CMake
-3.22.1 default the autolinking libraries can fail with undefined
-`std::__ndk1`/`__cxa_*` symbols. The verified local setup used CMake 3.30.5 and
-`-DCMAKE_CXX_STANDARD_LIBRARIES=-latomic -lm -lc++_shared` for all native
-modules.
+JDK 17 runtime for the Gradle plugin toolchain. Expo's `expo-build-properties`
+configuration pins `android.cmakeVersion` to `3.30.5`. The generated native
+project also needs `-DCMAKE_CXX_STANDARD_LIBRARIES=-latomic -lm -lc++_shared`
+for all native targets; the tracked init script
+[`plugins/gradle/android-native-compat.init.gradle`](plugins/gradle/android-native-compat.init.gradle)
+supplies it. Pass it explicitly when invoking Gradle directly. Without it, some
+SDK CMake/NDK combinations omit `libc++_shared` and fail with undefined
+`std::__ndk1`/`__cxa_*` symbols.
 `pnpm --filter @ds-harness-remote/android check` runs the Kotlin quality gate
 (`check:kotlin`) in addition to the workspace verification and TypeScript check.
+The full ktlint/detekt gates live in the standalone
+[`tools/kotlin-quality`](../../tools/kotlin-quality/README.md) project
+(`./gradlew ktlintCheck detekt --no-daemon`) and run in CI on JDK 17 and 21.
 
 ```bash
 pnpm --filter @ds-harness-remote/android check
@@ -152,7 +157,7 @@ cd apps/android
 pnpm run prepare:workspace
 pnpm exec expo prebuild --platform android
 cd android
-./gradlew assembleDebug
+./gradlew --init-script ../plugins/gradle/android-native-compat.init.gradle assembleDebug
 ```
 
 When invoking Gradle `:app:assembleRelease` directly after editing workspace packages such as `packages/app-core`, run `pnpm --filter @ds-harness-remote/android run clean:js-bundle` first (`createBundleReleaseJsAndAssets` excludes `node_modules` and can otherwise reuse a stale bundle; `android`/`build` already clear it via `prepare:workspace`). Verify freshness by comparing the hash of `assets/index.android.bundle` inside the APK (Hermes bytecode stores ASCII strings directly and CJK strings as UTF-16LE).

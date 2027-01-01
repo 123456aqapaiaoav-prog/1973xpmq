@@ -1,0 +1,12 @@
+build:
+  maxIssues: 0
+complexity:
+  CyclomaticComplexMethod:
+    active: true
+    threshold: 15
+  CognitiveComplexMethod:
+    active: true
+    threshold: 15
+  LongMethod:
+    active: true
+    threshold: 50

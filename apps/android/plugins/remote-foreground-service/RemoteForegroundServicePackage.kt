@@ -6,15 +6,15 @@ import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.uimanager.ViewManager
 
 class RemoteForegroundServicePackage : ReactPackage {
-  override fun createNativeModules(reactContext: ReactApplicationContext): List<NativeModule> = listOf(
-    RemoteForegroundServiceModule(reactContext),
-    RemoteDownloadsModule(reactContext),
-    RemoteProcessTextModule(reactContext),
-    RemoteShareIntentModule(reactContext),
-    RemoteKeyboardInsetsModule(reactContext),
-    RemoteHardwareEnterModule(reactContext),
-  )
+    override fun createNativeModules(reactContext: ReactApplicationContext): List<NativeModule> =
+        listOf(
+            RemoteForegroundServiceModule(reactContext),
+            RemoteDownloadsModule(reactContext),
+            RemoteProcessTextModule(reactContext),
+            RemoteShareIntentModule(reactContext),
+            RemoteKeyboardInsetsModule(reactContext),
+            RemoteHardwareEnterModule(reactContext),
+        )
 
-  override fun createViewManagers(reactContext: ReactApplicationContext): List<ViewManager<*, *>> = emptyList()
+    override fun createViewManagers(reactContext: ReactApplicationContext): List<ViewManager<*, *>> = emptyList()
 }
-

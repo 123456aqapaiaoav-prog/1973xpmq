@@ -1,0 +1,20 @@
+// Android native compatibility for generated Expo/React Native projects.
+// Some SDK NDK/CMake combinations omit libc++_shared from autolinked C++
+// codegen targets, causing undefined std::__ndk1 / __cxa_* link errors.
+// Run Gradle with:
+//   ./gradlew --init-script ../plugins/gradle/android-native-compat.init.gradle ...
+// The script is intentionally BOM-free; Gradle rejects a UTF-8 BOM here.
+
+def cmakeArg = '-DCMAKE_CXX_STANDARD_LIBRARIES=-latomic -lm -lc++_shared'
+
+gradle.beforeProject { project ->
+    ['com.android.application', 'com.android.library'].each { pluginId ->
+        project.pluginManager.withPlugin(pluginId) {
+            project.android.externalNativeBuild.cmake.version = '3.30.5'
+            def cmake = project.android.defaultConfig.externalNativeBuild.cmake
+            if (!cmake.arguments.contains(cmakeArg)) {
+                cmake.arguments.add(cmakeArg)
+            }
+        }
+    }
+}

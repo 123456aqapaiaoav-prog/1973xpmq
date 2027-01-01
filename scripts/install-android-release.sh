@@ -37,7 +37,8 @@ pnpm run check
 pnpm exec expo prebuild --platform android --no-install
 (
   cd android
-  ./gradlew :app:assembleRelease "-PreactNativeArchitectures=$abi" --console=plain
+  ./gradlew --init-script ../plugins/gradle/android-native-compat.init.gradle \
+    :app:assembleRelease "-PreactNativeArchitectures=$abi" --console=plain
 )
 apk="$APP_DIR/android/app/build/outputs/apk/release/app-release.apk"
 [[ -s "$apk" ]]

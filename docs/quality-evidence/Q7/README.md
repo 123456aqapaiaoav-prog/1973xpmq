@@ -1,8 +1,8 @@
 # Q7 Kotlin quality and native build evidence
 
-Status: **in progress** — native toolchain is unblocked and the debug APK was
-built; ktlint/detekt, native tests, release packaging and device/emulator
-runtime checks remain open.
+Status: **in progress** — native toolchain is unblocked, ktlint/detekt are wired
+into CI, and debug plus release APKs were built and inspected; native tests,
+device/emulator runtime checks and a fresh CI run remain open.
 
 ## Baseline findings
 
@@ -25,8 +25,20 @@ runtime checks remain open.
 - Added `apps/android/plugins/with-kotlin-quality.js` and registered it in
   `apps/android/app.json`; prebuild writes `kotlin.code.style=official` into the
   generated `gradle.properties`.
+- Added `.editorconfig` Kotlin settings (`indent_size = 4`,
+  `max_line_length = 120`, `ktlint_code_style = ktlint_official`) and formatted
+  all 13 tracked Kotlin files with ktlint 1.8.0.
+- Added the standalone [`tools/kotlin-quality`](../../../tools/kotlin-quality/README.md)
+  Gradle project. It runs ktlint 1.8.0 and detekt 1.23.8 directly on the tracked
+  Kotlin source and has a 157-entry detekt baseline with `build.maxIssues: 0`.
+- Added the `kotlin-quality` CI job (JDK 17 and 21 matrix) and wired the Android
+  APK and release workflows to the tracked CMake init script.
+- Added `apps/android/plugins/gradle/android-native-compat.init.gradle` and
+  `expo-build-properties` `android.cmakeVersion = "3.30.5"` so a clean clone
+  applies the CMake and `libc++_shared` fix without a machine-local init script.
 - Re-ran `expo prebuild --platform android --no-install`; the regenerated native
-  project contains the source changes and the Kotlin style property.
+  project contains the formatted source, the Kotlin style property and
+  `android.cmakeVersion=3.30.5`.
 
 ## Toolchain used
 
@@ -34,10 +46,11 @@ runtime checks remain open.
 - Android SDK platform/build-tools `36`, NDK `27.1.12297006`, CMake `3.30.5`
 - React Native `0.86.2`, Expo SDK-generated Android project
 
-The build required forcing CMake `3.30.5` and explicitly linking
-`-lc++_shared` for the generated native autolinking targets; those fixes were
-applied through a local Gradle init script, not a repo-tracked change. The
-default SDK CMake `3.22.1` omitted the C++ runtime from the link line and failed
+The build requires CMake `3.30.5` and explicit `-lc++_shared` linkage for the
+generated native autolinking targets. `expo-build-properties` now writes
+`android.cmakeVersion=3.30.5`, and the tracked Gradle init script supplies the
+linker flag; the Android APK and release workflows pass that init script
+explicitly. Without this, SDK CMake `3.22.1` omitted the C++ runtime and failed
 with undefined `std::__ndk1`/`__cxa_*` symbols.
 
 ## Commands and observed results
@@ -49,17 +62,27 @@ with undefined `std::__ndk1`/`__cxa_*` symbols.
 | `pnpm --filter @ds-harness-remote/android test` | 1 file / 4 tests passed |
 | `pnpm exec oxlint --type-aware --quiet packages apps scripts` | 0 errors, 188 existing warnings |
 | `pnpm --dir apps/ios check` | passed workspace data-plane verification |
-| `gradle assembleDebug -PreactNativeArchitectures=arm64-v8a` | `BUILD SUCCESSFUL` (389 tasks, 361 executed, 28 up-to-date) |
+| `tools/kotlin-quality/gradlew ktlintCheck detekt --no-daemon` (JDK 17) | passed |
+| `tools/kotlin-quality/gradlew ktlintCheck detekt --no-daemon` (JDK 21) | passed |
+| `gradle --init-script ../plugins/gradle/android-native-compat.init.gradle` with `assembleDebug -PreactNativeArchitectures=arm64-v8a` | `BUILD SUCCESSFUL` (389 tasks, 361 executed, 28 up-to-date) |
 | `aapt2 dump badging apps/android/android/app/build/outputs/apk/debug/app-debug.apk` | package `io.github.liguobao.dshremote`, versionCode `81`, versionName `0.6.13`, minSdk `26`, targetSdk `36` |
+| `gradle --offline --init-script ../plugins/gradle/android-native-compat.init.gradle` with `:app:assembleRelease -PreactNativeArchitectures=arm64-v8a` | `BUILD SUCCESSFUL` (464 tasks, 276 executed, 188 up-to-date) |
+| `aapt2 dump badging apps/android/android/app/build/outputs/apk/release/app-release.apk` | package `io.github.liguobao.dshremote`, versionCode `81`, versionName `0.6.13`, minSdk `26`, targetSdk `36` |
+| Release APK embedded `assets/index.android.bundle` SHA-256 | `1725ea6681d416661a93286e5eaeb59e1af6932d8b11c50cb5abee5d19b2901d`, matching the generated bundle |
 
 `apps/android/android/` is generated and ignored; it is not committed. The debug
 APK was built from the prebuilt project and includes the Kotlin source changes.
+The release verification used a locally seeded `react-android-0.86.2-release.aar`
+from Aliyun because the direct Maven Central download was too slow on this host;
+the checked-in Gradle build itself is unchanged and resolves the artifact normally
+on CI.
 
 ## Remaining verification
 
-- Configure and run ktlint and detekt with a checked failure threshold.
 - Add native-module unit tests or an Android device/emulator smoke test.
-- Build and verify the release APK with an embedded Hermes bundle.
-- Add or confirm an Android CI APK job that runs the Kotlin gate.
+- Confirm the new `kotlin-quality` CI job and the existing `android-apk` CI job
+  pass on the branch.
 - No connected Android device or emulator was available; runtime start/open
-  verification is still pending.
+  verification is still pending. The host has hardware virtualization disabled
+  in Windows (`HypervisorPlatform` and `Hyper-V` off), so enabling an emulator
+  accelerator requires a reboot; a physical Android device would avoid that.

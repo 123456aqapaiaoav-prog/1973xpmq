@@ -7,3 +7,6 @@ packages/plugin/dist/*.js whitespace=-trailing-space linguist-generated
 
 # Shell scripts must stay LF even when edited on Windows.
 *.sh text eol=lf
+
+# Gradle wrapper shell scripts are executed on Linux/macOS.
+gradlew text eol=lf
