@@ -2,6 +2,16 @@ import type { RemoteGatewayStream } from '@ds-harness-remote/client-core'
 import { createNativeRpcId } from './rpc-id'
 import type { SessionTools, TerminalFrame, TerminalInfo } from './session-tools'
 
+function isTerminalInfo(value: unknown): value is TerminalInfo {
+  if (value === null || typeof value !== 'object') return false
+  return 'id' in value && typeof value.id === 'string'
+    && 'title' in value && typeof value.title === 'string'
+    && 'state' in value && (value.state === 'running' || value.state === 'exited' || value.state === 'failed')
+    && 'cols' in value && typeof value.cols === 'number'
+    && 'rows' in value && typeof value.rows === 'number'
+    && 'exitCode' in value && (typeof value.exitCode === 'number' || value.exitCode === null)
+}
+
 /** One physical attachment. Never reused on reconnect; uncertain input is never replayed. */
 export class TerminalAttachment {
   private readonly controller = new AbortController()
@@ -22,24 +32,34 @@ export class TerminalAttachment {
     try {
       this.retention = await this.tools.retainTerminal(this.sessionId, this.terminalId, this.controller.signal)
       const retained = await this.retention[Symbol.asyncIterator]().next()
-      if (retained.done || (retained.value as { type?: string })?.type !== 'retained') throw new Error('Terminal retention failed')
+      if (retained.done || retained.value === null || typeof retained.value !== 'object'
+        || !('type' in retained.value) || retained.value.type !== 'retained') throw new Error('Terminal retention failed')
       if (this.controller.signal.aborted) return
       const stream = await this.tools.followTerminal(this.sessionId, this.terminalId, this.attachmentId, this.controller.signal)
       this.stream = stream
       if (this.controller.signal.aborted) return
       for await (const value of stream) {
         if (this.controller.signal.aborted) return
-        const frame = value as TerminalFrame
-        if (frame.type === 'snapshot') {
-          if (this.sequence !== undefined || !Number.isSafeInteger(frame.sequence) || typeof frame.screen !== 'string') throw new Error('Invalid terminal snapshot')
+        if (value === null || typeof value !== 'object' || !('type' in value)) throw new Error('Invalid terminal frame')
+        if (value.type === 'snapshot') {
+          if (!('sequence' in value) || !('screen' in value) || !('info' in value)
+            || typeof value.sequence !== 'number' || typeof value.screen !== 'string'
+            || !isTerminalInfo(value.info)) throw new Error('Invalid terminal snapshot')
+          const frame: TerminalFrame = { type: 'snapshot', sequence: value.sequence, screen: value.screen, info: value.info }
+          if (this.sequence !== undefined || !Number.isSafeInteger(frame.sequence)) throw new Error('Invalid terminal snapshot')
           this.sequence = frame.sequence
           await this.render(frame.screen, true)
           this.updateState(frame.info)
-        } else if (frame.type === 'output') {
-          if (this.sequence === undefined || frame.sequence !== this.sequence + 1 || typeof frame.data !== 'string') throw new Error('Terminal output out of order')
+        } else if (value.type === 'output') {
+          if (!('sequence' in value) || !('data' in value)
+            || typeof value.sequence !== 'number' || typeof value.data !== 'string') throw new Error('Invalid terminal frame')
+          const frame: TerminalFrame = { type: 'output', sequence: value.sequence, data: value.data }
+          if (this.sequence === undefined || frame.sequence !== this.sequence + 1) throw new Error('Terminal output out of order')
           this.sequence = frame.sequence
           await this.render(frame.data, false)
-        } else if (frame.type === 'state') {
+        } else if (value.type === 'state') {
+          if (!('info' in value) || !isTerminalInfo(value.info)) throw new Error('Invalid terminal frame')
+          const frame: TerminalFrame = { type: 'state', info: value.info }
           this.updateState(frame.info)
         } else throw new Error('Invalid terminal frame')
       }

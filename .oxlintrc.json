@@ -101,6 +101,7 @@
         "packages/app-core/src/services/bot-catalog.ts",
         "packages/app-core/src/services/codex.ts",
         "packages/app-core/src/services/session-permissions.ts",
+        "packages/app-core/src/services/terminal-attachment.ts",
         "packages/app-core/src/state/attention-legacy.ts",
         "packages/app-core/src/state/attention-text.ts",
         "packages/app-core/src/state/ui-action-guard.ts",
