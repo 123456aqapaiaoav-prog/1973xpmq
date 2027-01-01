@@ -974,3 +974,4 @@ Verification for Q7:
   `check-device-pairing.ts` requires the external C# server fixture and
   `transport-bench/host.ts` is a long-running benchmark host. The remaining
   Q3af work is package/app source assertions.
+- Commit: `f1e5244`.
