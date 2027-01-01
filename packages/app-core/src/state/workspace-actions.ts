@@ -164,7 +164,7 @@ export function createWorkspaceActions({ set, get, connection, getConnectionGene
           default: {
             if (isAcpManagedBackend(backend)) {
               const requireClient = backend === 'cursor'
-                ? (connection as unknown as { requireCursor?: () => Parameters<typeof loadAcpBackendCatalog>[1] }).requireCursor
+                ? Reflect.get(connection, 'requireCursor')
                 : () => acpClientForBackend(connection, backend)
               if (typeof requireClient === 'function') {
                 catalog = mergeAcpBackendCatalog(

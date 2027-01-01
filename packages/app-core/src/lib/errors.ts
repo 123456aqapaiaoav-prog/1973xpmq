@@ -92,7 +92,8 @@ export function isQueueItemNotFoundError(error: unknown): boolean {
   const code = errorWithMeta.code
   if (typeof code === 'string' && QUEUE_ITEM_NOT_FOUND_CODES.has(code.toLowerCase())) return true
   if (typeof errorWithMeta.details === 'object' && errorWithMeta.details !== null) {
-    const remoteCode = (errorWithMeta.details as Record<string, unknown>).remoteCode
+    const details = errorWithMeta.details
+    const remoteCode = 'remoteCode' in details ? details.remoteCode : undefined
     if (typeof remoteCode === 'string' && QUEUE_ITEM_NOT_FOUND_CODES.has(remoteCode.toLowerCase())) return true
   }
   return /queue[\s_-]*item.*not[\s_-]*found/i.test(error.message)
@@ -112,7 +113,8 @@ export function isApprovalNotFoundError(error: unknown): boolean {
   const code = errorWithMeta.code
   if (typeof code === 'string' && APPROVAL_NOT_FOUND_CODES.has(code.toLowerCase())) return true
   if (typeof errorWithMeta.details === 'object' && errorWithMeta.details !== null) {
-    const remoteCode = (errorWithMeta.details as Record<string, unknown>).remoteCode
+    const details = errorWithMeta.details
+    const remoteCode = 'remoteCode' in details ? details.remoteCode : undefined
     if (typeof remoteCode === 'string' && APPROVAL_NOT_FOUND_CODES.has(remoteCode.toLowerCase())) return true
   }
   return false
