@@ -155,9 +155,36 @@ export async function readCodexHistoryPage(
       || (beforeSeq !== undefined && event.seq >= beforeSeq)
       || !Number.isFinite(event.time)
       || !isRecord(event.data)) throw new Error(strings.runtime.codexInvalidResponse)
+    const rawSourceEventSeqs = Array.isArray(event.sourceEventSeqs) ? event.sourceEventSeqs : undefined
+    const sourceEventSeqs = rawSourceEventSeqs !== undefined
+      && rawSourceEventSeqs.every(seq => typeof seq === 'number' && Number.isSafeInteger(seq) && seq >= 0)
+      ? rawSourceEventSeqs.filter((seq): seq is number => typeof seq === 'number')
+      : undefined
+    let surfaceOp: NativeSessionEvent['surfaceOp'] | undefined
+    if (event.surfaceOp === 'append') surfaceOp = 'append'
+    else if (isRecord(event.surfaceOp) && event.surfaceOp.op === 'replace') {
+      if (typeof event.surfaceOp.start === 'number' && typeof event.surfaceOp.end === 'number') {
+        surfaceOp = { op: 'replace', start: event.surfaceOp.start, end: event.surfaceOp.end }
+      } else if (typeof event.surfaceOp.startSeq === 'number' && typeof event.surfaceOp.endSeq === 'number') {
+        surfaceOp = { op: 'replace', startSeq: event.surfaceOp.startSeq, endSeq: event.surfaceOp.endSeq }
+      }
+    }
+    const nativeEvent: NativeSessionEvent = {
+      type: event.type,
+      seq: event.seq,
+      time: Number(event.time),
+      data: event.data,
+      ...(sourceEventSeqs !== undefined ? { sourceEventSeqs } : {}),
+      ...(surfaceOp !== undefined ? { surfaceOp } : {}),
+      ...(event.ignorable === true ? { ignorable: true } : {}),
+    }
+    const rawView = isRecord(entry.view) ? entry.view : undefined
+    const viewFor = rawView?.for
+    const view: HistoryEntry['view'] = (viewFor === 'call' || viewFor === 'result')
+      ? { for: viewFor === 'call' ? 'call' : 'result', view: rawView !== undefined && 'view' in rawView ? rawView.view : undefined } : undefined
     return {
-      event: event as unknown as NativeSessionEvent,
-      ...(isRecord(entry.view) ? { view: entry.view as HistoryEntry['view'] } : {}),
+      event: nativeEvent,
+      ...(view !== undefined ? { view } : {}),
     } satisfies HistoryEntry
   })
   // A non-advancing page must not clear the caller's retry cursor.
