@@ -16,13 +16,13 @@ under `E:\DSH\agent-prompt-pack\quality-txt\`, applied to the repository in
 - Languages: 4 (Go, JavaScript/TypeScript, Kotlin, Rust)
 - Dimensions: 7 (correctness/error handling, type safety, complexity/file size,
   resource lifecycle, tests/coverage, static gates, CI)
-- Rule rows in the rule matrix: 28 (15 covered, 4 in_progress, 7 blocked,
+- Rule rows in the rule matrix: 28 (18 covered, 8 in_progress, 0 blocked,
   2 queued; all `rescan_status` values remain `pending`)
 - In-scope source/test file inventory (excluding `.git`, `node_modules`,
   `vendor`, `dist`, `build`, `target`, `coverage`, `generated`, `.next`, `out`):
   1,170 files — JavaScript/TypeScript 1,152, Kotlin 13, Rust 3, Go 2
 - Completed batches: Q1, Q2, Q3a–Q3ae, Q8a, Q8b (35 batches)
-- Remaining batches: Q3af, Q4, Q5, Q6, Q7 (blocked), Q8c, Q9
+- Remaining batches: Q3af, Q4, Q5, Q6, Q7 (in_progress), Q8c, Q9
 - Remaining `typescript/no-unsafe-type-assertion` source findings: **464**
   - `packages/plugin`: 292
   - `packages/app-core`: 122
@@ -30,22 +30,22 @@ under `E:\DSH\agent-prompt-pack\quality-txt\`, applied to the repository in
   - `apps/android`: 14
   - `apps/server/web`: 1
 
-The final convergence condition is not met: batches remain, the Kotlin native
-toolchain is unavailable, and no independent cold-start audit has completed.
+The final convergence condition is not met: batches remain, Q7 is only partly
+remediated, and no independent cold-start audit has completed.
 
 ## 2. Rule coverage
 
 The authoritative mapping is [QUALITY_RULE_MATRIX.md](QUALITY_RULE_MATRIX.md).
 At the interim point:
 
-- Covered (15): 3 JavaScript rows (correctness, `no-explicit-any`, static
-  gates), all 7 Go rows, and 5 Rust rows. The JavaScript `no-unsafe-type-assertion`
-  rule remains in progress.
-- In progress (4): `JS-TYPE-002`, `JS-TEST-001`, `JS-CI-001`, `RS-TEST-001`.
+- Covered (18): 3 JavaScript rows (correctness, `no-explicit-any`, static
+  gates), all 7 Go rows, 5 Rust rows, and 3 Kotlin rows (correctness, type
+  safety, line length).
+- In progress (8): `JS-TYPE-002`, `JS-TEST-001`, `JS-CI-001`, `RS-TEST-001`,
+  and 4 Kotlin rows (resource lifecycle, tests, static gates, CI).
 - Queued (2): `JS-CPLX-001`, `JS-RES-001`.
-- Blocked (7): all Kotlin rows — no JDK/Gradle/Android SDK is installed, and
-  `apps/android/AGENTS.md` requires a real APK rebuild for native-module
-  changes.
+- Blocked (0): the Kotlin toolchain was unblocked long enough to build a debug
+  APK; ktlint/detekt, native tests and release verification remain in Q7.
 - `rescan_status` remains `pending` for every row because this is not the final
   independent rescan.
 
@@ -103,8 +103,10 @@ the “every in-scope file covered” acceptance criterion is not met.
   previously verified and remain recorded in the ledger.
 - Rust Q8a/Q8b fmt/clippy/tests/docs gates were previously verified; Q8c
   coverage/Miri/loom/fuzz/mutation work remains queued.
-- Kotlin ktlint/detekt/compile/test/APK gates are blocked by the missing native
-  toolchain.
+- Kotlin compile/APK gate is unblocked: JDK 17, Android SDK 36, NDK
+  27.1.12297006, CMake 3.30.5 and Gradle 9.3.1 built a debug APK; the custom
+  Kotlin quality gate is wired into `apps/android` check. ktlint/detekt and
+  native tests remain in progress.
 
 ## 7. Runnable evidence
 
@@ -112,7 +114,9 @@ Completed batches passed affected package builds, targeted tests and plugin
 bundle verification; plugin lifecycle tests demonstrated load/start/stop.
 App-core check and the full app-core suite passed for the app-core batches.
 Android/iOS checks verify workspace data-plane configuration, not a native
-device launch.
+device launch. Q7 also produced a real debug APK from `apps/android/android`
+(package `io.github.liguobao.dshremote`, versionCode 81); no device or emulator
+was available for start/open verification.
 
 Limitations:
 
@@ -160,8 +164,9 @@ their ledger entries.
    are required.
 2. Q4 (complexity/file size), Q5 (resource lifecycle), Q6 (test debt) and Q9
    (strict gates/coverage/CI) remain queued.
-3. Q7 Kotlin is blocked by missing JDK/Gradle/Android SDK and the APK rebuild
-   requirement.
+3. Q7 Kotlin is no longer toolchain-blocked; the debug APK built, but
+   ktlint/detekt, native tests, release packaging and device/emulator runtime
+   checks remain.
 4. Q8c Rust coverage/Miri/loom/fuzz/mutation gates remain queued.
 5. No independent cold-start rescan, clean-environment run or final convergence
    is available.
@@ -172,8 +177,8 @@ their ledger entries.
 
 1. Resume from batch Q3af (or a larger app-core/plugin assertion batch) and
    continue reducing the 464 findings; add file-level gates as files complete.
-2. Provision JDK/Gradle/Android SDK and run the Kotlin gates and a real APK
-   rebuild before attempting Q7.
+2. Finish Q7 now that JDK/Gradle/Android SDK are available: add ktlint/detekt,
+   native tests, release APK packaging and a device/emulator smoke gate.
 3. Implement Q4/Q5/Q6/Q8c/Q9 evidence, including coverage and resource-lifecycle
    checks.
 4. Run a genuinely independent fresh Auditor worktree/cold-start rescan; do not

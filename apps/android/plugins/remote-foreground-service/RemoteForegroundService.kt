@@ -67,7 +67,9 @@ class RemoteForegroundService : Service() {
   private val stopWaiters = mutableListOf<Promise>()
   private var connectedHostId = ""
   private var workspaceLabel = ""
-  private fun islandLabel(detail: String) = listOf(connectedHostName, detail).filter { it.isNotBlank() }.joinToString(" - ")
+  private fun islandLabel(detail: String) = listOf(connectedHostName, detail)
+    .filter { it.isNotBlank() }
+    .joinToString(" - ")
   private var connectedHostName = ""
   private var connectionStatus = "connecting"
   private var liveTask: LiveTaskData? = null
@@ -96,7 +98,11 @@ class RemoteForegroundService : Service() {
       createChannel()
       liveTask = currentLiveTask
       if (Build.VERSION.SDK_INT >= 34) {
-        startForeground(NOTIFICATION_ID, notification(), android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_REMOTE_MESSAGING)
+        startForeground(
+          NOTIFICATION_ID,
+          notification(),
+          android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_REMOTE_MESSAGING,
+        )
       } else {
         startForeground(NOTIFICATION_ID, notification())
       }
@@ -312,18 +318,22 @@ class RemoteForegroundService : Service() {
 
       val baseStatus = if (task.statusText.isNotBlank()) task.statusText else {
         try {
-          if (task.isWaitingInput) getString(R.string.live_task_status_waiting) else getString(R.string.live_task_status_running)
+          if (task.isWaitingInput) getString(R.string.live_task_status_waiting)
+          else getString(R.string.live_task_status_running)
         } catch (_: Exception) {
           if (task.isWaitingInput) "Waiting" else "Running"
         }
       }
       val safeExtraCount = task.extraCount.coerceAtLeast(0)
       val displayStatus = if (safeExtraCount > 0) "$baseStatus · +$safeExtraCount" else baseStatus
-      val safeTitle = task.title.lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() }?.take(160) ?: baseStatus
+      val safeTitle = task.title.lineSequence().map { it.trim() }
+        .firstOrNull { it.isNotEmpty() }?.take(160) ?: baseStatus
       val titleWithCount = listOf(safeTitle, task.countText).filter { it.isNotBlank() }.joinToString(" · ")
       val timed = !task.isWaitingInput && task.startedAtMs in 1..System.currentTimeMillis()
       val status = task.phase.ifBlank { baseStatus }
-      val night = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+      val night =
+        (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+          Configuration.UI_MODE_NIGHT_YES
       val statusColor = if (task.isWaitingInput) {
         Color.parseColor(if (night) "#F5C45E" else "#B45309")
       } else {
@@ -597,7 +607,10 @@ class RemoteForegroundService : Service() {
       startedAtMs: Long = 0,
       countText: String = "",
     ) {
-      val data = LiveTaskData(hostId, sessionId, badge, title, statusText, isWaitingInput, updatedAtMs, summary, startedAtMs = startedAtMs, countText = countText)
+      val data = LiveTaskData(
+        hostId, sessionId, badge, title, statusText, isWaitingInput, updatedAtMs, summary,
+        startedAtMs = startedAtMs, countText = countText,
+      )
       currentLiveTask = data
       val service = running ?: return
       service.liveTask = data
@@ -662,19 +675,45 @@ class RemoteForegroundService : Service() {
     }
 
     fun notifyTask(context: Context, hostId: String, sessionId: String, title: String, body: String) {
-      if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+      if (Build.VERSION.SDK_INT >= 33 &&
+        ContextCompat.checkSelfPermission(
+          context,
+          Manifest.permission.POST_NOTIFICATIONS,
+        ) != PackageManager.PERMISSION_GRANTED
+      ) return
       val manager = context.getSystemService(NotificationManager::class.java)
       val channel = TASK_CHANNEL_ID
-      if (Build.VERSION.SDK_INT >= 26) manager.createNotificationChannel(NotificationChannel(channel, "Remote tasks", NotificationManager.IMPORTANCE_DEFAULT))
-      val uri = Uri.Builder().scheme("dshremote").authority("conversation").appendQueryParameter("host", hostId).appendQueryParameter("session", sessionId).build()
-      val intent = Intent(context, MainActivity::class.java).setAction(Intent.ACTION_VIEW).setData(uri).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+      if (Build.VERSION.SDK_INT >= 26) {
+        manager.createNotificationChannel(
+          NotificationChannel(channel, "Remote tasks", NotificationManager.IMPORTANCE_DEFAULT),
+        )
+      }
+      val uri = Uri.Builder()
+        .scheme("dshremote")
+        .authority("conversation")
+        .appendQueryParameter("host", hostId)
+        .appendQueryParameter("session", sessionId)
+        .build()
+      val intent = Intent(context, MainActivity::class.java)
+        .setAction(Intent.ACTION_VIEW)
+        .setData(uri)
+        .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
       val id = (hostId + sessionId).hashCode() and 0x3fffffff
-      val pending = PendingIntent.getActivity(context, id, intent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+      val pending = PendingIntent.getActivity(
+        context,
+        id,
+        intent,
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+      )
       val notification = NotificationCompat.Builder(context, channel).setSmallIcon(R.mipmap.ic_launcher_foreground)
         .setContentTitle(title).setContentText(body).setContentIntent(pending).setAutoCancel(true)
         .setGroup(TASK_GROUP).setGroupSummary(false)
         .setVisibility(NotificationCompat.VISIBILITY_PRIVATE).build()
-      try {manager.notify("remote_task", id, notification)} catch (_: SecurityException) { }
+      try {
+        manager.notify("remote_task", id, notification)
+      } catch (_: SecurityException) {
+        // Best-effort task progress update; keep the ongoing foreground notification.
+      }
     }
 
     @SuppressLint("MissingPermission")
@@ -687,7 +726,10 @@ class RemoteForegroundService : Service() {
       body: String,
     ) {
       if (Build.VERSION.SDK_INT >= 33 &&
-        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ContextCompat.checkSelfPermission(
+          context,
+          Manifest.permission.POST_NOTIFICATIONS,
+        ) != PackageManager.PERMISSION_GRANTED
       ) {
         return
       }
@@ -774,6 +816,7 @@ class RemoteForegroundService : Service() {
         try {
           nm.cancel(evicted, ATTENTION_NOTIFICATION_ID)
         } catch (_: Exception) {
+          // Best-effort eviction of a stale attention alert; continue with the rest.
         }
       }
     }
@@ -808,6 +851,7 @@ class RemoteForegroundService : Service() {
             }
           }
         } catch (_: Throwable) {
+          // Best-effort sweep; the notification service may be unavailable during restart.
         }
       }
 
@@ -817,6 +861,7 @@ class RemoteForegroundService : Service() {
         try {
           nm.cancel(tag, ATTENTION_NOTIFICATION_ID)
         } catch (_: Exception) {
+          // Best-effort alert cleanup; continue cancelling the remaining tags.
         }
       }
     }
@@ -824,8 +869,14 @@ class RemoteForegroundService : Service() {
     fun start(context: Context, promise: Promise) {
       val receiver = object : ResultReceiver(Handler(Looper.getMainLooper())) {
         override fun onReceiveResult(resultCode: Int, resultData: Bundle?) {
-          if (resultCode == 0) promise.resolve(null)
-          else promise.reject("FOREGROUND_SERVICE_START_FAILED", "Android could not start the remote connection service.")
+          if (resultCode == 0) {
+            promise.resolve(null)
+          } else {
+            promise.reject(
+              "FOREGROUND_SERVICE_START_FAILED",
+              "Android could not start the remote connection service.",
+            )
+          }
         }
       }
       try {
@@ -833,7 +884,10 @@ class RemoteForegroundService : Service() {
           .setAction(ACTION_START).putExtra(EXTRA_RESULT, receiver)
         ContextCompat.startForegroundService(context, intent)
       } catch (_: Exception) {
-        promise.reject("FOREGROUND_SERVICE_START_FAILED", "Android did not allow the remote connection service to start. Open the app and reconnect.")
+        promise.reject(
+          "FOREGROUND_SERVICE_START_FAILED",
+          "Android did not allow the remote connection service to start. Open the app and reconnect.",
+        )
       }
     }
 

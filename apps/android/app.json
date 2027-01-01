@@ -51,6 +51,7 @@
     },
     "plugins": [
       "./plugins/with-remote-foreground-service",
+      "./plugins/with-kotlin-quality",
       "./plugins/with-markdown-link-font",
       "expo-file-system",
       [

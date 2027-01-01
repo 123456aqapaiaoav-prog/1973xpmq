@@ -34,7 +34,7 @@ The first scan used the repository's normal Oxlint ignore rules/overrides plus t
 | unused variables/imports | 80 | repository warnings |
 | `react-hooks/exhaustive-deps` | 73 | repository warnings |
 
-The scan also recorded 13 Kotlin files with 8 empty catches, 27 lines over 120 columns, 2 bounded `while (true)` loops, no `!!`, `GlobalScope`, `runBlocking`, TODO, `NotImplementedError`, `println` or `Thread.sleep`, and no ktlint/detekt configuration.
+The scan also recorded 13 Kotlin files with 8 empty catches, 27 lines over 120 columns, 2 bounded `while (true)` loops, no `!!`, `GlobalScope`, `runBlocking`, TODO, `NotImplementedError`, `println` or `Thread.sleep`, and no ktlint/detekt configuration. Q7 later fixed the 8 empty catches and 27 long lines, added a checked Kotlin quality gate, and unblocked the native APK build; ktlint/detekt remain unconfigured.
 
 Go/Rust baseline:
 
@@ -84,7 +84,7 @@ Raw type-aware warnings include test doubles, library boundary types and intenti
 | Q4 | JS/TS file/function size and complexity hotspots | queued | — |
 | Q5 | JS/TS resource lifecycle, `no-await-in-loop`, `no-console`, unused variables, hook dependencies | queued | — |
 | Q6 | JS/TS test-suite quality debt (type-aware warnings, dead mocks, test-only patterns) | queued | — |
-| Q7 | Kotlin: empty catches, line length, null safety, coroutines, ktlint/detekt/Android gates | queued | — |
+| Q7 | Kotlin: empty catches, line length, null safety, coroutines, ktlint/detekt/Android gates | in_progress | Kotlin source fixes, checked gate, debug APK build; ktlint/detekt and native tests pending |
 | Q8a | Go/Rust: Rust unit tests/doctests/docs, Go coverage/fuzz/benchmark CI gates | completed | `0e97934`; Go coverage 90.9%, fuzz smoke, benchmark smoke; Rust fmt/clippy/tests (6 unit + 6 integration), doctests, docs; full repository contracts passed after credential boundary repair `7b9e5df` |
 | Q8b | Go codec: staticcheck, govulncheck and golangci-lint CI/local gates | completed | `b93691f`; Go vet/test/staticcheck/govulncheck/golangci-lint passed, YAML parsed, full repository contracts passed |
 | Q8c | Go/Rust: Rust coverage, Miri/loom/fuzz/mutation gates as applicable | queued | — |
@@ -902,3 +902,39 @@ Verification for Q3ae:
 - Runnable evidence: shared build and bundle verification passed; lifecycle tests start/stop the plugin.
 - Retrospective summary: guard-only changes preserving existing fail-closed behavior; no public API or dependency changes.
 - Commit: `06bdad4`
+
+### Batch Q7 details
+
+- Fixed all 8 empty Kotlin catch blocks in `RemoteForegroundService.kt` and
+  `RemoteProcessTextModule.kt` with explicit best-effort recovery comments.
+- Wrapped all 27 Kotlin lines over 120 columns in `InlineSelection.kt`,
+  `RemoteDownloadsModule.kt`, `RemoteForegroundService.kt` and
+  `RemoteProcessTextModule.kt`.
+- Added `apps/android/scripts/check-kotlin-quality.mjs` and wired it into the
+  Android `check` script; it gates empty catch bodies, lines over 120 columns,
+  `!!`, `GlobalScope`, `runBlocking` and `Dispatchers.Unconfined`.
+- Added `apps/android/plugins/with-kotlin-quality.js` and registered it in
+  `app.json`; generated projects now set `kotlin.code.style=official`.
+- Unblocked the native toolchain with JDK 17.0.2, Gradle 9.3.1, Android SDK 36,
+  NDK 27.1.12297006 and CMake 3.30.5. The local build required CMake 3.30.5 and
+  explicit `-lc++_shared` linkage for native autolinking targets (the SDK's
+  default CMake 3.22.1 omitted the C++ runtime and failed with undefined
+  `std::__ndk1`/`__cxa_*` symbols).
+- Re-ran `expo prebuild --platform android --no-install` and a real debug APK
+  build (`gradle assembleDebug -PreactNativeArchitectures=arm64-v8a`).
+
+Verification for Q7:
+
+- `node apps/android/scripts/check-kotlin-quality.mjs` — 13 files, 0 findings
+- `pnpm --filter @ds-harness-remote/android check` — passed
+- `pnpm --filter @ds-harness-remote/android test` — 1 file / 4 tests passed
+- `pnpm exec oxlint --type-aware --quiet packages apps scripts` — 0 errors /
+  188 existing warnings
+- `pnpm --dir apps/ios check` — passed
+- `gradle assembleDebug -PreactNativeArchitectures=arm64-v8a` — `BUILD SUCCESSFUL`
+- `aapt2 dump badging` — package `io.github.liguobao.dshremote`, versionCode 81,
+  minSdk 26, targetSdk 36
+- Evidence: `docs/quality-evidence/Q7/README.md`
+- Remaining Q7 work: ktlint/detekt configuration and CI execution, native-module
+  tests or device/emulator smoke, release APK verification, and a CI APK job.
+- Commit: recorded in the follow-up record commit.

@@ -15,6 +15,7 @@ Current evidence anchors:
 - Interim retrospective: [QUALITY_FINAL_RETROSPECTIVE.md](../QUALITY_FINAL_RETROSPECTIVE.md)
 - Interim rescan: [QUALITY_RESCAN_REPORT.md](../QUALITY_RESCAN_REPORT.md)
 
-The per-batch evidence directories (`docs/quality-evidence/<batch-id>/`) have
-not yet been populated; that is a remaining governance gap, not a claim of
-completion.
+The per-batch evidence directories (`docs/quality-evidence/<batch-id>/`) are
+still mostly unpopulated; that is a remaining governance gap, not a claim of
+completion. Q7 has a first evidence record:
+[Q7 README](Q7/README.md).

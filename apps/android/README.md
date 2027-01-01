@@ -131,6 +131,17 @@ data. It copies the APK to `apps/android/dsh-remote-latest.apk` and prints the i
 Node, pnpm, a JDK, and the Android SDK must already be installed. The current Gradle Release
 configuration uses the development keystore; this script does not change signing configuration.
 
+The current React Native/Expo template targets Android SDK 36 with NDK
+`27.1.12297006`, build-tools `36.0.0`, CMake `3.30.5` and Gradle `9.3.1`; use a
+JDK 17 runtime for the Gradle plugin toolchain. The generated native project
+requires the build to link `libc++_shared` explicitly; with the SDK CMake
+3.22.1 default the autolinking libraries can fail with undefined
+`std::__ndk1`/`__cxa_*` symbols. The verified local setup used CMake 3.30.5 and
+`-DCMAKE_CXX_STANDARD_LIBRARIES=-latomic -lm -lc++_shared` for all native
+modules.
+`pnpm --filter @ds-harness-remote/android check` runs the Kotlin quality gate
+(`check:kotlin`) in addition to the workspace verification and TypeScript check.
+
 ```bash
 pnpm --filter @ds-harness-remote/android check
 pnpm --filter @ds-harness-remote/app-core test

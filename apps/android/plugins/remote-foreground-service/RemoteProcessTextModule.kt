@@ -66,19 +66,24 @@ class RemoteProcessTextModule(
               val layout = view.layout
               if (s > 0 && layout != null && view.height > 0) {
                 val lineTop = layout.getLineTop(layout.getLineForOffset(s))
-                val maxScroll = (layout.height + view.totalPaddingTop + view.totalPaddingBottom - view.height).coerceAtLeast(0)
+                val maxScroll = (layout.height + view.totalPaddingTop + view.totalPaddingBottom - view.height)
+                  .coerceAtLeast(0)
                 val targetY = (lineTop - view.height / 3).coerceIn(0, maxScroll)
                 view.scrollTo(0, targetY)
               }
             }
-          } catch (_: Throwable) {}
+          } catch (_: Throwable) {
+            // Best-effort selection reveal; a detached view must not crash the host.
+          }
         }
         if (view.layout != null && view.height > 0) {
           applyReveal()
         } else {
           view.post { applyReveal() }
         }
-      } catch (_: Throwable) {}
+      } catch (_: Throwable) {
+        // Best-effort reveal scheduling; retry on the next layout pass.
+      }
     }
   }
 
@@ -161,7 +166,9 @@ class RemoteProcessTextModule(
         ctx
           .getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
           .emit("onSheetBackRequest", null)
-      } catch (_: Throwable) {}
+      } catch (_: Throwable) {
+        // Best-effort event emission; the React instance may be gone.
+      }
     }
 
     fun emitExpandSelection(blockText: String?, selStart: Int, selEnd: Int) {
@@ -177,7 +184,9 @@ class RemoteProcessTextModule(
         ctx
           .getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
           .emit("onExpandTextSelection", payload)
-      } catch (_: Throwable) {}
+      } catch (_: Throwable) {
+        // Best-effort event emission; the React instance may be gone.
+      }
     }
   }
 }

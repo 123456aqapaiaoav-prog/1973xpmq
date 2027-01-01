@@ -208,7 +208,10 @@ internal class InlineSelection private constructor(
     val line = layout.getLineForVertical((y - location[1]).toInt())
     val edge = Edge(index, layout.getOffsetForHorizontal(line, dragX - location[0]))
     if (handle === leftHandle && (index < end.block || index == end.block && edge.offset < end.offset)) start = edge
-    if (handle === rightHandle && (index > start.block || index == start.block && edge.offset > start.offset)) end = edge
+    if (handle === rightHandle &&
+      (index > start.block || index == start.block && edge.offset > start.offset)) {
+      end = edge
+    }
     invalidate()
   }
 
@@ -220,7 +223,8 @@ internal class InlineSelection private constructor(
   private val actions = object : ActionMode.Callback2() {
     override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
       menu.add(0, android.R.id.copy, 0, android.R.string.copy).setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
-      menu.add(0, R.string.ask_agent_process_text, 1, R.string.ask_agent_process_text).setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
+      menu.add(0, R.string.ask_agent_process_text, 1, R.string.ask_agent_process_text)
+        .setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS)
       menu.add(0, android.R.id.selectAll, 2, android.R.string.selectAll)
       menu.add(0, R.string.expand_selection_action, 3, R.string.expand_selection_action)
       return true
@@ -238,7 +242,10 @@ internal class InlineSelection private constructor(
     }
 
     override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean {
-      if (blocks.indices.any { !blocks[it].isShown || marker(blocks[it]) != group || blocks[it].text.toString() != initialText[it] }) {
+      if (blocks.indices.any {
+        !blocks[it].isShown || marker(blocks[it]) != group ||
+          blocks[it].text.toString() != initialText[it]
+      }) {
         close()
         return true
       }
