@@ -86,3 +86,6 @@ on CI.
   verification is still pending. The host has hardware virtualization disabled
   in Windows (`HypervisorPlatform` and `Hyper-V` off), so enabling an emulator
   accelerator requires a reboot; a physical Android device would avoid that.
+
+Commits: `409dace` (Q7 source fixes and toolchain evidence) and `4818ec5`
+(ktlint/detekt gates, formatting, CI and reproducible native build fix).

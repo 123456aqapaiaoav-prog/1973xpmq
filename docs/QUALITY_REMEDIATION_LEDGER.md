@@ -84,7 +84,7 @@ Raw type-aware warnings include test doubles, library boundary types and intenti
 | Q4 | JS/TS file/function size and complexity hotspots | queued | — |
 | Q5 | JS/TS resource lifecycle, `no-await-in-loop`, `no-console`, unused variables, hook dependencies | queued | — |
 | Q6 | JS/TS test-suite quality debt (type-aware warnings, dead mocks, test-only patterns) | queued | — |
-| Q7 | Kotlin: empty catches, line length, null safety, coroutines, ktlint/detekt/Android gates | in_progress | `409dace` + follow-up; ktlint/detekt pass on JDK 17/21, CI matrix added, debug/release APKs built; native tests and device runtime pending |
+| Q7 | Kotlin: empty catches, line length, null safety, coroutines, ktlint/detekt/Android gates | in_progress | `409dace`, `4818ec5`; ktlint/detekt pass on JDK 17/21, CI matrix added, debug/release APKs built; native tests and device runtime pending |
 | Q8a | Go/Rust: Rust unit tests/doctests/docs, Go coverage/fuzz/benchmark CI gates | completed | `0e97934`; Go coverage 90.9%, fuzz smoke, benchmark smoke; Rust fmt/clippy/tests (6 unit + 6 integration), doctests, docs; full repository contracts passed after credential boundary repair `7b9e5df` |
 | Q8b | Go codec: staticcheck, govulncheck and golangci-lint CI/local gates | completed | `b93691f`; Go vet/test/staticcheck/govulncheck/golangci-lint passed, YAML parsed, full repository contracts passed |
 | Q8c | Go/Rust: Rust coverage, Miri/loom/fuzz/mutation gates as applicable | queued | — |
@@ -952,5 +952,6 @@ Verification for Q7:
 - Evidence: `docs/quality-evidence/Q7/README.md`
 - Remaining Q7 work: native-module tests or device/emulator smoke, and a fresh
   CI run of `kotlin-quality` / `android-apk`.
-- Commit: `409dace` (initial Q7 source fixes and toolchain evidence); the
-  ktlint/detekt/CI follow-up commit is recorded below after push.
+- Commit: `409dace` (initial Q7 source fixes and toolchain evidence); follow-up
+  `4818ec5` adds ktlint/detekt, the Kotlin CI job, formatting and reproducible
+  native build configuration.
