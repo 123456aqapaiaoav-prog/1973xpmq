@@ -289,7 +289,7 @@ export class OpencodeAcpClient implements CursorAcpLike {
           return
         }
         if (message.method !== 'session/update'
-          || (message.params as { sessionId?: string } | null)?.sessionId !== sessionId
+          || !isRecord(message.params) || message.params.sessionId !== sessionId
           || overflow) return
         rawCount++
         rawBytes += Buffer.byteLength(JSON.stringify(message))
@@ -491,8 +491,10 @@ export class OpencodeAcpClient implements CursorAcpLike {
       }
       // The gateway retains authority for archived history, but excludes these
       // entries from its public/default catalog.
-      const sessions = items.flatMap((item, index) => archivedItems.has(index)
-        ? [{ ...(item as Record<string, unknown>), archived: archivedItems.get(index)! }] : [])
+      const sessions = items.flatMap((item, index) => {
+        const archived = archivedItems.get(index)
+        return archived === undefined ? [] : [{ ...(isRecord(item) ? item : {}), archived }]
+      })
       return { ...result, sessions }
     }
     return result
@@ -628,7 +630,7 @@ export class OpencodeAcpClient implements CursorAcpLike {
     this.rpc.resetBuffer()
     this.stderrBytes = 0
     child.stdout.on('data', chunk => {
-      if (this.process === child) this.rpc.consumeStdout(Buffer.from(chunk as Uint8Array))
+      if (this.process === child) this.rpc.consumeStdout(Buffer.from(chunk))
     })
     child.stderr.on('data', chunk => {
       if (this.process !== child) return

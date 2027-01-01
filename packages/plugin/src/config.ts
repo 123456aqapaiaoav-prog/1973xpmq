@@ -201,13 +201,12 @@ export const entryConfigSchema: s<Config> = s.object({
  * schema and must still be able to import the plugin without throwing.
  */
 export function withVolatileSchema<T>(schema: T): T {
-  const volatile = (schema as { volatile?: unknown }).volatile
-  return typeof volatile === 'function'
-    ? (volatile as (this: T) => T).call(schema)
-    : schema
+  if (typeof schema !== 'object' || schema === null || !('volatile' in schema)) return schema
+  const volatile = schema.volatile
+  return typeof volatile === 'function' ? Reflect.apply(volatile, schema, []) : schema
 }
 
-export const Config: s<Config> = withVolatileSchema(entryConfigSchema) as unknown as s<Config>
+export const Config: s<Config> = withVolatileSchema(entryConfigSchema)
 
 const reconnectSchema = z.union([
   z.boolean(),

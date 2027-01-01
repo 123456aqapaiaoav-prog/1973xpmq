@@ -77480,8 +77480,9 @@ var entryConfigSchema = Schema.object({
   acp: Schema.object({ enabled: Schema.boolean(), backends: Schema.array(Schema.object({ id: Schema.string(), enabled: Schema.boolean(), command: Schema.string(), args: Schema.array(Schema.string()), cwd: Schema.string() })) })
 });
 function withVolatileSchema(schema) {
+  if (typeof schema !== "object" || schema === null || !("volatile" in schema)) return schema;
   const volatile2 = schema.volatile;
-  return typeof volatile2 === "function" ? volatile2.call(schema) : schema;
+  return typeof volatile2 === "function" ? Reflect.apply(volatile2, schema, []) : schema;
 }
 var Config = withVolatileSchema(entryConfigSchema);
 var reconnectSchema = external_exports.union([
@@ -115194,9 +115195,12 @@ var schemas2 = {
   "turn/steer": external_exports.object({ threadId: id4, input: input3, expectedTurnId: id4 }).strict(),
   "turn/interrupt": external_exports.object({ threadId: id4, turnId: id4 }).strict()
 };
-var CODEX_APP_ALLOWLIST = Object.freeze(Object.keys(schemas2));
+function isAllowedCodexAppMethod(value) {
+  return Object.prototype.hasOwnProperty.call(schemas2, value);
+}
+var CODEX_APP_ALLOWLIST = Object.freeze(Object.keys(schemas2).filter(isAllowedCodexAppMethod));
 function parseCodexCall(method, params) {
-  if (!Object.prototype.hasOwnProperty.call(schemas2, method)) {
+  if (!isAllowedCodexAppMethod(method)) {
     throw new RpcError("METHOD_NOT_ALLOWED", "The requested Codex method is not available over Remote.");
   }
   const schema = schemas2[method];
@@ -127273,7 +127277,7 @@ var OpencodeAcpClient = class _OpencodeAcpClient {
           void reader.respondError(message.id, -32601, "History reader does not support requests.").catch(() => void 0);
           return;
         }
-        if (message.method !== "session/update" || message.params?.sessionId !== sessionId || overflow) return;
+        if (message.method !== "session/update" || !isRecord40(message.params) || message.params.sessionId !== sessionId || overflow) return;
         rawCount++;
         rawBytes += Buffer11.byteLength(JSON.stringify(message));
         if (rawBytes > ACP_HISTORY_MAX_RAW_BYTES || rawCount > ACP_HISTORY_MAX_RAW_UPDATES || !accumulator.push(message)) {
@@ -127466,7 +127470,10 @@ var OpencodeAcpClient = class _OpencodeAcpClient {
         if (archivedItems.get(item.index)) this.archivedSessions.add(item.sessionId);
         else this.archivedSessions.delete(item.sessionId);
       }
-      const sessions = items.flatMap((item, index) => archivedItems.has(index) ? [{ ...item, archived: archivedItems.get(index) }] : []);
+      const sessions = items.flatMap((item, index) => {
+        const archived = archivedItems.get(index);
+        return archived === void 0 ? [] : [{ ...isRecord40(item) ? item : {}, archived }];
+      });
       return { ...result, sessions };
     }
     return result;

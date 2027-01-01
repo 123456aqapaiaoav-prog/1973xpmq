@@ -141,16 +141,21 @@ const schemas = {
 } as const
 
 export type AllowedCodexAppMethod = keyof typeof schemas
-export const CODEX_APP_ALLOWLIST = Object.freeze(Object.keys(schemas) as AllowedCodexAppMethod[])
+
+function isAllowedCodexAppMethod(value: string): value is AllowedCodexAppMethod {
+  return Object.prototype.hasOwnProperty.call(schemas, value)
+}
+
+export const CODEX_APP_ALLOWLIST = Object.freeze(Object.keys(schemas).filter(isAllowedCodexAppMethod))
 
 export function parseCodexCall(method: string, params: unknown): { method: AllowedCodexAppMethod; params: Record<string, unknown> } {
-  if (!Object.prototype.hasOwnProperty.call(schemas, method)) {
+  if (!isAllowedCodexAppMethod(method)) {
     throw new RpcError('METHOD_NOT_ALLOWED', 'The requested Codex method is not available over Remote.')
   }
-  const schema = schemas[method as AllowedCodexAppMethod] as z.ZodType<Record<string, unknown>>
+  const schema = schemas[method]
   const parsed = schema.safeParse(params)
   if (!parsed.success) throw new RpcError('INVALID_MESSAGE', 'The CodeX call parameters are invalid.')
-  return { method: method as AllowedCodexAppMethod, params: parsed.data }
+  return { method, params: parsed.data }
 }
 
 export function isThreadMutation(method: AllowedCodexAppMethod): boolean {
