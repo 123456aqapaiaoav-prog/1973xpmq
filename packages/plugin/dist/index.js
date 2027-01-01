@@ -88390,20 +88390,30 @@ function normalizeAcpTodos(value) {
 var VIRTUAL_ACP_HOST_PAGE_SIZE = 60;
 var STRICT_HISTORY_BACKENDS = /* @__PURE__ */ new Set(["pi", "claude", "opencode", "hermes", "kimi", "copilot"]);
 var IMAGE_ATTACHMENT_BACKENDS = /* @__PURE__ */ new Set(["antigravity", "hermes", "kimi"]);
+function isNativeEventEntry(value) {
+  if (!isRecord10(value) || value.type !== "event" || !isRecord10(value.event)) return false;
+  return typeof value.event.type === "string" && typeof value.event.seq === "number" && Number.isFinite(value.event.seq) && typeof value.event.time === "number" && Number.isFinite(value.event.time);
+}
 function normalizeNativeEventEntry(value) {
   if (!isRecord10(value) || value.type !== "event" || !isRecord10(value.event)) return void 0;
   const { event: event2 } = value;
   if (typeof event2.type !== "string" || typeof event2.seq !== "number" || !Number.isFinite(event2.seq)) {
     return void 0;
   }
-  if (typeof event2.time === "number" && Number.isFinite(event2.time)) {
-    return value;
+  if (isNativeEventEntry(value)) return value;
+  let surfaceOp;
+  if (event2.surfaceOp === "append") surfaceOp = "append";
+  else if (isRecord10(event2.surfaceOp) && event2.surfaceOp.op === "replace" && typeof event2.surfaceOp.start === "number" && typeof event2.surfaceOp.end === "number") {
+    surfaceOp = { op: "replace", start: event2.surfaceOp.start, end: event2.surfaceOp.end };
   }
-  return {
-    ...value,
-    type: "event",
-    event: { ...event2, type: event2.type, seq: event2.seq, time: 0 }
+  const nativeEvent = {
+    type: event2.type,
+    seq: event2.seq,
+    time: typeof event2.time === "number" && Number.isFinite(event2.time) ? event2.time : 0,
+    data: "data" in event2 ? event2.data : void 0,
+    ...surfaceOp !== void 0 ? { surfaceOp } : {}
   };
+  return { ...value, type: "event", event: nativeEvent };
 }
 function eventContentBlocks(entry2) {
   const data2 = record5(entry2.event.data);

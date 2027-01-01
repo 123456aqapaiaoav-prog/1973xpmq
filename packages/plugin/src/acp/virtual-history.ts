@@ -56,14 +56,21 @@ export function normalizeNativeEventEntry(value: unknown): NativeEventEntry | un
   if (typeof event.type !== 'string' || typeof event.seq !== 'number' || !Number.isFinite(event.seq)) {
     return undefined
   }
-  if (typeof event.time === 'number' && Number.isFinite(event.time)) {
-    return value as NativeEventEntry
+  if (isNativeEventEntry(value)) return value
+  let surfaceOp: NativeEvent['surfaceOp']
+  if (event.surfaceOp === 'append') surfaceOp = 'append'
+  else if (isRecord(event.surfaceOp) && event.surfaceOp.op === 'replace'
+    && typeof event.surfaceOp.start === 'number' && typeof event.surfaceOp.end === 'number') {
+    surfaceOp = { op: 'replace', start: event.surfaceOp.start, end: event.surfaceOp.end }
   }
-  return {
-    ...value,
-    type: 'event',
-    event: { ...event, type: event.type, seq: event.seq, time: 0 } as NativeEvent,
+  const nativeEvent: NativeEvent = {
+    type: event.type,
+    seq: event.seq,
+    time: typeof event.time === 'number' && Number.isFinite(event.time) ? event.time : 0,
+    data: 'data' in event ? event.data : undefined,
+    ...(surfaceOp !== undefined ? { surfaceOp } : {}),
   }
+  return { ...value, type: 'event', event: nativeEvent }
 }
 
 interface CacheSyncCursor { version: number; eventsRef: AcpSessionState['events']; length: number }
