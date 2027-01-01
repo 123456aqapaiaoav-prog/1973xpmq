@@ -124565,7 +124565,8 @@ var WorkspaceBridge = class {
     } catch (error62) {
       if (error62 instanceof RpcError) throw error62;
       if (signal.aborted) signal.throwIfAborted();
-      const reason = error62?.code === "ENOENT" ? "not-found" : "io";
+      const code = isRecord38(error62) ? error62.code : void 0;
+      const reason = code === "ENOENT" ? "not-found" : "io";
       throw this.scopeError("WORKSPACE_UNAVAILABLE", "The CodeX workspace file is unavailable.", { reason });
     }
   }
@@ -124674,7 +124675,8 @@ var WorkspaceBridge = class {
       return canonical;
     } catch (error62) {
       if (error62 instanceof RpcError) throw error62;
-      const reason = error62?.code === "ENOENT" ? "not-found" : "io";
+      const code = isRecord38(error62) ? error62.code : void 0;
+      const reason = code === "ENOENT" ? "not-found" : "io";
       throw this.scopeError("WORKSPACE_PATH_DENIED", "The requested workspace path is unavailable.", { reason });
     }
   }

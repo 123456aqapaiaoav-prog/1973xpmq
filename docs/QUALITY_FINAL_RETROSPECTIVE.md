@@ -23,8 +23,8 @@ under `E:\DSH\agent-prompt-pack\quality-txt\`, applied to the repository in
   1,170 files — JavaScript/TypeScript 1,152, Kotlin 13, Rust 3, Go 2
 - Completed batches: Q1, Q2, Q3a–Q3ae, Q7, Q8a, Q8b (36 batches)
 - Remaining batches: Q3af, Q4, Q5, Q6, Q8c, Q9
-- Remaining `typescript/no-unsafe-type-assertion` source findings: **438**
-  - `packages/plugin`: 278
+- Remaining `typescript/no-unsafe-type-assertion` source findings: **434**
+  - `packages/plugin`: 274
   - `packages/app-core`: 110
   - `packages/client-core`: 35
   - `apps/android`: 14
@@ -55,7 +55,7 @@ file received a build, typecheck or targeted test, and each type-assertion batch
 added a file-level Oxlint gate. The per-batch paths and commits are recorded in
 [QUALITY_REMEDIATION_LEDGER.md](QUALITY_REMEDIATION_LEDGER.md).
 
-There is no complete per-file remediation ledger yet: 438 assertion findings
+There is no complete per-file remediation ledger yet: 434 assertion findings
 remain in ungated source files, and the other dimensions (complexity, resource
 lifecycle, test debt, static/CI hardening) have not been exhausted. Therefore
 the “every in-scope file covered” acceptance criterion is not met.
@@ -164,7 +164,7 @@ their ledger entries.
 
 ## 11. Residual risk and blockers
 
-1. 438 `no-unsafe-type-assertion` findings remain; Q3af and additional batches
+1. 434 `no-unsafe-type-assertion` findings remain; Q3af and additional batches
    are required.
 2. Q4 (complexity/file size), Q5 (resource lifecycle), Q6 (test debt) and Q9
    (strict gates/coverage/CI) remain queued.
@@ -180,7 +180,7 @@ their ledger entries.
 ## 12. Next steps
 
 1. Resume from batch Q3af (or a larger app-core/plugin assertion batch) and
-   continue reducing the 438 findings; add file-level gates as files complete.
+   continue reducing the 434 findings; add file-level gates as files complete.
 2. Re-run the remote CI jobs for Q7 and add native unit tests plus an
    authenticated sign-in smoke as follow-ups.
 3. Implement Q4/Q5/Q6/Q8c/Q9 evidence, including coverage and resource-lifecycle

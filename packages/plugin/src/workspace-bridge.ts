@@ -165,7 +165,7 @@ export type WorkspaceCwdResolver = (nativeId: string, signal: AbortSignal) => Pr
 
 class AsyncQueue<T> implements AsyncIterable<T> {
   private values: T[] = []
-  private waiters: Array<(value: IteratorResult<T>) => void> = []
+  private waiters: Array<(value: IteratorResult<T, undefined>) => void> = []
   private ended = false
   push(value: T): void {
     if (this.ended) return
@@ -175,12 +175,12 @@ class AsyncQueue<T> implements AsyncIterable<T> {
   }
   end(): void {
     this.ended = true
-    while (this.waiters.length) this.waiters.shift()!({ done: true, value: undefined as never })
+    while (this.waiters.length) this.waiters.shift()!({ done: true, value: undefined })
   }
-  next(): Promise<IteratorResult<T>> {
+  next(): Promise<IteratorResult<T, undefined>> {
     const value = this.values.shift()
     if (value !== undefined) return Promise.resolve({ done: false, value })
-    if (this.ended) return Promise.resolve({ done: true, value: undefined as never })
+    if (this.ended) return Promise.resolve({ done: true, value: undefined })
     return new Promise(resolve => this.waiters.push(resolve))
   }
   [Symbol.asyncIterator](): AsyncIterator<T> { return this }
@@ -350,7 +350,8 @@ export class WorkspaceBridge {
     } catch (error) {
       if (error instanceof RpcError) throw error
       if (signal.aborted) signal.throwIfAborted()
-      const reason = (error as NodeJS.ErrnoException)?.code === 'ENOENT' ? 'not-found' : 'io'
+      const code = isRecord(error) ? error.code : undefined
+      const reason = code === 'ENOENT' ? 'not-found' : 'io'
       throw this.scopeError('WORKSPACE_UNAVAILABLE', 'The CodeX workspace file is unavailable.', { reason })
     }
   }
@@ -460,7 +461,8 @@ export class WorkspaceBridge {
       return canonical
     } catch (error) {
       if (error instanceof RpcError) throw error
-      const reason = (error as NodeJS.ErrnoException)?.code === 'ENOENT' ? 'not-found' : 'io'
+      const code = isRecord(error) ? error.code : undefined
+      const reason = code === 'ENOENT' ? 'not-found' : 'io'
       throw this.scopeError('WORKSPACE_PATH_DENIED', 'The requested workspace path is unavailable.', { reason })
     }
   }

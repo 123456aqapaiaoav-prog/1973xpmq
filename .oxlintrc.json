@@ -248,7 +248,8 @@
         "packages/plugin/src/plugin-route-bridge.ts",
         "packages/plugin/src/harness-remote-bridge.ts",
         "packages/plugin/src/lan-upload.ts",
-        "packages/plugin/src/remote-terminal-provider.ts"
+        "packages/plugin/src/remote-terminal-provider.ts",
+        "packages/plugin/src/workspace-bridge.ts"
       ],
       "rules": {
         "typescript/no-unsafe-type-assertion": "error"
