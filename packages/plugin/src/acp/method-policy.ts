@@ -161,7 +161,11 @@ const schemas = {
 
 export type AllowedAcpMethod = keyof typeof schemas
 
-export const ACP_METHOD_ALLOWLIST = Object.freeze(Object.keys(schemas) as AllowedAcpMethod[])
+function isAllowedAcpMethod(value: string): value is AllowedAcpMethod {
+  return Object.prototype.hasOwnProperty.call(schemas, value)
+}
+
+export const ACP_METHOD_ALLOWLIST = Object.freeze(Object.keys(schemas).filter(isAllowedAcpMethod))
 
 export function isValidAcpBackendId(value: unknown): value is string {
   return backendId.safeParse(value).success
@@ -171,15 +175,15 @@ export function parseAcpCall(method: string, params: unknown): {
   method: AllowedAcpMethod
   params: Record<string, unknown>
 } {
-  if (!Object.prototype.hasOwnProperty.call(schemas, method)) {
+  if (!isAllowedAcpMethod(method)) {
     throw new RpcError('METHOD_NOT_ALLOWED', 'The ACP method is not allowlisted for Remote.')
   }
-  const schema = schemas[method as AllowedAcpMethod]
+  const schema = schemas[method]
   const parsed = schema.safeParse(params ?? {})
   if (!parsed.success) {
     throw new RpcError('INVALID_MESSAGE', 'The ACP parameters are invalid.')
   }
-  return { method: method as AllowedAcpMethod, params: parsed.data as Record<string, unknown> }
+  return { method, params: parsed.data ?? {} }
 }
 
 export function sessionIdFromParams(method: AllowedAcpMethod, params: Record<string, unknown>): string | undefined {

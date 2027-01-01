@@ -91101,12 +91101,15 @@ var schemas = {
     maxMessages: external_exports.number().int().min(1).max(200).optional()
   }).strict()
 };
-var ACP_METHOD_ALLOWLIST = Object.freeze(Object.keys(schemas));
+function isAllowedAcpMethod(value) {
+  return Object.prototype.hasOwnProperty.call(schemas, value);
+}
+var ACP_METHOD_ALLOWLIST = Object.freeze(Object.keys(schemas).filter(isAllowedAcpMethod));
 function isValidAcpBackendId(value) {
   return backendId.safeParse(value).success;
 }
 function parseAcpCall(method, params) {
-  if (!Object.prototype.hasOwnProperty.call(schemas, method)) {
+  if (!isAllowedAcpMethod(method)) {
     throw new RpcError("METHOD_NOT_ALLOWED", "The ACP method is not allowlisted for Remote.");
   }
   const schema = schemas[method];
@@ -91114,7 +91117,7 @@ function parseAcpCall(method, params) {
   if (!parsed.success) {
     throw new RpcError("INVALID_MESSAGE", "The ACP parameters are invalid.");
   }
-  return { method, params: parsed.data };
+  return { method, params: parsed.data ?? {} };
 }
 function sessionIdFromParams(method, params) {
   if (method === "initialize" || method === "session/new" || method === "dsh/directoryList" || method === "dsh/workspaceList" || method === "dsh/workspaceCreate" || method === "dsh/workspaceRename" || method === "dsh/workspaceDelete" || method === "dsh/workspaceReorder" || method === "dsh/sessionRename" || method === "dsh/sessionPin" || method === "dsh/sessionUnpin" || method === "dsh/sessionList" || method === "dsh/sessionStatus" || method === "dsh/sessionHistory") return void 0;
