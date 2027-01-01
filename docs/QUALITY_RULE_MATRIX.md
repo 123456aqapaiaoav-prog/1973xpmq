@@ -52,3 +52,4 @@ This matrix is the initial executable mapping. Every row names an acceptance che
 - Q8c (Rust coverage/Miri/loom/fuzz/mutation as applicable) is still queued.
 - Q4, Q5, Q6 and Q9 remain queued.
 - No final independent rescan has run; all `rescan_status` values remain `pending`.
+- Interim state is recorded in [QUALITY_FINAL_RETROSPECTIVE.md](QUALITY_FINAL_RETROSPECTIVE.md) and [QUALITY_RESCAN_REPORT.md](QUALITY_RESCAN_REPORT.md); both explicitly state that the goal is not converged.

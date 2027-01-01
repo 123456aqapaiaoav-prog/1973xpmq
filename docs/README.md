@@ -43,6 +43,10 @@
 - [TODO](TODO.md) 只保留待办与已知限制；版本变更写入 [CHANGELOG](CHANGELOG.md)。
 - [经验记录](EXPERIENCE.md)：外部研究与本地验证经验、适用条件、置信度和未验证范围。
 - [质量整改台账](QUALITY_REMEDIATION_LEDGER.md)：按四份语言质量文件分批复核、修复和验证质量债。
+- [质量规则矩阵](QUALITY_RULE_MATRIX.md)：规则、批次、验证方式与二次扫描状态映射。
+- [质量深度复盘（阶段）](QUALITY_FINAL_RETROSPECTIVE.md)：当前未收敛状态的复核记录，不作为最终验收。
+- [质量二次扫描（阶段）](QUALITY_RESCAN_REPORT.md)：当前未收敛状态的二次扫描记录，不作为最终验收。
+- [质量证据索引](quality-evidence/README.md)：批次验证证据与尚未补齐的证据目录说明。
 - [协议 base64url Go/Rust 参考实现](../tools/protocol-codec/README.md)：与 TypeScript 协议 codec 对齐的独立实现和 CI 门禁。
 - 当前版本和依赖以各包 manifest、lockfile 与源码为准；发布状态以正式 Release 为准。
 - 协议变化同步 `protocol.md`、共享 schema 与消费端，不另建重复契约。
