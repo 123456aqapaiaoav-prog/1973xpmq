@@ -72,7 +72,8 @@ Raw type-aware warnings include test doubles, library boundary types and intenti
 | Q3u | JS/TS plugin ACP/stdin and encoded-publish type assertions (3 across 2 files) and file gates | completed | `4bba0f3`; builds, bundle verification, ACP gateway/stdio and single-encode tests 3 files / 79 passed, lifecycle 16 passed, Oxlint/contracts passed |
 | Q3v | JS/TS plugin remote-tools/session-list-cache type assertions (6 across 2 files) and file gates | completed | `fd160a8`; builds, bundle verification, targeted tests 3 files / 31 passed, lifecycle 16 passed, Oxlint/contracts passed |
 | Q3w | JS/TS app-core error/workspace-action type assertions (3 across 2 files) and file gates | completed | `7360083`; app-core check/test 138 files / 1,228 passed, Android/iOS checks, packages build, Oxlint/contracts passed |
-| Q3x | JS/TS remaining source unsafe type assertions and type-aware unsafe access | queued | — |
+| Q3x | JS/TS app-core bot-catalog/UI-artifacts type assertions (5 across 2 files) and file gates | completed | `e8ae61b`; app-core check/test 138 files / 1,228 passed, Android/iOS checks, packages build, Oxlint/contracts passed |
+| Q3y | JS/TS remaining source unsafe type assertions and type-aware unsafe access | queued | — |
 | Q4 | JS/TS file/function size and complexity hotspots | queued | — |
 | Q5 | JS/TS resource lifecycle, `no-await-in-loop`, `no-console`, unused variables, hook dependencies | queued | — |
 | Q6 | JS/TS test-suite quality debt (type-aware warnings, dead mocks, test-only patterns) | queued | — |
@@ -730,3 +731,26 @@ Verification for Q3w:
 - Runnable evidence: shared build, app-core check, full app-core tests, and Android/iOS checks passed. App-core is a shared library; no GUI was opened in this headless environment.
 - Retrospective summary: behavior-preserving guards only; no API, dependency, or platform-specific change. The app-core test suite covers the affected error and workspace-action paths. Residual risk is limited to the known full plugin suite `codex-domain` timeout, which is outside this app-core batch.
 - Commit: `7360083`
+
+### Batch Q3x details
+
+- Cleared 5 `no-unsafe-type-assertion` sites across 2 app-core files:
+  - `services/bot-catalog.ts` (2)
+  - `state/ui-artifacts.ts` (3)
+- Replaced agent-id/inbox casts with narrowed locals and flatMap guards; replaced UI-artifact version/block casts with runtime record guards.
+- Added file-level `no-unsafe-type-assertion` gates for these 2 files.
+
+Verification for Q3x:
+
+- `pnpm --filter './packages/**' -r build` — passed
+- `pnpm --filter '@ds-harness-remote/app-core' check` — passed
+- `pnpm --filter '@ds-harness-remote/app-core' test` — 138 files / 1,228 passed
+- `pnpm --dir apps/android check` — passed
+- `pnpm --dir apps/ios check` — passed
+- `pnpm exec oxlint --type-aware --quiet packages apps scripts` — 0 errors / 188 existing warnings
+- Full `node scripts/check-repository-contracts.mjs` — passed
+- `node --test scripts/check-repository-contracts.test.mjs` — 14 passed
+- `git diff --check` — passed
+- Runnable evidence: shared build, app-core check, full app-core tests, and Android/iOS checks passed. App-core is a shared library; no GUI was opened.
+- Retrospective summary: guard-only changes preserving behavior; no API, dependency, or platform-specific changes.
+- Commit: `e8ae61b`
