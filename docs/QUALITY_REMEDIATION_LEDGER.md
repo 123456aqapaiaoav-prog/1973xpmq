@@ -78,7 +78,8 @@ Raw type-aware warnings include test doubles, library boundary types and intenti
 | Q3aa | JS/TS app-core terminal retention/frame type assertions (2 in 1 file) and file gate | completed | `2bfe835`; app-core check/test 138 files / 1,228 passed, Android/iOS checks, packages build, Oxlint/contracts passed |
 | Q3ab | JS/TS plugin ACP virtual-history event type assertions (2 in 1 file) and file gate | completed | `567e7c8`; builds, bundle verification, targeted tests 3 files / 62 passed, lifecycle 16 passed, Oxlint/contracts passed |
 | Q3ac | JS/TS plugin Antigravity transcript-watcher records (2 in 1 file) and file gate | completed | `d6840c5`; builds, bundle verification, targeted tests 3 files / 36 passed, lifecycle 16 passed, Oxlint/contracts passed |
-| Q3ad | JS/TS remaining source unsafe type assertions and type-aware unsafe access | queued | — |
+| Q3ad | JS/TS plugin ACP method-policy schema/parse type assertions (4 in 1 file) and file gate | completed | `d3172ad`; builds, bundle verification, targeted tests 3 files / 11 passed / 1 skipped, lifecycle 16 passed, Oxlint/contracts passed |
+| Q3ae | JS/TS remaining source unsafe type assertions and type-aware unsafe access | queued | — |
 | Q4 | JS/TS file/function size and complexity hotspots | queued | — |
 | Q5 | JS/TS resource lifecycle, `no-await-in-loop`, `no-console`, unused variables, hook dependencies | queued | — |
 | Q6 | JS/TS test-suite quality debt (type-aware warnings, dead mocks, test-only patterns) | queued | — |
@@ -860,3 +861,23 @@ Verification for Q3ac:
 - Runnable evidence: shared build and bundle verification passed; lifecycle tests start/stop the plugin.
 - Retrospective summary: the first strict guard rejected existing partial-record fixtures (14 failures); normalization retained permissive input compatibility and all 36 targeted tests then passed.
 - Commit: `d6840c5`
+
+### Batch Q3ad details
+
+- Cleared 4 `no-unsafe-type-assertion` sites in `plugin/src/acp/method-policy.ts` by using an allowlist guard, schema lookup after narrowing, and normalized parsed params.
+- The optional `dsh/workspaceList` schema now returns `{}` when Zod yields no data, preserving the record contract.
+- Added the file-level `no-unsafe-type-assertion` gate; rebuilt the plugin bundle.
+
+Verification for Q3ad:
+
+- `pnpm --filter './packages/**' -r build` — passed (first build exposed an optional-schema `undefined` data union, fixed with `?? {}`)
+- `node scripts/verify-dsh-plugin.mjs` — passed
+- Targeted tests (ACP method policy/workspace controls, AGL image store): 3 files / 11 passed / 1 skipped
+- Plugin lifecycle start/stop tests: 16 passed
+- `pnpm exec oxlint --type-aware --quiet packages apps scripts` — 0 errors / 188 existing warnings
+- Full `node scripts/check-repository-contracts.mjs` — passed
+- `node --test scripts/check-repository-contracts.test.mjs` — 14 passed
+- `git diff --check` — passed
+- Runnable evidence: shared build and bundle verification passed; lifecycle tests start/stop the plugin.
+- Retrospective summary: the optional ACP workspace-list schema required normalization to an empty record; behavior for non-optional schemas is unchanged.
+- Commit: `d3172ad`
