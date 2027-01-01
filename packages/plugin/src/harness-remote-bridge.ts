@@ -877,14 +877,20 @@ export class HarnessRemoteBridge {
       const record = await this.schedule.create(sessionId, request, AbortSignal.timeout(60_000))
       return { ok: true, value: record }
     } catch (error) {
-      const published = isRecord(error) && typeof error.code === 'string' ? PUBLIC_SCHEDULE_ERRORS[error.code] : undefined
+      const code = isRecord(error) && typeof error.code === 'string' ? error.code : undefined
+      if (code === undefined) {
+        return {
+          ok: false,
+          error: { code: 'FAILED', message: 'The Host could not create the reminder.', details: {} },
+        }
+      }
+      const published = PUBLIC_SCHEDULE_ERRORS[code]
       if (published === undefined) {
         return {
           ok: false,
           error: { code: 'FAILED', message: 'The Host could not create the reminder.', details: {} },
         }
       }
-      const code = (error as { code: string }).code
       return { ok: false, error: { code, message: published, details: {} } }
     }
   }
@@ -1682,7 +1688,8 @@ export class HarnessRemoteBridge {
       return safeRel
     } catch (error) {
       if (error instanceof RpcError) throw error
-      const reason = (error as NodeJS.ErrnoException)?.code === 'ENOENT' ? 'not-found' as const : 'io' as const
+      const code = isRecord(error) ? error.code : undefined
+      const reason = code === 'ENOENT' ? 'not-found' as const : 'io' as const
       throw workspaceFileFailure('WORKSPACE_PATH_DENIED', 'The requested workspace path is unavailable.', reason)
     }
   }
@@ -1887,7 +1894,8 @@ function findImageReference(value: unknown, attachmentId: string, depth: number)
     }
     return undefined
   }
-  const block = value as Record<string, unknown>
+  if (!isRecord(value)) return undefined
+  const block = value
   const candidate = isRecord(block.attachment) ? block.attachment : block
   const candidateId = typeof candidate.attachmentId === 'string' ? candidate.attachmentId : undefined
   if (candidateId === attachmentId && isCompleteImageReference(candidate)) {

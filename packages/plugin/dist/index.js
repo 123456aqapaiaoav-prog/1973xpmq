@@ -140043,14 +140043,20 @@ var HarnessRemoteBridge = class {
       const record15 = await this.schedule.create(sessionId, request2, AbortSignal.timeout(6e4));
       return { ok: true, value: record15 };
     } catch (error62) {
-      const published = isRecord55(error62) && typeof error62.code === "string" ? PUBLIC_SCHEDULE_ERRORS[error62.code] : void 0;
+      const code = isRecord55(error62) && typeof error62.code === "string" ? error62.code : void 0;
+      if (code === void 0) {
+        return {
+          ok: false,
+          error: { code: "FAILED", message: "The Host could not create the reminder.", details: {} }
+        };
+      }
+      const published = PUBLIC_SCHEDULE_ERRORS[code];
       if (published === void 0) {
         return {
           ok: false,
           error: { code: "FAILED", message: "The Host could not create the reminder.", details: {} }
         };
       }
-      const code = error62.code;
       return { ok: false, error: { code, message: published, details: {} } };
     }
   }
@@ -140726,7 +140732,8 @@ var HarnessRemoteBridge = class {
       return safeRel;
     } catch (error62) {
       if (error62 instanceof RpcError) throw error62;
-      const reason = error62?.code === "ENOENT" ? "not-found" : "io";
+      const code = isRecord55(error62) ? error62.code : void 0;
+      const reason = code === "ENOENT" ? "not-found" : "io";
       throw workspaceFileFailure("WORKSPACE_PATH_DENIED", "The requested workspace path is unavailable.", reason);
     }
   }
@@ -140863,6 +140870,7 @@ function findImageReference(value, attachmentId, depth) {
     }
     return void 0;
   }
+  if (!isRecord55(value)) return void 0;
   const block = value;
   const candidate = isRecord55(block.attachment) ? block.attachment : block;
   const candidateId = typeof candidate.attachmentId === "string" ? candidate.attachmentId : void 0;

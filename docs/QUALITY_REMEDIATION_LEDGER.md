@@ -80,7 +80,7 @@ Raw type-aware warnings include test doubles, library boundary types and intenti
 | Q3ac | JS/TS plugin Antigravity transcript-watcher records (2 in 1 file) and file gate | completed | `d6840c5`; builds, bundle verification, targeted tests 3 files / 36 passed, lifecycle 16 passed, Oxlint/contracts passed |
 | Q3ad | JS/TS plugin ACP method-policy schema/parse type assertions (4 in 1 file) and file gate | completed | `d3172ad`; builds, bundle verification, targeted tests 3 files / 11 passed / 1 skipped, lifecycle 16 passed, Oxlint/contracts passed |
 | Q3ae | JS/TS plugin remote RPC loader/registry type assertions (4 in 1 file) and file gate | completed | `06bdad4`; builds, bundle verification, targeted tests 2 files / 6 passed, lifecycle 16 passed, Oxlint/contracts passed |
-| Q3af | JS/TS remaining source unsafe type assertions and type-aware unsafe access | in_progress | 23 assertions fixed (8 scripts, 12 app-core, 3 plugin); 449 package/app assertions remain |
+| Q3af | JS/TS remaining source unsafe type assertions and type-aware unsafe access | in_progress | 26 assertions fixed (8 scripts, 12 app-core, 6 plugin); 446 package/app assertions remain |
 | Q4 | JS/TS file/function size and complexity hotspots | queued | — |
 | Q5 | JS/TS resource lifecycle, `no-await-in-loop`, `no-console`, unused variables, hook dependencies | queued | — |
 | Q6 | JS/TS test-suite quality debt (type-aware warnings, dead mocks, test-only patterns) | queued | — |
@@ -1018,3 +1018,15 @@ Verification for Q7:
 - Blockers: none. Runnable evidence: plugin lifecycle start/stop tests and
   Android/iOS workspace checks passed in the surrounding verification run.
 - Commit: `64c8403`.
+
+#### Q3af harness-remote-bridge sub-batch
+
+- Cleared 3 assertions in `packages/plugin/src/harness-remote-bridge.ts`
+  (schedule error code, ENOENT code and image-reference record guards).
+- Added the file-level gate; rebuilt `packages/plugin/dist/index.js` and verified
+  the plugin bundle.
+- Verification: plugin `check` passed; bridge + route + lifecycle tests passed
+  (3 files / 114 tests); full Oxlint 0 errors / 188 warnings; full packages build
+  passed; Android/iOS checks passed; repository contracts passed.
+- Remaining source assertion count: 446.
+- Blockers: none.
