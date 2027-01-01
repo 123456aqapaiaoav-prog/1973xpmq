@@ -124,5 +124,6 @@ The x86_64 release APK was installed with `adb install -r` and launched:
 The authenticated sign-in flow was not completed because no test account was
 available; that main-path segment is still unverified.
 
-Commits: `409dace` (Q7 source fixes and toolchain evidence) and `4818ec5`
-(ktlint/detekt gates, formatting, CI and reproducible native build fix).
+Commits: `409dace` (Q7 source fixes and toolchain evidence), `4818ec5`
+(ktlint/detekt gates, formatting, CI and reproducible native build fix), and
+`63b46cf` (emulator runtime evidence and Q7 completion record).
