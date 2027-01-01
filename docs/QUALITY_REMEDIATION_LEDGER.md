@@ -74,7 +74,8 @@ Raw type-aware warnings include test doubles, library boundary types and intenti
 | Q3w | JS/TS app-core error/workspace-action type assertions (3 across 2 files) and file gates | completed | `7360083`; app-core check/test 138 files / 1,228 passed, Android/iOS checks, packages build, Oxlint/contracts passed |
 | Q3x | JS/TS app-core bot-catalog/UI-artifacts type assertions (5 across 2 files) and file gates | completed | `e8ae61b`; app-core check/test 138 files / 1,228 passed, Android/iOS checks, packages build, Oxlint/contracts passed |
 | Q3y | JS/TS app-core markdown referenced-files type assertions (2 in 1 file) and file gate | completed | `88b2a7e`; app-core check/test 138 files / 1,228 passed, Android/iOS checks, packages build, Oxlint/contracts passed |
-| Q3z | JS/TS remaining source unsafe type assertions and type-aware unsafe access | queued | — |
+| Q3z | JS/TS app-core Codex history event/view type assertions (2 in 1 file) and file gate | completed | `3366ec8`; app-core check/test 138 files / 1,228 passed, Android/iOS checks, packages build, Oxlint/contracts passed |
+| Q3aa | JS/TS remaining source unsafe type assertions and type-aware unsafe access | queued | — |
 | Q4 | JS/TS file/function size and complexity hotspots | queued | — |
 | Q5 | JS/TS resource lifecycle, `no-await-in-loop`, `no-console`, unused variables, hook dependencies | queued | — |
 | Q6 | JS/TS test-suite quality debt (type-aware warnings, dead mocks, test-only patterns) | queued | — |
@@ -775,3 +776,24 @@ Verification for Q3y:
 - Runnable evidence: shared build, app-core check, full app-core tests, and Android/iOS checks passed. App-core is a shared library; no GUI was opened.
 - Retrospective summary: behavior-preserving array copies remove the assertions without changing referenced-file ordering. Residual risk is limited to the known full plugin suite `codex-domain` timeout, outside this app-core batch.
 - Commit: `88b2a7e`
+
+### Batch Q3z details
+
+- Cleared 2 `no-unsafe-type-assertion` sites in `app-core/src/services/codex.ts` by reconstructing native session events and history views from validated fields instead of asserting them.
+- Preserved optional `sourceEventSeqs`, `surfaceOp`, and `ignorable` only when their runtime shapes validate.
+- Added the file-level `no-unsafe-type-assertion` gate.
+
+Verification for Q3z:
+
+- `pnpm --filter './packages/**' -r build` — passed
+- `pnpm --filter '@ds-harness-remote/app-core' check` — passed
+- `pnpm --filter '@ds-harness-remote/app-core' test` — 138 files / 1,228 passed
+- `pnpm --dir apps/android check` — passed
+- `pnpm --dir apps/ios check` — passed
+- `pnpm exec oxlint --type-aware --quiet packages apps scripts` — 0 errors / 188 existing warnings
+- Full `node scripts/check-repository-contracts.mjs` — passed
+- `node --test scripts/check-repository-contracts.test.mjs` — 14 passed
+- `git diff --check` — passed
+- Runnable evidence: shared build, app-core check, full app-core tests, and Android/iOS checks passed. App-core is a shared library; no GUI was opened.
+- Retrospective summary: field-level validation preserves valid event/view data and drops only malformed optional fields that were previously forced through by assertions.
+- Commit: `3366ec8`
