@@ -65,6 +65,19 @@ interface Loader {
   resolve(id: string): { options: { name?: string; disabled?: boolean } }
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+function isLoader(value: unknown): value is Loader {
+  return isRecord(value) && typeof value.locate === 'function' && typeof value.resolve === 'function'
+}
+
+function isRegistry(value: unknown): value is Registry {
+  if (!isRecord(value) || !isRecord(value.local)) return false
+  return typeof value.local.list === 'function' && typeof value.local.get === 'function'
+}
+
 /**
  * Only use metadata to suggest exact endpoints and narrow existing grants.
  * A service alone cannot identify the package that registered an invocation.
@@ -100,7 +113,8 @@ export class RemoteRpcCatalog {
   private resolveStreamOwner(fiber: Context['fiber']) {
     try {
       if (fiber.uid === null || (fiber.state !== 1 && fiber.state !== 2)) return
-      const loader = this.ctx.get('loader') as Loader
+      const loader = this.ctx.get('loader')
+      if (!isLoader(loader)) return
       const id = loader.locate(fiber)
       if (!id) return
       const { options } = loader.resolve(id)
@@ -127,7 +141,8 @@ export class RemoteRpcCatalog {
     if (!isValidAdditionalRemoteRpcEndpoint(endpoint)) return
     try {
       const ctx = this.gatewayContext()
-      const registry = ctx.get('typert') as Registry
+      const registry = ctx.get('typert')
+      if (!isRegistry(registry)) return
       const d = registry.local.get(endpoint)
       if (!d || d.mode !== undefined || d.uplink !== undefined || d.invocation.kind !== 'direct'
         || endpoint !== `${d.namespace}/${d.method}` || RESERVED_REMOTE_RPC_NAMESPACES.has(d.service.toLowerCase())) return
@@ -138,7 +153,8 @@ export class RemoteRpcCatalog {
         member.kind === 'method' && member.name === (d.implementation ?? d.method)))) return
       const provider = ctx.reflect._getImpl(d.service)
       if (!provider?.ctx.fiber) return
-      const loader = ctx.get('loader') as Loader
+      const loader = ctx.get('loader')
+      if (!isLoader(loader)) return
       const entryId = loader.locate(provider.ctx.fiber)
       if (!entryId) return
       const { options } = loader.resolve(entryId)
@@ -174,10 +190,12 @@ export class RemoteRpcCatalog {
     for (const endpoint of this.streams.keys()) add('stream ' + endpoint, this.streamOwner(endpoint))
     for (const [endpoint, name] of this.http()) add(endpoint, name)
     try {
-      const registry = this.gatewayContext().get('typert') as Registry
-      for (const d of registry.local.list()) {
-        const endpoint = `${d.namespace}/${d.method}`
-        add(endpoint, this.ownerOf(endpoint))
+      const registry = this.gatewayContext().get('typert')
+      if (isRegistry(registry)) {
+        for (const d of registry.local.list()) {
+          const endpoint = `${d.namespace}/${d.method}`
+          add(endpoint, this.ownerOf(endpoint))
+        }
       }
     } catch {
       // A missing Typert registry must not hide independently verified HTTP routes.

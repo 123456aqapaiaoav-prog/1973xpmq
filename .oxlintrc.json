@@ -184,6 +184,7 @@
         "packages/plugin/src/local-mention-upload.ts",
         "packages/plugin/src/plugin-route-dispatcher.ts",
         "packages/plugin/src/plugin-route-client.ts",
+        "packages/plugin/src/remote-rpc-plugins.ts",
         "packages/plugin/src/remote-tools.ts",
         "packages/plugin/src/remote-upload-client.ts",
         "packages/plugin/src/rpc-router.ts",
