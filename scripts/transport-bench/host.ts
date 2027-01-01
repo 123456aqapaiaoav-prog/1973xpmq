@@ -36,6 +36,24 @@ interface BenchRequestParams extends Record<string, unknown> {
   uploadId: string
   totalBytes: number
 }
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+function isBenchRequestPayload(value: unknown): value is { method: string; params: BenchRequestParams } {
+  return isRecord(value)
+    && typeof value.method === 'string'
+    && isRecord(value.params)
+    && typeof value.params.uploadId === 'string'
+    && typeof value.params.totalBytes === 'number'
+}
+function isBenchOutput(value: unknown): value is { name: string; bytes: number } {
+  return isRecord(value) && typeof value.name === 'string' && typeof value.bytes === 'number'
+}
+function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
+  const buffer = new ArrayBuffer(bytes.byteLength)
+  new Uint8Array(buffer).set(bytes)
+  return buffer
+}
 function attachSession(publicKey: string) {
   const upload = new WorkspaceUploadHost(async session => session === 'bench' ? root : undefined, 120000, () => 'LAN'); uploads.push(upload)
   const noise = new NoiseIkSession({role:'responder', localPrivateKey:identity.privateKey,localPublicKey:identity.publicKey,remotePublicKey:publicKey,prologue:new TextEncoder().encode('dsh-isolated-bench-v1')})
@@ -46,13 +64,13 @@ function attachSession(publicKey: string) {
   return ({channel}: {channel: BenchChannel}) => {
    channel.binaryType = 'arraybuffer'
    const send = (message: RemoteMessage) => {
-    for (const plain of secureOut.encode(encodeMessage(message))) for (const frame of rtcOut.encode(noise.encrypt(plain))) channel.send(frame.buffer.slice(frame.byteOffset,frame.byteOffset+frame.byteLength) as ArrayBuffer)
+    for (const plain of secureOut.encode(encodeMessage(message))) for (const frame of rtcOut.encode(noise.encrypt(plain))) channel.send(toArrayBuffer(frame))
    }
    channel.onmessage = ({data: raw}) => {
     try {
      if (typeof raw === 'string') throw new Error('Expected binary')
      const frame = rtcIn.decode(new Uint8Array(raw)); if(!frame) return
-     if (!noise.complete) { noise.readHandshake(frame); channel.send(noise.writeHandshake().buffer as ArrayBuffer); return }
+     if (!noise.complete) { noise.readHandshake(frame); channel.send(toArrayBuffer(noise.writeHandshake())); return }
      const decrypted = noise.decrypt(frame)
      const bulk = decodeBulkFrame(decrypted)
      if (bulk) {
@@ -79,8 +97,10 @@ function attachSession(publicKey: string) {
       return
      }
      const plain = secureIn.decode(decrypted); if(!plain) return
-     const message = decodeMessage(plain), payload = message.payload as {method:string;params:BenchRequestParams}
+     const message = decodeMessage(plain)
      if(message.type !== 'rpc.request') throw new Error('Expected request')
+     const payload = message.payload
+     if(!isBenchRequestPayload(payload)) throw new Error('Invalid bench request')
      void (async () => {
       try {
        if (payload.method === 'bench.stream.open') {
@@ -95,7 +115,8 @@ function attachSession(publicKey: string) {
        }
        const result = await upload.call(payload.method,payload.params)
        if(payload.method === 'workspace.upload.commit') {
-        const output = result as {name:string;bytes:number}
+        if(!isBenchOutput(result)) throw new Error('Invalid bench upload output')
+        const output = result
         const bytes = await readFile(join(root,output.name))
         const hash = createHash('sha256').update(bytes).digest('hex')
         await rm(join(root,output.name))
@@ -171,8 +192,8 @@ wsServer?.on('connection',(socket,request)=>{
  attachSession(publicKey)({channel})
  socket.on('message',(data,isBinary)=>{
   if(!isBinary){socket.close();return}
-  const buffer=Buffer.from(data as Buffer)
-  channel.onmessage?.({data:buffer.buffer.slice(buffer.byteOffset,buffer.byteOffset+buffer.byteLength) as ArrayBuffer})
+  const buffer=Buffer.isBuffer(data) ? data : Array.isArray(data) ? Buffer.concat(data) : Buffer.from(data)
+  channel.onmessage?.({data:toArrayBuffer(buffer)})
  })
 })
 server.listen(18792,'127.0.0.1',async () => {

@@ -229,6 +229,15 @@
       "rules": {
         "typescript/no-unsafe-type-assertion": "error"
       }
+    },
+    {
+      "files": [
+        "scripts/check-device-pairing.ts",
+        "scripts/transport-bench/host.ts"
+      ],
+      "rules": {
+        "typescript/no-unsafe-type-assertion": "error"
+      }
     }
   ]
 }

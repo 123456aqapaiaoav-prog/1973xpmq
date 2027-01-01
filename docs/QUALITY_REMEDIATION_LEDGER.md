@@ -80,7 +80,7 @@ Raw type-aware warnings include test doubles, library boundary types and intenti
 | Q3ac | JS/TS plugin Antigravity transcript-watcher records (2 in 1 file) and file gate | completed | `d6840c5`; builds, bundle verification, targeted tests 3 files / 36 passed, lifecycle 16 passed, Oxlint/contracts passed |
 | Q3ad | JS/TS plugin ACP method-policy schema/parse type assertions (4 in 1 file) and file gate | completed | `d3172ad`; builds, bundle verification, targeted tests 3 files / 11 passed / 1 skipped, lifecycle 16 passed, Oxlint/contracts passed |
 | Q3ae | JS/TS plugin remote RPC loader/registry type assertions (4 in 1 file) and file gate | completed | `06bdad4`; builds, bundle verification, targeted tests 2 files / 6 passed, lifecycle 16 passed, Oxlint/contracts passed |
-| Q3af | JS/TS remaining source unsafe type assertions and type-aware unsafe access | queued | — |
+| Q3af | JS/TS remaining source unsafe type assertions and type-aware unsafe access | in_progress | 8 script assertions fixed; 464 package/app assertions remain |
 | Q4 | JS/TS file/function size and complexity hotspots | queued | — |
 | Q5 | JS/TS resource lifecycle, `no-await-in-loop`, `no-console`, unused variables, hook dependencies | queued | — |
 | Q6 | JS/TS test-suite quality debt (type-aware warnings, dead mocks, test-only patterns) | queued | — |
@@ -960,3 +960,17 @@ Verification for Q7:
 - Commit: `409dace` (initial Q7 source fixes and toolchain evidence); follow-up
   `4818ec5` adds ktlint/detekt, the Kotlin CI job, formatting and reproducible
   native build configuration.
+
+### Batch Q3af details (in progress)
+
+- Cleared 8 script assertions: 3 in `scripts/check-device-pairing.ts`
+  (pairing resolution/claim guards and a typed WebSocket factory) and 5 in
+  `scripts/transport-bench/host.ts` (ArrayBuffer copy helper, request/output
+  guards and Buffer narrowing).
+- Added file-level `typescript/no-unsafe-type-assertion` gates for both scripts.
+- `pnpm exec oxlint --type-aware --quiet packages apps scripts` — 0 errors /
+  188 existing warnings; source assertion scan is 464 after this batch.
+- No standalone runtime smoke was possible for these tooling scripts:
+  `check-device-pairing.ts` requires the external C# server fixture and
+  `transport-bench/host.ts` is a long-running benchmark host. The remaining
+  Q3af work is package/app source assertions.

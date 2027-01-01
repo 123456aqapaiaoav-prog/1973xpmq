@@ -44,6 +44,20 @@ async function wait(test: () => boolean | Promise<boolean>, label: string): Prom
     }
     throw new Error('Timed out: ' + label);
 }
+function isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+function isPairingResolution(value: unknown): value is { sessionId: string; scanSecret: string; serverPublicKey: string; host: { identityKey: string } } {
+    return isRecord(value)
+        && typeof value.sessionId === 'string'
+        && typeof value.scanSecret === 'string'
+        && typeof value.serverPublicKey === 'string'
+        && isRecord(value.host)
+        && typeof value.host.identityKey === 'string';
+}
+function isPairingClaim(value: unknown): value is { verificationCode: string } {
+    return isRecord(value) && typeof value.verificationCode === 'string';
+}
 const apiUrl = `http://127.0.0.1:${await port()}`, gatewayUrl = `http://127.0.0.1:${await port()}`;
 const env = { ...process.env, DATABASE_URL: 'sqlite:///' + join(directory, 'core.db'), RUNTIME_DATABASE_URL: '', REMOTE_SECRET_KEY: randomBytes(32).toString('hex'),
     REMOTE_PUBLIC_URL: apiUrl, DSH_API_URL: apiUrl, DSH_GATEWAY_URL: gatewayUrl, DSH_GATEWAY_STATE_MODE: 'http', DSH_GATEWAY_REDIS_URL: '', DSH_DEV: '1', DSH_CLOUD_ENABLED: '0', RELAY_OFFLOAD_ENABLED: '0', PAIRING_CREATE_RATE_LIMIT: '100/min', PAIRING_REQUEST_RATE_LIMIT: '1000/min' };
@@ -76,7 +90,8 @@ try {
     const resolution = await fetch(apiUrl + '/api/v1/device-pairing/resolve', { method: 'POST',
         headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ticket: shortQr.hash.slice(4) }) });
     assert.equal(resolution.status, 200);
-    const qr = await resolution.json() as { sessionId: string; scanSecret: string; serverPublicKey: string; host: { identityKey: string } };
+    const qr = await resolution.json();
+    assert(isPairingResolution(qr), 'Pairing resolution response is invalid');
     assert.equal(qr.host.identityKey, host.publicKey);
     async function mobile(action: string, body: unknown): Promise<unknown> {
         const path = `/api/v1/device-pairing/sessions/${qr.sessionId}/${action}`, raw = JSON.stringify(body);
@@ -84,9 +99,8 @@ try {
         assert.equal(response.status, 200);
         return response.json();
     }
-    const claim = await mobile('claim', { scanSecret: qr.scanSecret, device: { deviceId: phone.deviceId, name: phone.name, role: 'client', platform: 'android', identityKey: phone.publicKey } }) as {
-        verificationCode: string;
-    };
+    const claim = await mobile('claim', { scanSecret: qr.scanSecret, device: { deviceId: phone.deviceId, name: phone.name, role: 'client', platform: 'android', identityKey: phone.publicKey } });
+    assert(isPairingClaim(claim), 'Pairing claim response is invalid');
     const pending = await pairing.status();
     assert.equal(pending?.state, 'claimed');
     assert.equal(await store.load(apiUrl, host.deviceId), undefined);
@@ -110,7 +124,7 @@ try {
     const logger = new SafeLogger({ debug() { }, info() { }, warn() { }, error() { } });
     const connections = new ConnectionController(identities, () => new RpcRouter(), logger);
     // The fixture has separate ports; production routes both through one origin.
-    const socketFactory = (url => new WebSocket(url.replace(apiUrl.replace('http:', 'ws:'), gatewayUrl.replace('http:', 'ws:')))) as WebSocketFactory;
+    const socketFactory: WebSocketFactory = url => new WebSocket(url.replace(apiUrl.replace('http:', 'ws:'), gatewayUrl.replace('http:', 'ws:')));
     hostConnection = new HostServerConnection(resolveConfig({ serverUrl: apiUrl, forceRelay: true }), host, identities, api, connections, logger, socketFactory);
     hostConnection.start();
     await wait(() => hostConnection!.isOnline(), 'Host hello');
