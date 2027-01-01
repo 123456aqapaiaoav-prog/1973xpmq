@@ -75,7 +75,8 @@ Raw type-aware warnings include test doubles, library boundary types and intenti
 | Q3x | JS/TS app-core bot-catalog/UI-artifacts type assertions (5 across 2 files) and file gates | completed | `e8ae61b`; app-core check/test 138 files / 1,228 passed, Android/iOS checks, packages build, Oxlint/contracts passed |
 | Q3y | JS/TS app-core markdown referenced-files type assertions (2 in 1 file) and file gate | completed | `88b2a7e`; app-core check/test 138 files / 1,228 passed, Android/iOS checks, packages build, Oxlint/contracts passed |
 | Q3z | JS/TS app-core Codex history event/view type assertions (2 in 1 file) and file gate | completed | `3366ec8`; app-core check/test 138 files / 1,228 passed, Android/iOS checks, packages build, Oxlint/contracts passed |
-| Q3aa | JS/TS remaining source unsafe type assertions and type-aware unsafe access | queued | — |
+| Q3aa | JS/TS app-core terminal retention/frame type assertions (2 in 1 file) and file gate | completed | `2bfe835`; app-core check/test 138 files / 1,228 passed, Android/iOS checks, packages build, Oxlint/contracts passed |
+| Q3ab | JS/TS remaining source unsafe type assertions and type-aware unsafe access | queued | — |
 | Q4 | JS/TS file/function size and complexity hotspots | queued | — |
 | Q5 | JS/TS resource lifecycle, `no-await-in-loop`, `no-console`, unused variables, hook dependencies | queued | — |
 | Q6 | JS/TS test-suite quality debt (type-aware warnings, dead mocks, test-only patterns) | queued | — |
@@ -797,3 +798,23 @@ Verification for Q3z:
 - Runnable evidence: shared build, app-core check, full app-core tests, and Android/iOS checks passed. App-core is a shared library; no GUI was opened.
 - Retrospective summary: field-level validation preserves valid event/view data and drops only malformed optional fields that were previously forced through by assertions.
 - Commit: `3366ec8`
+
+### Batch Q3aa details
+
+- Cleared 2 `no-unsafe-type-assertion` sites in `app-core/src/services/terminal-attachment.ts` by validating the retention frame and constructing typed snapshot/output/state terminal frames.
+- Added `isTerminalInfo` runtime guarding for terminal metadata and a file-level gate.
+
+Verification for Q3aa:
+
+- `pnpm --filter './packages/**' -r build` — passed
+- `pnpm --filter '@ds-harness-remote/app-core' check` — passed
+- `pnpm --filter '@ds-harness-remote/app-core' test` — 138 files / 1,228 passed
+- `pnpm --dir apps/android check` — passed
+- `pnpm --dir apps/ios check` — passed
+- `pnpm exec oxlint --type-aware --quiet packages apps scripts` — 0 errors / 188 existing warnings
+- Full `node scripts/check-repository-contracts.mjs` — passed
+- `node --test scripts/check-repository-contracts.test.mjs` — 14 passed
+- `git diff --check` — passed
+- Runnable evidence: shared build, app-core check, full app-core tests, and Android/iOS checks passed. App-core is a shared library; no GUI was opened.
+- Retrospective summary: invalid terminal frames now fail through the same error paths instead of flowing through type assertions; valid frames render with identical semantics.
+- Commit: `2bfe835`
