@@ -80,7 +80,7 @@ Raw type-aware warnings include test doubles, library boundary types and intenti
 | Q3ac | JS/TS plugin Antigravity transcript-watcher records (2 in 1 file) and file gate | completed | `d6840c5`; builds, bundle verification, targeted tests 3 files / 36 passed, lifecycle 16 passed, Oxlint/contracts passed |
 | Q3ad | JS/TS plugin ACP method-policy schema/parse type assertions (4 in 1 file) and file gate | completed | `d3172ad`; builds, bundle verification, targeted tests 3 files / 11 passed / 1 skipped, lifecycle 16 passed, Oxlint/contracts passed |
 | Q3ae | JS/TS plugin remote RPC loader/registry type assertions (4 in 1 file) and file gate | completed | `06bdad4`; builds, bundle verification, targeted tests 2 files / 6 passed, lifecycle 16 passed, Oxlint/contracts passed |
-| Q3af | JS/TS remaining source unsafe type assertions and type-aware unsafe access | in_progress | 30 assertions fixed (8 scripts, 12 app-core, 10 plugin); 442 package/app assertions remain |
+| Q3af | JS/TS remaining source unsafe type assertions and type-aware unsafe access | in_progress | 34 assertions fixed (8 scripts, 12 app-core, 14 plugin); 438 package/app assertions remain |
 | Q4 | JS/TS file/function size and complexity hotspots | queued | — |
 | Q5 | JS/TS resource lifecycle, `no-await-in-loop`, `no-console`, unused variables, hook dependencies | queued | — |
 | Q6 | JS/TS test-suite quality debt (type-aware warnings, dead mocks, test-only patterns) | queued | — |
@@ -1043,3 +1043,16 @@ Verification for Q7:
 - Remaining source assertion count: 442.
 - Blockers: none.
 - Commit: `450a00b`.
+
+#### Q3af remote-terminal-provider sub-batch
+
+- Cleared 4 assertions in `packages/plugin/src/remote-terminal-provider.ts` by
+  narrowing spawn errors, validating the Host terminal handle, and adapting
+  stream output without unchecked casts.
+- Added the file-level gate; rebuilt `packages/plugin/dist/index.js`.
+- Verification: plugin `check` passed; remote-terminal provider + controller
+  tests passed (2 files / 22 tests); full Oxlint 0 errors / 188 warnings;
+  full packages build, plugin bundle verification, Android/iOS checks and
+  repository contracts passed.
+- Remaining source assertion count: 438.
+- Blockers: none.

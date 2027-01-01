@@ -43,6 +43,29 @@ interface HostTerminalHandleLike {
   inspectActivity?(): Promise<TerminalActivity>
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function isHostTerminalHandleLike(value: unknown): value is HostTerminalHandleLike {
+  return isRecord(value)
+    && value.output instanceof PassThrough
+    && typeof value.write === 'function'
+    && typeof value.resize === 'function'
+    && typeof value.terminate === 'function'
+    && value.done instanceof Promise
+}
+
+function stringOutput(stream: PassThrough): AsyncIterable<string> {
+  return {
+    async *[Symbol.asyncIterator]() {
+      for await (const chunk of stream) {
+        yield typeof chunk === 'string' ? chunk : String(chunk)
+      }
+    },
+  }
+}
+
 /** Match official shell profiles: ordinary shells are explicitly interactive. */
 function profile(path: string): TerminalShell {
   const name = path.slice(Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1)
@@ -133,7 +156,8 @@ function terminatePosixTree(child: ChildProcessWithoutNullStreams, force: boolea
     try {
       process.kill(-pid, signal)
     } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ESRCH') {
+      const code = isRecord(error) ? error.code : undefined
+      if (code !== 'ESRCH') {
         try { child.kill(signal) } catch { /* ignore */ }
       }
     }
@@ -214,7 +238,7 @@ export function pipeTerminalSpawner(hooks?: PipeTerminalSpawnerHooks): RemoteTer
     }
     finally { spec.signal.removeEventListener('abort', abort) }
     return {
-      output: output as unknown as AsyncIterable<string>,
+      output: stringOutput(output),
       write: data => {
         if (child.exitCode !== null || child.signalCode !== null || child.stdin.destroyed || child.stdin.writableEnded) return
         child.stdin.write(data, ignoreStreamError)
@@ -249,8 +273,12 @@ export function subprocessTerminalSpawner(subprocess: HostSubprocessLike): Remot
     spec.signal.addEventListener('abort', abort, { once: true })
     let handle: HostTerminalHandleLike
     try {
-      handle = await subprocess.spawnTerminal({ ...spec, env: terminalEnv(spec.env, true),
-        signal: allocation.signal, argv: [...spec.argv], shellActivity: true, graceMs: 1000 }) as HostTerminalHandleLike
+      const spawned = await subprocess.spawnTerminal({ ...spec, env: terminalEnv(spec.env, true),
+        signal: allocation.signal, argv: [...spec.argv], shellActivity: true, graceMs: 1000 })
+      if (!isHostTerminalHandleLike(spawned)) {
+        throw new RpcError('TERMINAL_SHELL_UNAVAILABLE', 'The terminal provider returned an invalid handle.')
+      }
+      handle = spawned
     } finally {
       // A completed allocation belongs to the Host, not the request timeout or
       // the physical connection, including on older subprocess providers.
@@ -260,7 +288,7 @@ export function subprocessTerminalSpawner(subprocess: HostSubprocessLike): Remot
     const completed = handle.done.then(outcome => ({ exitCode: typeof outcome?.exitCode === 'number' ? outcome.exitCode : null }))
     void completed.catch(() => { handle.output.destroy() })
     return {
-      output: handle.output as unknown as AsyncIterable<string>,
+      output: stringOutput(handle.output),
       write: data => handle.write(data), resize: (cols, rows) => handle.resize(cols, rows),
       terminate: () => handle.terminate(),
       completed,
