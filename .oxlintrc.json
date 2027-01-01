@@ -190,6 +190,7 @@
         "packages/plugin/src/workspace-upload.ts",
         "packages/plugin/src/secret-store-provider.ts",
         "packages/plugin/src/session-list-cache.ts",
+        "packages/plugin/src/acp/adapters/antigravity/transcript-watcher.ts",
         "packages/plugin/src/acp/adapters/opencode-process.ts",
         "packages/plugin/src/acp/virtual-history.ts",
         "packages/plugin/src/client/account-verification.ts",

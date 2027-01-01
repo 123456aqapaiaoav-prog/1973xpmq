@@ -3,13 +3,57 @@ import { join } from 'node:path'
 import { EventEmitter } from 'node:events'
 import { homedir } from 'node:os'
 import { StringDecoder } from 'node:string_decoder'
-import type { AntigravityEvents, StepLogRecord } from './types.js'
+import type { AntigravityEvents, StepLogRecord, ToolCallPayload } from './types.js'
 
 const READ_CHUNK_BYTES = 64 * 1024
 // Yield after each round so a large append cannot hold the event loop.
 const READ_ROUND_BYTES = 1024 * 1024
 // Match TranscriptLoader's limit. Skip larger lines until the next newline.
 const MAX_WATCHER_LINE_BYTES = 64 * 1024 * 1024
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+function isToolCallPayload(value: unknown): value is ToolCallPayload {
+  if (!isRecord(value) || typeof value.name !== 'string' || !isRecord(value.args)) return false
+  return value.status === undefined || value.status === 'CALLING'
+    || value.status === 'EXECUTING' || value.status === 'SUCCESS' || value.status === 'ERROR'
+}
+
+function normalizeStepLogRecord(value: unknown): StepLogRecord | undefined {
+  if (!isRecord(value) || typeof value.step_index !== 'number' || !Number.isFinite(value.step_index)) return undefined
+  if (value.type !== 'USER_INPUT' && value.type !== 'PLANNER_RESPONSE' && value.type !== 'SYSTEM') return undefined
+  const status = value.status === 'RUNNING' || value.status === 'DONE' || value.status === 'ERROR'
+    ? value.status : 'RUNNING'
+  const source = value.source === 'USER_EXPLICIT' || value.source === 'MODEL' || value.source === 'SYSTEM'
+    ? value.source : undefined
+  const content = typeof value.content === 'string' ? value.content : undefined
+  const thinking = typeof value.thinking === 'string' ? value.thinking : undefined
+  const images = Array.isArray(value.images) ? value.images : undefined
+  const toolCalls = Array.isArray(value.tool_calls) && value.tool_calls.every(isToolCallPayload)
+    ? value.tool_calls.filter((call): call is ToolCallPayload => isToolCallPayload(call)) : undefined
+  const truncatedFields = Array.isArray(value.truncated_fields)
+    && value.truncated_fields.every(field => typeof field === 'string')
+    ? value.truncated_fields.filter((field): field is string => typeof field === 'string') : undefined
+  return {
+    step_index: value.step_index,
+    type: value.type,
+    status,
+    created_at: typeof value.created_at === 'string' ? value.created_at : '',
+    ...(source !== undefined ? { source } : {}),
+    ...(content !== undefined ? { content } : {}),
+    ...(images !== undefined ? { images } : {}),
+    ...(thinking !== undefined ? { thinking } : {}),
+    ...(toolCalls !== undefined ? { tool_calls: toolCalls } : {}),
+    ...(truncatedFields !== undefined ? { truncated_fields: truncatedFields } : {}),
+  }
+}
+
+function parseStepLogRecord(rawLine: string): StepLogRecord | undefined {
+  const parsed: unknown = JSON.parse(rawLine)
+  return normalizeStepLogRecord(parsed)
+}
 
 export class TranscriptWatcher extends EventEmitter {
   private offset = 0
@@ -177,7 +221,9 @@ export class TranscriptWatcher extends EventEmitter {
   private async parseAndDispatch(rawLine: string): Promise<void> {
     let record: StepLogRecord
     try {
-      record = JSON.parse(rawLine) as StepLogRecord
+      const parsed = parseStepLogRecord(rawLine)
+      if (parsed === undefined) return
+      record = parsed
     } catch {
       return
     }
@@ -282,7 +328,11 @@ export class TranscriptWatcher extends EventEmitter {
       if (skipLine) return undefined
       const text = (parts.join('') + decoder.end()).trim()
       if (!text) return undefined
-      const full = JSON.parse(text) as StepLogRecord
+      const full = parseStepLogRecord(text)
+      if (full === undefined) {
+        cursorSafe = false
+        return undefined
+      }
       if (!Number.isSafeInteger(full.step_index) || full.step_index > stepIndex) cursorSafe = false
       return full.step_index === stepIndex ? full : undefined
     }
