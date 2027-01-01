@@ -79,7 +79,8 @@ Raw type-aware warnings include test doubles, library boundary types and intenti
 | Q3ab | JS/TS plugin ACP virtual-history event type assertions (2 in 1 file) and file gate | completed | `567e7c8`; builds, bundle verification, targeted tests 3 files / 62 passed, lifecycle 16 passed, Oxlint/contracts passed |
 | Q3ac | JS/TS plugin Antigravity transcript-watcher records (2 in 1 file) and file gate | completed | `d6840c5`; builds, bundle verification, targeted tests 3 files / 36 passed, lifecycle 16 passed, Oxlint/contracts passed |
 | Q3ad | JS/TS plugin ACP method-policy schema/parse type assertions (4 in 1 file) and file gate | completed | `d3172ad`; builds, bundle verification, targeted tests 3 files / 11 passed / 1 skipped, lifecycle 16 passed, Oxlint/contracts passed |
-| Q3ae | JS/TS remaining source unsafe type assertions and type-aware unsafe access | queued | — |
+| Q3ae | JS/TS plugin remote RPC loader/registry type assertions (4 in 1 file) and file gate | completed | `06bdad4`; builds, bundle verification, targeted tests 2 files / 6 passed, lifecycle 16 passed, Oxlint/contracts passed |
+| Q3af | JS/TS remaining source unsafe type assertions and type-aware unsafe access | queued | — |
 | Q4 | JS/TS file/function size and complexity hotspots | queued | — |
 | Q5 | JS/TS resource lifecycle, `no-await-in-loop`, `no-console`, unused variables, hook dependencies | queued | — |
 | Q6 | JS/TS test-suite quality debt (type-aware warnings, dead mocks, test-only patterns) | queued | — |
@@ -881,3 +882,23 @@ Verification for Q3ad:
 - Runnable evidence: shared build and bundle verification passed; lifecycle tests start/stop the plugin.
 - Retrospective summary: the optional ACP workspace-list schema required normalization to an empty record; behavior for non-optional schemas is unchanged.
 - Commit: `d3172ad`
+
+### Batch Q3ae details
+
+- Cleared 4 `no-unsafe-type-assertion` sites in `plugin/src/remote-rpc-plugins.ts` by adding `isLoader`/`isRegistry` guards around Cordis loader and Typert registry lookups.
+- Invalid plugin metadata lookups now fail closed through the existing catch paths.
+- Added the file-level `no-unsafe-type-assertion` gate; rebuilt the plugin bundle.
+
+Verification for Q3ae:
+
+- `pnpm --filter './packages/**' -r build` — passed
+- `node scripts/verify-dsh-plugin.mjs` — passed
+- Targeted tests (remote RPC plugins/allowlist): 2 files / 6 passed
+- Plugin lifecycle start/stop tests: 16 passed
+- `pnpm exec oxlint --type-aware --quiet packages apps scripts` — 0 errors / 188 existing warnings
+- Full `node scripts/check-repository-contracts.mjs` — passed
+- `node --test scripts/check-repository-contracts.test.mjs` — 14 passed
+- `git diff --check` — passed
+- Runnable evidence: shared build and bundle verification passed; lifecycle tests start/stop the plugin.
+- Retrospective summary: guard-only changes preserving existing fail-closed behavior; no public API or dependency changes.
+- Commit: `06bdad4`
