@@ -238,6 +238,16 @@
       "rules": {
         "typescript/no-unsafe-type-assertion": "error"
       }
+    },
+    {
+      "files": [
+        "packages/app-core/src/screens/chat-images.ts",
+        "packages/app-core/src/screens/message-actions.tsx",
+        "packages/app-core/src/screens/chat-screen.tsx"
+      ],
+      "rules": {
+        "typescript/no-unsafe-type-assertion": "error"
+      }
     }
   ]
 }

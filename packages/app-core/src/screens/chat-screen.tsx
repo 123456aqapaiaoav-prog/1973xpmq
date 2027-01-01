@@ -188,6 +188,20 @@ const LONG_DRAFT_MAX = 256_000
 const NOOP = () => {}
 const FALSE_REF: RefObject<boolean> = { current: false }
 
+function errorName(value: unknown): string | undefined {
+  return value instanceof Error ? value.name : undefined
+}
+
+function errorCode(value: unknown): string | undefined {
+  if (typeof value !== 'object' || value === null || Array.isArray(value) || !('code' in value)) return undefined
+  const code: unknown = Reflect.get(value, 'code')
+  return typeof code === 'string' ? code : undefined
+}
+
+function errorMessage(value: unknown): string {
+  return value instanceof Error ? value.message : 'unknown'
+}
+
 interface EdgeSwipeHandlers {
   onDragStart: (dx: number) => void
   onDragMove: (dx: number) => void
@@ -2178,8 +2192,8 @@ const ChatConversationPane = memo(function ChatConversationPane({
       } catch (uploadError) {
         // Aborted uploads already restored (or discarded) their composer state;
         // do not surface a cancellation as a failure.
-        if (controller.signal.aborted || (uploadError as Error | undefined)?.name === 'AbortError') return
-        const code = (uploadError as { code?: string })?.code
+        if (controller.signal.aborted || errorName(uploadError) === 'AbortError') return
+        const code = errorCode(uploadError)
         const activeFile = failingFile ?? submittedFiles[0]
         const activeName = activeFile?.name ?? ''
         const { mode: transportMode, memberRelayUpload, maxUploadBytes: serverMaxUploadBytes } = useAppStore.getState().connection.stats
@@ -2195,7 +2209,7 @@ const ChatConversationPane = memo(function ChatConversationPane({
             serverMaxUploadBytes === undefined,
           )
         } else {
-          errorMsg = strings.chat.uploadFileFailed(activeName, (uploadError as Error).message)
+          errorMsg = strings.chat.uploadFileFailed(activeName, errorMessage(uploadError))
         }
         Alert.alert(strings.messageActions.failed, errorMsg)
         return

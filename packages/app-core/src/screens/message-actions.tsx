@@ -21,6 +21,12 @@ import {
 
 export { formatTokens }
 
+function stringField(value: unknown, key: string): string | undefined {
+  if (typeof value !== 'object' || value === null || Array.isArray(value) || !(key in value)) return undefined
+  const field: unknown = Reflect.get(value, key)
+  return typeof field === 'string' ? field : undefined
+}
+
 export function messageClock(time?: number): string {
   if (time === undefined || !Number.isFinite(time) || time <= 0) return strings.messageActions.timeUnavailable
   return new Date(time).toLocaleTimeString(strings.time.locale, { hour: '2-digit', minute: '2-digit', hour12: false })
@@ -75,9 +81,9 @@ export function TurnUsageModal({
   const currentModelStr = modelMatchesSession && sessionModels?.current
     ? `${sessionModels.current.provider ? `${sessionModels.current.provider}/` : ''}${sessionModels.current.model}`
     : undefined
-  const modelName = (item as unknown as { model?: string }).model
-    ?? (u as unknown as { model?: string }).model
-    ?? (session as unknown as { model?: string })?.model
+  const modelName = stringField(item, 'model')
+    ?? stringField(u, 'model')
+    ?? stringField(session, 'model')
     ?? currentModelStr
     ?? (session?.backend && session.backend !== 'harness' ? session.backend : undefined)
 

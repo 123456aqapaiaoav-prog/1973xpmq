@@ -5,26 +5,37 @@ import type { ImageAttachmentLimits, ImageMediaType, PromptImage, RemoteSession 
 const IMAGE_MEDIA_TYPES: readonly ImageMediaType[] = ['image/png', 'image/jpeg', 'image/webp', 'image/gif']
 const DEFAULT_MAX_IMAGES_PER_MESSAGE = 4
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function isImageMediaType(value: unknown): value is ImageMediaType {
+  return typeof value === 'string' && IMAGE_MEDIA_TYPES.some(mediaType => mediaType === value)
+}
+
 export function sessionImageLimits(session: RemoteSession): ImageAttachmentLimits | undefined {
   const value = session.projections?.values?.imageLimits
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return undefined
-  const limits = value as Partial<ImageAttachmentLimits>
-  if (!positiveNumber(limits.maxImageBytes)
-    || !positiveNumber(limits.maxMessageImageBytes)
-    || !positiveNumber(limits.maxImagePixels)
-    || !positiveNumber(limits.maxImageDimension)
-    || !Array.isArray(limits.mediaTypes)) return undefined
-  const mediaTypes = limits.mediaTypes.filter((mediaType): mediaType is ImageMediaType =>
-    typeof mediaType === 'string' && IMAGE_MEDIA_TYPES.includes(mediaType as ImageMediaType))
+  if (!isRecord(value)) return undefined
+  const maxImageBytes = value.maxImageBytes
+  const maxMessageImageBytes = value.maxMessageImageBytes
+  const maxImagePixels = value.maxImagePixels
+  const maxImageDimension = value.maxImageDimension
+  if (!positiveNumber(maxImageBytes)
+    || !positiveNumber(maxMessageImageBytes)
+    || !positiveNumber(maxImagePixels)
+    || !positiveNumber(maxImageDimension)
+    || !Array.isArray(value.mediaTypes)) return undefined
+  const mediaTypes = value.mediaTypes.filter(isImageMediaType)
   if (mediaTypes.length === 0) return undefined
+  const maxImagesPerMessage = value.maxImagesPerMessage
   return {
-    maxImageBytes: limits.maxImageBytes,
-    maxImagesPerMessage: positiveInteger(limits.maxImagesPerMessage)
-      ? limits.maxImagesPerMessage
+    maxImageBytes,
+    maxImagesPerMessage: positiveInteger(maxImagesPerMessage)
+      ? maxImagesPerMessage
       : DEFAULT_MAX_IMAGES_PER_MESSAGE,
-    maxMessageImageBytes: limits.maxMessageImageBytes,
-    maxImagePixels: limits.maxImagePixels,
-    maxImageDimension: limits.maxImageDimension,
+    maxMessageImageBytes,
+    maxImagePixels,
+    maxImageDimension,
     mediaTypes,
   }
 }
@@ -121,7 +132,7 @@ export function imageMediaType(
   if (detected !== undefined) return detected
   const normalized = mimeType?.toLowerCase()
   if (normalized === 'image/x-png') return 'image/png'
-  if (IMAGE_MEDIA_TYPES.includes(normalized as ImageMediaType)) return normalized as ImageMediaType
+  if (isImageMediaType(normalized)) return normalized
   const extension = name.split(/[?#]/, 1)[0]?.split('.').at(-1)?.toLowerCase()
   if (extension === 'png') return 'image/png'
   if (extension === 'jpg' || extension === 'jpeg') return 'image/jpeg'
