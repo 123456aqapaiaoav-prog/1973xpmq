@@ -76,7 +76,8 @@ Raw type-aware warnings include test doubles, library boundary types and intenti
 | Q3y | JS/TS app-core markdown referenced-files type assertions (2 in 1 file) and file gate | completed | `88b2a7e`; app-core check/test 138 files / 1,228 passed, Android/iOS checks, packages build, Oxlint/contracts passed |
 | Q3z | JS/TS app-core Codex history event/view type assertions (2 in 1 file) and file gate | completed | `3366ec8`; app-core check/test 138 files / 1,228 passed, Android/iOS checks, packages build, Oxlint/contracts passed |
 | Q3aa | JS/TS app-core terminal retention/frame type assertions (2 in 1 file) and file gate | completed | `2bfe835`; app-core check/test 138 files / 1,228 passed, Android/iOS checks, packages build, Oxlint/contracts passed |
-| Q3ab | JS/TS remaining source unsafe type assertions and type-aware unsafe access | queued | — |
+| Q3ab | JS/TS plugin ACP virtual-history event type assertions (2 in 1 file) and file gate | completed | `567e7c8`; builds, bundle verification, targeted tests 3 files / 62 passed, lifecycle 16 passed, Oxlint/contracts passed |
+| Q3ac | JS/TS remaining source unsafe type assertions and type-aware unsafe access | queued | — |
 | Q4 | JS/TS file/function size and complexity hotspots | queued | — |
 | Q5 | JS/TS resource lifecycle, `no-await-in-loop`, `no-console`, unused variables, hook dependencies | queued | — |
 | Q6 | JS/TS test-suite quality debt (type-aware warnings, dead mocks, test-only patterns) | queued | — |
@@ -818,3 +819,23 @@ Verification for Q3aa:
 - Runnable evidence: shared build, app-core check, full app-core tests, and Android/iOS checks passed. App-core is a shared library; no GUI was opened.
 - Retrospective summary: invalid terminal frames now fail through the same error paths instead of flowing through type assertions; valid frames render with identical semantics.
 - Commit: `2bfe835`
+
+### Batch Q3ab details
+
+- Cleared 2 `no-unsafe-type-assertion` sites in `plugin/src/acp/virtual-history.ts` by preserving already-valid native event entries by identity and constructing a typed event for missing/non-finite timestamps.
+- Preserved valid optional `surfaceOp`; malformed optional values are dropped.
+- Added the file-level `no-unsafe-type-assertion` gate; rebuilt the plugin bundle.
+
+Verification for Q3ab:
+
+- `pnpm --filter './packages/**' -r build` — passed
+- `node scripts/verify-dsh-plugin.mjs` — passed
+- Targeted tests (ACP virtual harness/history/subsystems): 3 files / 62 passed
+- Plugin lifecycle start/stop tests: 16 passed
+- `pnpm exec oxlint --type-aware --quiet packages apps scripts` — 0 errors / 188 existing warnings
+- Full `node scripts/check-repository-contracts.mjs` — passed
+- `node --test scripts/check-repository-contracts.test.mjs` — 14 passed
+- `git diff --check` — passed
+- Runnable evidence: shared build and bundle verification passed; lifecycle tests start/stop the plugin.
+- Retrospective summary: the initial reconstruction changed object identity for valid events; the existing identity test caught it and the final code preserves identity for valid entries while constructing only normalized malformed-time entries.
+- Commit: `567e7c8`
