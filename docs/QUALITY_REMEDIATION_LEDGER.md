@@ -80,7 +80,7 @@ Raw type-aware warnings include test doubles, library boundary types and intenti
 | Q3ac | JS/TS plugin Antigravity transcript-watcher records (2 in 1 file) and file gate | completed | `d6840c5`; builds, bundle verification, targeted tests 3 files / 36 passed, lifecycle 16 passed, Oxlint/contracts passed |
 | Q3ad | JS/TS plugin ACP method-policy schema/parse type assertions (4 in 1 file) and file gate | completed | `d3172ad`; builds, bundle verification, targeted tests 3 files / 11 passed / 1 skipped, lifecycle 16 passed, Oxlint/contracts passed |
 | Q3ae | JS/TS plugin remote RPC loader/registry type assertions (4 in 1 file) and file gate | completed | `06bdad4`; builds, bundle verification, targeted tests 2 files / 6 passed, lifecycle 16 passed, Oxlint/contracts passed |
-| Q3af | JS/TS remaining source unsafe type assertions and type-aware unsafe access | in_progress | 17 assertions fixed (8 scripts, 9 app-core); 455 package/app assertions remain |
+| Q3af | JS/TS remaining source unsafe type assertions and type-aware unsafe access | in_progress | 20 assertions fixed (8 scripts, 12 app-core); 452 package/app assertions remain |
 | Q4 | JS/TS file/function size and complexity hotspots | queued | — |
 | Q5 | JS/TS resource lifecycle, `no-await-in-loop`, `no-console`, unused variables, hook dependencies | queued | — |
 | Q6 | JS/TS test-suite quality debt (type-aware warnings, dead mocks, test-only patterns) | queued | — |
@@ -991,3 +991,14 @@ Verification for Q7:
   `LaunchState: COLD`, top resumed activity `MainActivity`, no fatal logcat.
 - Source assertion scan is 455 after this sub-batch.
 - Commit: `ec8eeb8`.
+
+#### Q3af app-core transcript sub-batch
+
+- Cleared 3 assertions in `packages/app-core/src/screens/chat/use-chat-transcript.ts`
+  by guarding projection/team records and member/task entries.
+- Added the file-level gate. Targeted scan of the changed file reports 0
+  `no-unsafe-type-assertion` findings; full Oxlint remains 0 errors / 188 warnings.
+- Verification: app-core check passed; full app-core suite passed (138 files /
+  1,228 tests); rebuilt x86_64 release APK, installed and launched on the AEHD
+  emulator (`Status: ok`, `LaunchState: COLD`, top resumed activity `MainActivity`).
+- Remaining source assertion count: 452.

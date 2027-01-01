@@ -11,6 +11,10 @@ import { useSessionUiArtifacts } from './use-session-ui-artifacts'
 
 const parseBlocksForChunk = (text: string) => parseMarkdownBlocks(text)
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
 export function useChatTranscript({ session, sessions, messages, hostId }: { session: RemoteSession | undefined; sessions: RemoteSession[]; messages: ChatItem[]; hostId: string | undefined }) {
   // An idle submission can briefly appear in next-turn before the Host claims it.
   const idleSubmissionIds = useMemo(() => new Set(session?.running === true ? [] : messages.flatMap(item =>
@@ -76,13 +80,15 @@ export function useChatTranscript({ session, sessions, messages, hostId }: { ses
   // status + owning member). This is the team view — distinct from the
   // subagent child-session list above.
   const teamState = useMemo((): AgentTeamState | undefined => {
-    const raw = (session?.projections?.values as Record<string, unknown> | undefined)?.agentTeam
-    if (typeof raw !== 'object' || raw === null) return undefined
-    const record = raw as Record<string, unknown>
-    const members = Array.isArray(record.members) ? record.members.filter((entry): entry is TeamMemberSnapshot =>
-      typeof entry === 'object' && entry !== null && typeof (entry as Record<string, unknown>).id === 'string') : []
-    const tasks = Array.isArray(record.tasks) ? record.tasks.filter((entry): entry is TeamTaskSnapshot =>
-      typeof entry === 'object' && entry !== null && typeof (entry as Record<string, unknown>).id === 'string') : []
+    const raw = session?.projections?.values?.agentTeam
+    if (!isRecord(raw)) return undefined
+    const record = raw
+    const membersRaw: unknown = record.members
+    const tasksRaw: unknown = record.tasks
+    const members = Array.isArray(membersRaw) ? membersRaw.filter((entry: unknown): entry is TeamMemberSnapshot =>
+      isRecord(entry) && typeof entry.id === 'string') : []
+    const tasks = Array.isArray(tasksRaw) ? tasksRaw.filter((entry: unknown): entry is TeamTaskSnapshot =>
+      isRecord(entry) && typeof entry.id === 'string') : []
     return {
       ...(typeof record.id === 'string' ? { id: record.id } : {}),
       ...(typeof record.enabled === 'boolean' ? { enabled: record.enabled } : {}),

@@ -243,7 +243,8 @@
       "files": [
         "packages/app-core/src/screens/chat-images.ts",
         "packages/app-core/src/screens/message-actions.tsx",
-        "packages/app-core/src/screens/chat-screen.tsx"
+        "packages/app-core/src/screens/chat-screen.tsx",
+        "packages/app-core/src/screens/chat/use-chat-transcript.ts"
       ],
       "rules": {
         "typescript/no-unsafe-type-assertion": "error"
