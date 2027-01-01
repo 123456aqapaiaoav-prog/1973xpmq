@@ -990,3 +990,4 @@ Verification for Q7:
   launched it on the AEHD emulator; `am start` returned `Status: ok`,
   `LaunchState: COLD`, top resumed activity `MainActivity`, no fatal logcat.
 - Source assertion scan is 455 after this sub-batch.
+- Commit: `ec8eeb8`.
