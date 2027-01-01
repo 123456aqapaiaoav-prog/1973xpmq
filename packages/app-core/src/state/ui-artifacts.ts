@@ -28,7 +28,7 @@ const BLOCK_ID = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/
 const record = (x: unknown): x is Record<string, unknown> =>
   typeof x === 'object' && x !== null && !Array.isArray(x)
 const nonempty = (x: unknown): x is string => typeof x === 'string' && x.length > 0
-const version = (x: unknown): x is number => Number.isSafeInteger(x) && (x as number) >= 1
+const version = (x: unknown): x is number => typeof x === 'number' && Number.isSafeInteger(x) && x >= 1
 
 function splitComposeUiId(uiId: string): [string, string] | undefined {
   const at = uiId.indexOf('#')
@@ -173,7 +173,8 @@ export function projectUiArtifacts(items: readonly ChatItem[], hostId: string, s
         definition: args, title: typeof args.title === 'string' ? args.title : undefined,
         turn: tool.turn, policy, originSeq: seq,
       })
-      for (const block of (args.blocks as Record<string, unknown>[])) {
+      for (const block of Array.isArray(args.blocks) ? args.blocks : []) {
+        if (!record(block)) continue
         if (block.type === 'catalog' && typeof block.id === 'string') {
           blockVersions.set(`${uiId}#${block.id}`, 1)
         }
@@ -221,7 +222,8 @@ export function projectUiArtifacts(items: readonly ChatItem[], hostId: string, s
           const blockIndex = blocks.findIndex(b => record(b) && b.type === 'catalog' && b.id === blockId)
           if (blockIndex === -1) continue
 
-          const oldBlock = blocks[blockIndex] as Record<string, unknown>
+          const oldBlock = blocks[blockIndex]
+          if (!record(oldBlock)) continue
           const updatedBlock = {
             ...oldBlock,
             ...(typeof snapshot.title === 'string' ? { title: snapshot.title } : {}),

@@ -506,17 +506,18 @@ export function parseBotState(value: unknown): BotState {
     }
   })
   const agents = Array.isArray(value.agents)
-    ? value.agents.filter(isBotObject).filter(entry => nonempty(entry.id)).map(entry => ({
-        id: entry.id as string,
+    ? value.agents.filter(isBotObject).flatMap(entry => nonempty(entry.id) ? [{
+        id: entry.id,
         sessions: Array.isArray(entry.sessions) ? entry.sessions.filter(nonempty) : [],
         ...(entry.pinned === true ? { pinned: true } : {}),
         ...(typeof entry.createdAt === 'number' ? { createdAt: entry.createdAt } : {}),
-      }))
+      }] : [])
     : []
   const ids = [...bots, ...rooms].map(entry => entry.id)
   if (new Set(ids).size !== ids.length) throw new Error(strings.bots.invalid)
   const workObj = object(value.work)
-  const hasUnifiedInbox = isBotObject(value.inbox)
+  const inbox = isBotObject(value.inbox) ? value.inbox : undefined
+  const hasUnifiedInbox = inbox !== undefined
   const hasTasks = bots.some(b => Array.isArray(b.tasks))
   return {
     ...(typeof value.revision === 'number' ? { revision: value.revision } : {}),
@@ -562,7 +563,7 @@ export function parseBotState(value: unknown): BotState {
     ...(isBotObject(value.learning) ? { learning: value.learning } : {}),
     ...(Array.isArray(value.approvalReviews) ? { approvalReviews: objects(value.approvalReviews) } : {}),
     ...(isBotObject(value.botTails) ? { botTails: value.botTails } : {}),
-    ...(hasUnifiedInbox ? { inbox: value.inbox as BotObject } : {}),
+    ...(inbox !== undefined ? { inbox } : {}),
     ...(isBotObject(value.computer) ? { computer: value.computer } : {}),
     ...(isBotObject(value.computerLive) ? { computerLive: value.computerLive } : {}),
     ...(isBotObject(value.prefs) ? { prefs: value.prefs } : {}),
