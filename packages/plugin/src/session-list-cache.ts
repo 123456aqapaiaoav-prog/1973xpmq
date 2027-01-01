@@ -260,15 +260,16 @@ function stripArchivedSessionProjections(session: unknown): unknown {
   if (!isRecord(session)) return session
   const title = extractArchivedTitle(session)
   const hasTitle = typeof session.title === 'string' && session.title !== ''
-  const hasProjectionValues = isRecord(session.projections) && isRecord(session.projections.values)
+  const projections = isRecord(session.projections) ? session.projections : undefined
+  const hasProjectionValues = projections !== undefined && isRecord(projections.values)
   if (!hasProjectionValues && (hasTitle || title === undefined)) return session
   return {
     ...session,
     ...(!hasTitle && title !== undefined ? { title } : {}),
-    ...(hasProjectionValues
+    ...(projections !== undefined && hasProjectionValues
       ? {
           projections: {
-            ...(session.projections as Record<string, unknown>),
+            ...projections,
             values: title === undefined ? {} : { title },
           },
         }
@@ -345,8 +346,15 @@ export function filterSessionListProjections(
   maybeResult?: TypertRpcResult,
   options?: FilterSessionListOptions,
 ): TypertRpcResult {
-  const endpoint = typeof resultOrEndpoint === 'string' ? resultOrEndpoint : undefined
-  const result = endpoint === undefined ? resultOrEndpoint as TypertRpcResult : maybeResult!
+  let endpoint: string | undefined
+  let result: TypertRpcResult
+  if (typeof resultOrEndpoint === 'string') {
+    endpoint = resultOrEndpoint
+    if (maybeResult === undefined) throw new Error('Session-list result is missing.')
+    result = maybeResult
+  } else {
+    result = resultOrEndpoint
+  }
   if (endpoint !== undefined && endpoint !== 'session/list' && endpoint !== 'session/search') return result
   const archivedSet = options?.archivedSessionIds === undefined ? undefined : normalizeArchivedSet(options.archivedSessionIds)
   return transformSessionListResult(result, items => {
@@ -717,6 +725,13 @@ export class HostSessionListCache {
     const controller = new AbortController()
     const scanSignal = AbortSignal.any([this.lifetime.signal, controller.signal])
     const scanStartedAt = this.monotonicNow()
+    const placeholder: SessionListScanOutcome = {
+      sanitizedResult: { ok: true },
+      workspaceRoots: new Map(),
+      scannedCount: 0,
+      scanDurationMs: 0,
+      projections: new Map(),
+    }
     const scan: InFlightSessionListScan = {
       key,
       epoch: scanEpoch,
@@ -724,7 +739,7 @@ export class HostSessionListCache {
       deadlineAt: scanStartedAt + this.scanTimeoutMs,
       timedOut: false,
       controller,
-      promise: Promise.resolve() as unknown as Promise<SessionListScanOutcome>,
+      promise: Promise.resolve(placeholder),
     }
     this.activeScans.add(scan)
     this.armScanTimer(scan, this.scanTimeoutMs)

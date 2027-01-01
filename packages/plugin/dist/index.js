@@ -138796,14 +138796,15 @@ function stripArchivedSessionProjections(session2) {
   if (!isRecord52(session2)) return session2;
   const title = extractArchivedTitle(session2);
   const hasTitle = typeof session2.title === "string" && session2.title !== "";
-  const hasProjectionValues = isRecord52(session2.projections) && isRecord52(session2.projections.values);
+  const projections = isRecord52(session2.projections) ? session2.projections : void 0;
+  const hasProjectionValues = projections !== void 0 && isRecord52(projections.values);
   if (!hasProjectionValues && (hasTitle || title === void 0)) return session2;
   return {
     ...session2,
     ...!hasTitle && title !== void 0 ? { title } : {},
-    ...hasProjectionValues ? {
+    ...projections !== void 0 && hasProjectionValues ? {
       projections: {
-        ...session2.projections,
+        ...projections,
         values: title === void 0 ? {} : { title }
       }
     } : {}
@@ -138854,8 +138855,15 @@ function withSessionRowTitle(session2) {
   return typeof title === "string" && title !== "" ? { ...session2, title } : session2;
 }
 function filterSessionListProjections(resultOrEndpoint, maybeResult, options) {
-  const endpoint = typeof resultOrEndpoint === "string" ? resultOrEndpoint : void 0;
-  const result = endpoint === void 0 ? resultOrEndpoint : maybeResult;
+  let endpoint;
+  let result;
+  if (typeof resultOrEndpoint === "string") {
+    endpoint = resultOrEndpoint;
+    if (maybeResult === void 0) throw new Error("Session-list result is missing.");
+    result = maybeResult;
+  } else {
+    result = resultOrEndpoint;
+  }
   if (endpoint !== void 0 && endpoint !== "session/list" && endpoint !== "session/search") return result;
   const archivedSet = options?.archivedSessionIds === void 0 ? void 0 : normalizeArchivedSet(options.archivedSessionIds);
   return transformSessionListResult(result, (items) => {
@@ -139164,6 +139172,13 @@ var HostSessionListCache = class {
     const controller = new AbortController();
     const scanSignal = AbortSignal.any([this.lifetime.signal, controller.signal]);
     const scanStartedAt = this.monotonicNow();
+    const placeholder = {
+      sanitizedResult: { ok: true },
+      workspaceRoots: /* @__PURE__ */ new Map(),
+      scannedCount: 0,
+      scanDurationMs: 0,
+      projections: /* @__PURE__ */ new Map()
+    };
     const scan = {
       key,
       epoch: scanEpoch,
@@ -139171,7 +139186,7 @@ var HostSessionListCache = class {
       deadlineAt: scanStartedAt + this.scanTimeoutMs,
       timedOut: false,
       controller,
-      promise: Promise.resolve()
+      promise: Promise.resolve(placeholder)
     };
     this.activeScans.add(scan);
     this.armScanTimer(scan, this.scanTimeoutMs);
@@ -144872,7 +144887,8 @@ function remoteSessionTools(resolve13) {
       parameters: object5({ operationId: string7 }, ["operationId"])
     }
   };
-  return Object.keys(metadata).map((name2) => ({
+  const toolNames = Object.keys(metadata).filter((name2) => Object.prototype.hasOwnProperty.call(metadata, name2));
+  return toolNames.map((name2) => ({
     name: name2,
     ...metadata[name2],
     output: {
@@ -144896,9 +144912,13 @@ function remoteSessionTools(resolve13) {
     }
   }));
 }
+function isHarnessToolRegistry(value) {
+  return typeof value === "object" && value !== null && "register" in value && typeof value.register === "function";
+}
 function installRemoteDiscoveryTools(ctx, resolve13) {
   ctx.inject(["tools"], (toolContext) => {
     const tools = toolContext.get("tools");
+    if (!isHarnessToolRegistry(tools)) return;
     const active2 = /* @__PURE__ */ new WeakSet();
     const [discovery, ...catalog] = remoteDiscoveryTools(resolve13, (agent) => active2.add(agent));
     const remaining = [...catalog, ...remoteSessionTools(resolve13)];
@@ -144917,11 +144937,13 @@ function installRemoteDiscoveryTools(ctx, resolve13) {
       for (const tool of remaining) toolContext.effect(() => tools.register(tool));
       return;
     }
-    const inbox = toolContext;
-    inbox.on("agent/inbox/claimed", ({ agent, message }) => {
+    const onInboxClaimed = ({ agent, message }) => {
       if (active2.has(agent) || message.role !== "user" || message.source.kind !== "user") return;
       if (message.content.some((block) => block.type === "text" && hasRemoteHostMention(block.text))) active2.add(agent);
-    });
+    };
+    const on = Reflect.get(toolContext, "on");
+    if (typeof on !== "function") throw new Error("Tool context does not expose event listeners.");
+    Reflect.apply(on, toolContext, ["agent/inbox/claimed", onInboxClaimed]);
   });
 }
 

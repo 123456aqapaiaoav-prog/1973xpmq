@@ -176,7 +176,9 @@ export function remoteSessionTools(resolve: () => Pick<ClientModeRuntime, 'runSe
       parameters: object({ operationId: string }, ['operationId']),
     },
   }
-  return (Object.keys(metadata) as SessionToolOperation[]).map(name => ({
+  const toolNames = Object.keys(metadata).filter((name): name is SessionToolOperation =>
+    Object.prototype.hasOwnProperty.call(metadata, name))
+  return toolNames.map(name => ({
     name, ...metadata[name],
     output: { schema: { type: 'object', additionalProperties: true },
       render: (_args, value) => [{ type: 'text', text: JSON.stringify(value) }] },
@@ -208,9 +210,14 @@ interface HarnessToolRegistry {
   resolve?: (...args: never[]) => unknown
 }
 
+function isHarnessToolRegistry(value: unknown): value is HarnessToolRegistry {
+  return typeof value === 'object' && value !== null && 'register' in value && typeof value.register === 'function'
+}
+
 export function installRemoteDiscoveryTools(ctx: Context, resolve: () => ClientModeRuntime | undefined): void {
   ctx.inject(['tools'], toolContext => {
-    const tools = toolContext.get('tools') as HarnessToolRegistry
+    const tools = toolContext.get('tools')
+    if (!isHarnessToolRegistry(tools)) return
     const active = new WeakSet<object>()
     const [discovery, ...catalog] = remoteDiscoveryTools(resolve, agent => active.add(agent))
     const remaining = [...catalog, ...remoteSessionTools(resolve)]
@@ -233,12 +240,12 @@ export function installRemoteDiscoveryTools(ctx: Context, resolve: () => ClientM
     }
     // A claim precedes tool capture for this step. Draft edits and queued
     // messages removed before submission to the model cannot activate tools.
-    const inbox = toolContext as Context & {
-      on(event: 'agent/inbox/claimed', listener: (payload: { agent: object; message: UserMessage }) => void): () => void
-    }
-    inbox.on('agent/inbox/claimed', ({ agent, message }) => {
+    const onInboxClaimed = ({ agent, message }: { agent: object; message: UserMessage }): void => {
       if (active.has(agent) || message.role !== 'user' || message.source.kind !== 'user') return
       if (message.content.some(block => block.type === 'text' && hasRemoteHostMention(block.text))) active.add(agent)
-    })
+    }
+    const on = Reflect.get(toolContext, 'on')
+    if (typeof on !== 'function') throw new Error('Tool context does not expose event listeners.')
+    Reflect.apply(on, toolContext, ['agent/inbox/claimed', onInboxClaimed])
   })
 }
