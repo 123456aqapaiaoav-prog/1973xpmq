@@ -87,5 +87,18 @@ on CI.
   in Windows (`HypervisorPlatform` and `Hyper-V` off), so enabling an emulator
   accelerator requires a reboot; a physical Android device would avoid that.
 
+## Emulator attempt
+
+An Android Emulator 37.3.10 installation and an
+`android-36;google_apis;x86_64` system image were installed to try a headless
+runtime check. `emulator-check.exe accel` reported that the Android Emulator
+hypervisor driver is not installed. `-accel off` was rejected because software
+CPU emulation is disabled by default; forcing it with
+`ANDROID_I_WANT_MY_TCG=yes` started the emulator but the device stayed `offline`
+and the QEMU process made no CPU progress, so it was stopped. Windows
+`HypervisorPlatform` and `Hyper-V` are disabled and enabling them requires a
+reboot; there is no connected physical Android device. Runtime start/open
+verification therefore remains pending rather than claimed.
+
 Commits: `409dace` (Q7 source fixes and toolchain evidence) and `4818ec5`
 (ktlint/detekt gates, formatting, CI and reproducible native build fix).

@@ -118,8 +118,11 @@ App-core check and the full app-core suite passed for the app-core batches.
 Android/iOS checks verify workspace data-plane configuration, not a native
 device launch. Q7 also produced real debug and release APKs from
 `apps/android/android` (package `io.github.liguobao.dshremote`, versionCode 81);
-the release APK embeds the generated Hermes bundle with matching SHA-256. No
-device or emulator was available for start/open verification.
+the release APK embeds the generated Hermes bundle with matching SHA-256. An
+emulator 37.3.10/API 36 x86_64 installation was attempted, but the host lacks
+an enabled Android hypervisor driver; forced TCG software boot left the device
+offline and was stopped. No physical device is connected, so start/open
+verification remains pending.
 
 Limitations:
 

@@ -951,7 +951,10 @@ Verification for Q7:
   matches the generated bundle.
 - Evidence: `docs/quality-evidence/Q7/README.md`
 - Remaining Q7 work: native-module tests or device/emulator smoke, and a fresh
-  CI run of `kotlin-quality` / `android-apk`.
+  CI run of `kotlin-quality` / `android-apk`. Emulator 37.3.10 plus an API 36
+  x86_64 image were installed, but this host has no Android emulator hypervisor
+  driver enabled; forcing TCG left the device offline with no QEMU CPU progress.
+  Enabling WHPX/Hyper-V requires a reboot, and no physical device is connected.
 - Commit: `409dace` (initial Q7 source fixes and toolchain evidence); follow-up
   `4818ec5` adds ktlint/detekt, the Kotlin CI job, formatting and reproducible
   native build configuration.
