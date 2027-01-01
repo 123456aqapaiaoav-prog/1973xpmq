@@ -217,8 +217,8 @@ export const NativeMarkdown = memo(function NativeMarkdown({
   )
   const referencedFiles = useMemo(() => {
     if (suppressReferencedFiles) return EMPTY_REFERENCED_FILES
-    if (referencedFilesOverride !== undefined) return referencedFilesOverride as { path: string; name?: string }[]
-    return extractReferencedFiles(nodes as MarkdownNode[])
+    if (referencedFilesOverride !== undefined) return [...referencedFilesOverride]
+    return extractReferencedFiles([...nodes])
   }, [suppressReferencedFiles, referencedFilesOverride, nodes])
 
   const normalizedQuery = searchHighlight === undefined ? '' : normalizeSearchQuery(searchHighlight.query)

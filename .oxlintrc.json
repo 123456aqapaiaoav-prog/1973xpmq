@@ -105,6 +105,7 @@
         "packages/app-core/src/state/ui-action-guard.ts",
         "packages/app-core/src/state/ui-artifacts.ts",
         "packages/app-core/src/state/workspace-actions.ts",
+        "packages/app-core/src/ui/markdown.tsx",
         "packages/app-core/src/ui/theme.ts",
         "packages/app-core/src/screens/bot/reply-view.tsx",
         "packages/app-core/src/screens/bot/use-bot-conversation-polling.ts",
