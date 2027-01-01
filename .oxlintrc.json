@@ -246,7 +246,8 @@
         "packages/app-core/src/screens/chat-screen.tsx",
         "packages/app-core/src/screens/chat/use-chat-transcript.ts",
         "packages/plugin/src/plugin-route-bridge.ts",
-        "packages/plugin/src/harness-remote-bridge.ts"
+        "packages/plugin/src/harness-remote-bridge.ts",
+        "packages/plugin/src/lan-upload.ts"
       ],
       "rules": {
         "typescript/no-unsafe-type-assertion": "error"

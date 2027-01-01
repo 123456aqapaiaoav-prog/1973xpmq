@@ -12,6 +12,10 @@ import type { HostIdentity } from './identity-store.js'
 import type { WorkspaceUploadHost } from './workspace-upload.js'
 import { RpcError, safeErrorCode } from './safe-error.js'
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
 interface Entry {
   server: Server
   wss: WebSocketServer
@@ -129,7 +133,7 @@ export class LanUploadHost {
     socket.on('message', (raw, binary) => {
       try {
         if (!binary || !this.live() || entry.disposed) throw unavailable()
-        const bytes = raw instanceof Buffer ? raw : Buffer.from(raw as ArrayBuffer)
+        const bytes = Buffer.isBuffer(raw) ? raw : Array.isArray(raw) ? Buffer.concat(raw) : Buffer.from(raw)
         if (!noise.complete) {
           noise.readHandshake(bytes)
           socket.send(noise.writeHandshake(), {binary:true})
@@ -141,15 +145,17 @@ export class LanUploadHost {
         if (!data) return
         if (data.byteLength > BINARY_UPLOAD_CHUNK_BYTES + 8192 || entry.queuedBytes + data.byteLength > 2*1024*1024 || entry.requests >= 8) throw unavailable()
         const message = decodeMessage(data)
-        const payload = message.payload as {method?:unknown;params?:unknown}
-        const params = payload?.params as Record<string,unknown> | undefined
-        if (message.type !== 'rpc.request' || !params || params.sessionId !== entry.sessionId || params.uploadId !== entry.uploadId
-          || !['workspace.upload.open','workspace.upload.chunk.binary','workspace.upload.commit','workspace.upload.abort'].includes(String(payload.method))) throw unavailable()
+        if (message.type !== 'rpc.request' || !isRecord(message.payload)) throw unavailable()
+        const payload = message.payload
+        if (typeof payload.method !== 'string' || !isRecord(payload.params)) throw unavailable()
+        const params = payload.params
+        const method = payload.method
+        if (params.sessionId !== entry.sessionId || params.uploadId !== entry.uploadId
+          || !['workspace.upload.open','workspace.upload.chunk.binary','workspace.upload.commit','workspace.upload.abort'].includes(method)) throw unavailable()
         entry.queuedBytes += data.byteLength; entry.requests++
         touch()
         tail = tail.then(async () => {
           if (!this.live() || entry.disposed) return
-          const method = payload.method as string
           try {
             if (entry.committed || (method === 'workspace.upload.open' ? entry.opened || params.encoding !== 'binary-v1' : !entry.opened)) throw unavailable()
             // Mark before awaiting: disconnect must clean an open whose reply never arrived.
