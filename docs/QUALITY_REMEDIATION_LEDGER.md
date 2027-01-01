@@ -66,7 +66,8 @@ Raw type-aware warnings include test doubles, library boundary types and intenti
 | Q3o | JS/TS plugin client/frame/path type assertions (22 across 10 files) and file gates | completed | `b116e6e`; packages build, plugin bundles rebuilt, full plugin tests 157 files / 1,941 passed / 11 skipped (serial), full Oxlint 0 errors / 188 warnings, full repository contracts and 14 contracts tests |
 | Q3p | JS/TS plugin adapter/route/error type assertions (20 across 8 files) and file gates | completed | `d37e3e6`; packages build, plugin bundle rebuilt, full plugin tests 157 files / 1,941 passed / 11 skipped (serial), full Oxlint 0 errors / 188 warnings, full repository contracts and 14 contracts tests |
 | Q3q | JS/TS plugin pairing/credential/workspace/replay type assertions (12 across 4 files) and file gates | completed | `e7546eb`; builds, plugin bundle verification, targeted tests 7 files / 190 passed, full suite 156/157 files (pre-existing codex-domain timeout), Oxlint and contracts passed |
-| Q3r | JS/TS remaining source unsafe type assertions and type-aware unsafe access | queued | — |
+| Q3r | JS/TS plugin route/upload/rpc-client type assertions (15 across 4 files) and file gates | completed | `6d7b839`; builds, bundle verification, targeted tests 8 files / 106 passed, plugin lifecycle 16 passed, Oxlint/contracts passed; full plugin suite retains pre-existing codex-domain timeout |
+| Q3s | JS/TS remaining source unsafe type assertions and type-aware unsafe access | queued | — |
 | Q4 | JS/TS file/function size and complexity hotspots | queued | — |
 | Q5 | JS/TS resource lifecycle, `no-await-in-loop`, `no-console`, unused variables, hook dependencies | queued | — |
 | Q6 | JS/TS test-suite quality debt (type-aware warnings, dead mocks, test-only patterns) | queued | — |
@@ -581,3 +582,28 @@ Verification for Q3q:
 - `node --test scripts/check-repository-contracts.test.mjs` — 14 passed
 - `git diff --check` — passed
 - Commit: `e7546eb`
+
+### Batch Q3r details
+
+- Cleared 15 `no-unsafe-type-assertion` sites across 4 plugin files:
+  - `plugin-route-client.ts` (5)
+  - `remote-upload-client.ts` (3)
+  - `rpc-router.ts` (4)
+  - `workspace-upload.ts` (3)
+- Replaced error-name/cause fields, route-response statuses, upload envelopes/status/result objects, RPC request payloads, log endpoints, upload scope records, and link error codes with runtime guards or typed construction.
+- Added file-level `no-unsafe-type-assertion` gates for these 4 files and rebuilt both plugin bundles.
+
+Verification for Q3r:
+
+- `pnpm --filter './packages/**' -r build` — passed
+- `node scripts/verify-dsh-plugin.mjs` — passed
+- Targeted tests (workspace upload, route client/bridge/dispatcher, remote upload, rpc-router): 8 files / 106 passed
+- Plugin lifecycle start/stop tests: 16 passed
+- `pnpm exec oxlint --type-aware --quiet packages apps scripts` — 0 errors / 188 existing warnings
+- Full `node scripts/check-repository-contracts.mjs` — passed
+- `node --test scripts/check-repository-contracts.test.mjs` — 14 passed
+- `git diff --check` — passed
+- Full plugin suite: the known pre-existing `codex-domain` timeout remains; Q3r is otherwise verified by the targeted and lifecycle tests above.
+- Runnable evidence: build and plugin bundle verification passed; plugin lifecycle tests load, start and stop the plugin successfully. GUI/desktop opening is not applicable to this plugin boundary; no residual test helper process was observed after cleanup.
+- Retrospective summary: all four files are pure boundary/type-guard changes; behavior preserved by targeted tests. No public API or dependency changes. The remaining risk is the pre-existing full-suite timeout, not Q3r behavior.
+- Commit: `6d7b839`
