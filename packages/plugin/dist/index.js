@@ -92009,6 +92009,9 @@ var REMOTE_STATE_OMIT_KEYS = /* @__PURE__ */ new Set([
 function isPlainRecord3(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
+function isBotRouteBody(value) {
+  return isPlainRecord3(value) && typeof value.endpoint === "string" && (value.payload === void 0 || value.payload === null || isPlainRecord3(value.payload));
+}
 function sanitizeBotRequestBody(body) {
   const payload = isPlainRecord3(body.payload) ? body.payload : void 0;
   if (body.endpoint === "approval-answer") {
@@ -92133,9 +92136,11 @@ var PluginRouteBridge = class _PluginRouteBridge {
     const startedAt = performance.now();
     const signal = AbortSignal.timeout(PLUGIN_ROUTE_TIMEOUT_MS);
     let worktreeRoot;
+    let worktreeBody;
     if (params.route === "plugin/git-worktree/worktree") {
       if (this.worktreeGuard === void 0) throw new RpcError("FEATURE_NOT_SUPPORTED", "Worktree creation is unavailable.");
-      worktreeRoot = await this.worktreeGuard(params.body, signal);
+      worktreeBody = worktreeCallSchema.shape.body.parse(params.body);
+      worktreeRoot = await this.worktreeGuard(worktreeBody, signal);
     }
     const canTryLocalDsBot = params.route === "api/bot" && this.localDsBotCall !== void 0 && Date.now() >= this.dsBotRpcRetryAt;
     let result;
@@ -92143,6 +92148,7 @@ var PluginRouteBridge = class _PluginRouteBridge {
     if (canTryLocalDsBot) {
       try {
         const botBody = dispatchBody;
+        if (!isBotRouteBody(botBody)) throw new RpcError("INVALID_MESSAGE", "The DS-Bot route payload is invalid.");
         const local = await this.localDsBotCall(botBody.endpoint, botBody.payload ?? null, signal);
         if (local.ok) {
           this.dsBotRpcRetryAt = 0;
@@ -92171,9 +92177,14 @@ var PluginRouteBridge = class _PluginRouteBridge {
     }
     if (result === void 0 && (fallbackToHttp || !canTryLocalDsBot)) {
       try {
-        const body = params.route === "plugin/git-worktree/worktree" ? (({ workspaceId: _workspaceId, ...upstream }) => ({ ...upstream, repoPath: worktreeRoot }))(
-          dispatchBody
-        ) : dispatchBody;
+        let body = dispatchBody;
+        if (params.route === "plugin/git-worktree/worktree") {
+          if (worktreeBody === void 0 || worktreeRoot === void 0) {
+            throw new RpcError("INVALID_MESSAGE", "The worktree route payload is invalid.");
+          }
+          const { workspaceId: _workspaceId, ...upstream } = worktreeBody;
+          body = { ...upstream, repoPath: worktreeRoot };
+        }
         result = await this.dispatch(params.route, body, signal);
       } catch (error62) {
         this.logger?.warn("plugin route call failed", {
