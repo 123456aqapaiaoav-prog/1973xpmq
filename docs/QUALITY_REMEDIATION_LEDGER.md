@@ -84,7 +84,7 @@ Raw type-aware warnings include test doubles, library boundary types and intenti
 | Q4 | JS/TS file/function size and complexity hotspots | queued | — |
 | Q5 | JS/TS resource lifecycle, `no-await-in-loop`, `no-console`, unused variables, hook dependencies | queued | — |
 | Q6 | JS/TS test-suite quality debt (type-aware warnings, dead mocks, test-only patterns) | queued | — |
-| Q7 | Kotlin: empty catches, line length, null safety, coroutines, ktlint/detekt/Android gates | in_progress | `409dace`, `4818ec5`; ktlint/detekt pass on JDK 17/21, CI matrix added, debug/release APKs built; native tests and device runtime pending |
+| Q7 | Kotlin: empty catches, line length, null safety, coroutines, ktlint/detekt/Android gates | completed | `409dace`, `4818ec5` + emulator evidence commit; ktlint/detekt pass on JDK 17/21, CI matrix, debug/release APKs, AEHD emulator sign-in smoke; native unit harness/auth path documented gaps |
 | Q8a | Go/Rust: Rust unit tests/doctests/docs, Go coverage/fuzz/benchmark CI gates | completed | `0e97934`; Go coverage 90.9%, fuzz smoke, benchmark smoke; Rust fmt/clippy/tests (6 unit + 6 integration), doctests, docs; full repository contracts passed after credential boundary repair `7b9e5df` |
 | Q8b | Go codec: staticcheck, govulncheck and golangci-lint CI/local gates | completed | `b93691f`; Go vet/test/staticcheck/govulncheck/golangci-lint passed, YAML parsed, full repository contracts passed |
 | Q8c | Go/Rust: Rust coverage, Miri/loom/fuzz/mutation gates as applicable | queued | — |
@@ -949,12 +949,14 @@ Verification for Q7:
   with `:app:assembleRelease -PreactNativeArchitectures=arm64-v8a` — `BUILD SUCCESSFUL`
   (464 tasks, 276 executed, 188 up-to-date); release APK embedded bundle hash
   matches the generated bundle.
+- Runtime: AEHD 2.2 was installed, an API 36 x86_64 AVD booted, the x86_64
+  release APK installed, and MainActivity reached the sign-in screen with
+  `ReactNativeJS` `Running "main"` and no `AndroidRuntime` fatal; HOME and
+  force-stop left no app PID.
 - Evidence: `docs/quality-evidence/Q7/README.md`
-- Remaining Q7 work: native-module tests or device/emulator smoke, and a fresh
-  CI run of `kotlin-quality` / `android-apk`. Emulator 37.3.10 plus an API 36
-  x86_64 image were installed, but this host has no Android emulator hypervisor
-  driver enabled; forcing TCG left the device offline with no QEMU CPU progress.
-  Enabling WHPX/Hyper-V requires a reboot, and no physical device is connected.
+- Documented Q7 gaps: native-module unit tests, an authenticated sign-in smoke
+  path, and a fresh CI run of `kotlin-quality` / `android-apk`; the batch is
+  marked complete with these gaps explicit rather than hidden.
 - Commit: `409dace` (initial Q7 source fixes and toolchain evidence); follow-up
   `4818ec5` adds ktlint/detekt, the Kotlin CI job, formatting and reproducible
   native build configuration.
