@@ -50,17 +50,24 @@ export function encodeOpen(message: OpenMessage): Uint8Array<ArrayBuffer> {
 
 export function decodeOpen(bytes: Uint8Array): OpenMessage {
 	const value = parseJson(bytes);
+	const { method, path, headers, body, websocket } = value;
 	if (
-		typeof value.method !== "string" ||
-		typeof value.path !== "string" ||
-		!value.path.startsWith("/") ||
-		!isHeaderList(value.headers) ||
-		typeof value.body !== "boolean" ||
-		(value.websocket !== undefined && !isStringArray(value.websocket))
+		typeof method !== "string" ||
+		typeof path !== "string" ||
+		!path.startsWith("/") ||
+		!isHeaderList(headers) ||
+		typeof body !== "boolean" ||
+		(websocket !== undefined && !isStringArray(websocket))
 	) {
 		throw new ProtocolError("invalid OPEN payload");
 	}
-	return value as OpenMessage;
+	return {
+		method,
+		path,
+		headers,
+		body,
+		...(websocket === undefined ? {} : { websocket }),
+	};
 }
 
 export function encodeHead(message: HeadMessage): Uint8Array<ArrayBuffer> {
@@ -69,17 +76,24 @@ export function encodeHead(message: HeadMessage): Uint8Array<ArrayBuffer> {
 
 export function decodeHead(bytes: Uint8Array): HeadMessage {
 	const value = parseJson(bytes);
+	const { status, headers, body, protocol } = value;
 	if (
-		!Number.isInteger(value.status) ||
-		(value.status as number) < 100 ||
-		(value.status as number) > 599 ||
-		!isHeaderList(value.headers) ||
-		typeof value.body !== "boolean" ||
-		(value.protocol !== undefined && typeof value.protocol !== "string")
+		typeof status !== "number" ||
+		!Number.isInteger(status) ||
+		status < 100 ||
+		status > 599 ||
+		!isHeaderList(headers) ||
+		typeof body !== "boolean" ||
+		(protocol !== undefined && typeof protocol !== "string")
 	) {
 		throw new ProtocolError("invalid HEAD payload");
 	}
-	return value as HeadMessage;
+	return {
+		status,
+		headers,
+		body,
+		...(protocol === undefined ? {} : { protocol }),
+	};
 }
 
 /** WebSocket END payload, laid out like a WebSocket close frame: `u16 code | UTF-8 reason`. */
@@ -215,7 +229,14 @@ function parseJson(bytes: Uint8Array): Record<string, unknown> {
 	if (typeof value !== "object" || value === null || Array.isArray(value)) {
 		throw new ProtocolError("JSON payload must be an object");
 	}
-	return value as Record<string, unknown>;
+	if (!isRecord(value)) {
+		throw new ProtocolError("JSON payload must be an object");
+	}
+	return value;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function isHeaderList(value: unknown): value is HeaderList {
