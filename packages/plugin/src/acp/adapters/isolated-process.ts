@@ -48,6 +48,35 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+function isAcpModeOption(value: unknown): value is NonNullable<AcpHistoryMetadata['modes']>['availableModes'][number] {
+  return isRecord(value)
+    && typeof value.id === 'string'
+    && typeof value.name === 'string'
+    && (value.description === undefined || typeof value.description === 'string')
+}
+
+function historyModes(value: unknown): AcpHistoryMetadata['modes'] | undefined {
+  if (!isRecord(value) || !Array.isArray(value.availableModes)) return undefined
+  const availableModes = value.availableModes
+  if (!availableModes.every(isAcpModeOption)) return undefined
+  return {
+    ...(typeof value.currentModeId === 'string' ? { currentModeId: value.currentModeId } : {}),
+    availableModes,
+  }
+}
+
+function isAcpAvailableCommand(value: unknown): value is NonNullable<AcpHistoryMetadata['commands']>[number] {
+  if (!isRecord(value) || typeof value.name !== 'string') return false
+  if (value.description !== undefined && typeof value.description !== 'string') return false
+  if (value.input === undefined) return true
+  return isRecord(value.input) && (value.input.hint === undefined || typeof value.input.hint === 'string')
+}
+
+function historyCommands(value: unknown): AcpHistoryMetadata['commands'] | undefined {
+  if (!isRecord(value) || !Array.isArray(value.commands) || !value.commands.every(isAcpAvailableCommand)) return undefined
+  return value.commands
+}
+
 function isOptionValue(value: unknown): value is AcpOptionValue {
   return isRecord(value) && typeof value.value === 'string' && typeof value.name === 'string'
 }
@@ -164,7 +193,7 @@ export class IsolatedAcpClient implements CursorAcpLike {
   }
 
   async call(method: string, params: unknown, timeoutMs?: number): Promise<unknown> {
-    const p = params as Record<string, unknown>
+    const p = isRecord(params) ? params : {}
     if (method === 'session/load' && typeof p.sessionId === 'string') {
       const previous = this.loading.get(p.sessionId)
       if (previous) return previous
@@ -184,14 +213,15 @@ export class IsolatedAcpClient implements CursorAcpLike {
     }
   }
   private async callOnce(method: string, params: unknown, timeoutMs?: number): Promise<unknown> {
-    const p = params as Record<string, unknown>
+    const p = isRecord(params) ? params : {}
     if (method === 'session/list') return this.catalog!.call(method, params, timeoutMs)
     if (method === 'session/new' || method === 'session/load') {
-      const known = typeof p.sessionId === 'string' ? this.clients.get(p.sessionId) : undefined
+      const knownId = typeof p.sessionId === 'string' ? p.sessionId : undefined
+      const known = knownId === undefined ? undefined : this.clients.get(knownId)
       // Loading a live session must not restart or cancel an in-flight turn.
-      if (known) {
-        this.touchSession(p.sessionId as string, known)
-        return { sessionId: p.sessionId }
+      if (known && knownId !== undefined) {
+        this.touchSession(knownId, known)
+        return { sessionId: knownId }
       }
       const closing = typeof p.sessionId === 'string' ? this.closingSessions.get(p.sessionId) : undefined
       if (closing) await closing
@@ -201,17 +231,19 @@ export class IsolatedAcpClient implements CursorAcpLike {
       let replaying = method === 'session/load'
       const replayConfiguration: AcpSessionConfiguration = {}
       const receive = (message: CursorAcpInbound) => {
+        const incomingId = isRecord(message.params) && typeof message.params.sessionId === 'string'
+          ? message.params.sessionId
+          : undefined
         // Initial load replays history, not a live turn. Keep only configuration
         // state and reject callbacks before this wrapper has a committed session.
         if (replaying) {
           if (message.kind === 'request') {
             void client.respondError(message.id, -32600, `${this.label} session is not loaded.`).catch(() => undefined)
-          } else if ((message.params as { sessionId?: string } | undefined)?.sessionId === boundId) {
+          } else if (incomingId === boundId) {
             this.updateConfiguration(boundId!, message, replayConfiguration)
           }
           return
         }
-        const incomingId = (message.params as { sessionId?: string } | undefined)?.sessionId
         if (!boundId) { if (queued.length < 200) queued.push(message); return }
         if (incomingId !== boundId || this.clients.get(boundId) !== client) return
         if (message.method === 'session/update') this.touchSession(boundId, client)
@@ -230,16 +262,17 @@ export class IsolatedAcpClient implements CursorAcpLike {
       })
       try {
         const result = await client.call(method, params, timeoutMs)
-        const id = method === 'session/load' ? p.sessionId : (result as Record<string, unknown>).sessionId
+        const resultRecord = isRecord(result) ? result : {}
+        const id = method === 'session/load' ? p.sessionId : resultRecord.sessionId
         if (typeof id !== 'string' || !/^[A-Za-z0-9_-]{1,240}$/.test(id) || this.clients.has(id) || this.closed
-          || (method === 'session/load' && typeof (result as Record<string, unknown>).sessionId === 'string' && (result as Record<string, unknown>).sessionId !== id)) throw new CursorAcpError('ACP_INVALID_SESSION', `${this.label} returned an invalid session.`)
+          || (method === 'session/load' && typeof resultRecord.sessionId === 'string' && resultRecord.sessionId !== id)) throw new CursorAcpError('ACP_INVALID_SESSION', `${this.label} returned an invalid session.`)
         this.clients.set(id, client)
         this.historyMetadata.delete(id)
         this.configurations.set(id, this.sessionConfiguration(id, result, replayConfiguration))
         boundId = id
         replaying = false
         for (const message of queued) receive(message)
-        return { ...(result as object), sessionId: id }
+        return { ...resultRecord, sessionId: id }
       } catch (error) { await this.dispose(client); throw error }
     }
     const client = this.clients.get(String(p.sessionId))
@@ -286,13 +319,13 @@ export class IsolatedAcpClient implements CursorAcpLike {
       try {
         if (config.models.currentModelId !== p.model) {
           const modelResult = await client.call('session/set_config_option', { sessionId: id, configId: 'model', value: p.model })
-          this.updateConfiguration(id, { kind: 'notification', method: 'session/update', params: { update: { sessionUpdate: 'config_option_update', configOptions: (modelResult as { configOptions?: unknown }).configOptions } } })
+          this.updateConfiguration(id, { kind: 'notification', method: 'session/update', params: { update: { sessionUpdate: 'config_option_update', configOptions: isRecord(modelResult) ? modelResult.configOptions : undefined } } })
           if (this.configurations.get(id)?.models?.currentModelId !== p.model) throw new CursorAcpError('ACP_MODEL_NOT_CONFIRMED', `${this.label} did not confirm the model change.`)
         }
         if (p.reasoningEffort !== undefined) {
           if (!this.configurations.get(id)?.modes?.availableModes?.some(item => item.id === p.reasoningEffort)) throw new CursorAcpError('INVALID_MESSAGE', 'The selected model does not support this thinking level.')
           const thinkingResult = await client.call('session/set_config_option', { sessionId: id, configId: 'thought_level', value: p.reasoningEffort })
-          this.updateConfiguration(id, { kind: 'notification', method: 'session/update', params: { update: { sessionUpdate: 'config_option_update', configOptions: (thinkingResult as { configOptions?: unknown }).configOptions } } })
+          this.updateConfiguration(id, { kind: 'notification', method: 'session/update', params: { update: { sessionUpdate: 'config_option_update', configOptions: isRecord(thinkingResult) ? thinkingResult.configOptions : undefined } } })
           if (this.configurations.get(id)?.modes?.currentModeId !== p.reasoningEffort) throw new CursorAcpError('ACP_MODEL_NOT_CONFIRMED', `${this.label} did not confirm the thinking change.`)
         }
         return { selected: this.models(this.configurations.get(id)).current }
@@ -484,7 +517,8 @@ export class IsolatedAcpClient implements CursorAcpLike {
           return
         }
         if (message.method !== 'session/update'
-          || (message.params as { sessionId?: string } | null)?.sessionId !== sessionId
+          || !isRecord(message.params)
+          || message.params.sessionId !== sessionId
           || overflow) return
         rawCount++
         rawBytes += Buffer.byteLength(JSON.stringify(message))
@@ -498,7 +532,7 @@ export class IsolatedAcpClient implements CursorAcpLike {
       const result = await reader.call('session/load', { sessionId, cwd, mcpServers: [] }, ACP_HISTORY_LOAD_TIMEOUT_MS)
       signal?.throwIfAborted()
       if (this.closed) throw new CursorAcpError('ACP_CLOSED', `${this.label} ACP was closed.`)
-      const loadedId = (result as { sessionId?: unknown } | null)?.sessionId
+      const loadedId = isRecord(result) ? result.sessionId : undefined
       if (loadedId !== undefined && loadedId !== sessionId) throw new CursorAcpError('ACP_INVALID_SESSION', `${this.label} returned an invalid history session.`)
       if (overflow) throw new CursorAcpError('ACP_HISTORY_TOO_LARGE', `${this.label} history exceeds the transfer limit.`)
       const folded = accumulator.finish()
@@ -517,13 +551,13 @@ export class IsolatedAcpClient implements CursorAcpLike {
       ])
       signal?.throwIfAborted()
       if (!this.closed) {
+        const historyModesValue = historyModes(modes)
+        const historyCommandsValue = historyCommands(commands)
         this.historyMetadata.delete(sessionId)
         this.historyMetadata.set(sessionId, {
           ...(models && typeof models === 'object' ? { models } : {}),
-          ...(Array.isArray((modes as AcpHistoryMetadata['modes'])?.availableModes)
-            ? { modes: modes as AcpHistoryMetadata['modes'] } : {}),
-          ...(Array.isArray((commands as { commands?: unknown })?.commands)
-            ? { commands: (commands as { commands: AcpHistoryMetadata['commands'] }).commands } : {}),
+          ...(historyModesValue === undefined ? {} : { modes: historyModesValue }),
+          ...(historyCommandsValue === undefined ? {} : { commands: historyCommandsValue }),
         })
         if (this.historyMetadata.size > 64) {
           const oldest = this.historyMetadata.keys().next().value

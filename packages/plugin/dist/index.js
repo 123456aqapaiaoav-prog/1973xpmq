@@ -122831,6 +122831,28 @@ function isRecord42(value) {
 function isRecord43(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
+function isAcpModeOption(value) {
+  return isRecord43(value) && typeof value.id === "string" && typeof value.name === "string" && (value.description === void 0 || typeof value.description === "string");
+}
+function historyModes(value) {
+  if (!isRecord43(value) || !Array.isArray(value.availableModes)) return void 0;
+  const availableModes = value.availableModes;
+  if (!availableModes.every(isAcpModeOption)) return void 0;
+  return {
+    ...typeof value.currentModeId === "string" ? { currentModeId: value.currentModeId } : {},
+    availableModes
+  };
+}
+function isAcpAvailableCommand(value) {
+  if (!isRecord43(value) || typeof value.name !== "string") return false;
+  if (value.description !== void 0 && typeof value.description !== "string") return false;
+  if (value.input === void 0) return true;
+  return isRecord43(value.input) && (value.input.hint === void 0 || typeof value.input.hint === "string");
+}
+function historyCommands(value) {
+  if (!isRecord43(value) || !Array.isArray(value.commands) || !value.commands.every(isAcpAvailableCommand)) return void 0;
+  return value.commands;
+}
 function isOptionValue(value) {
   return isRecord43(value) && typeof value.value === "string" && typeof value.name === "string";
 }
@@ -122950,7 +122972,7 @@ var IsolatedAcpClient = class {
     return closing;
   }
   async call(method, params, timeoutMs) {
-    const p = params;
+    const p = isRecord43(params) ? params : {};
     if (method === "session/load" && typeof p.sessionId === "string") {
       const previous = this.loading.get(p.sessionId);
       if (previous) return previous;
@@ -122974,13 +122996,14 @@ var IsolatedAcpClient = class {
     }
   }
   async callOnce(method, params, timeoutMs) {
-    const p = params;
+    const p = isRecord43(params) ? params : {};
     if (method === "session/list") return this.catalog.call(method, params, timeoutMs);
     if (method === "session/new" || method === "session/load") {
-      const known = typeof p.sessionId === "string" ? this.clients.get(p.sessionId) : void 0;
-      if (known) {
-        this.touchSession(p.sessionId, known);
-        return { sessionId: p.sessionId };
+      const knownId = typeof p.sessionId === "string" ? p.sessionId : void 0;
+      const known = knownId === void 0 ? void 0 : this.clients.get(knownId);
+      if (known && knownId !== void 0) {
+        this.touchSession(knownId, known);
+        return { sessionId: knownId };
       }
       const closing = typeof p.sessionId === "string" ? this.closingSessions.get(p.sessionId) : void 0;
       if (closing) await closing;
@@ -122990,15 +123013,15 @@ var IsolatedAcpClient = class {
       let replaying = method === "session/load";
       const replayConfiguration = {};
       const receive = (message) => {
+        const incomingId = isRecord43(message.params) && typeof message.params.sessionId === "string" ? message.params.sessionId : void 0;
         if (replaying) {
           if (message.kind === "request") {
             void client2.respondError(message.id, -32600, `${this.label} session is not loaded.`).catch(() => void 0);
-          } else if (message.params?.sessionId === boundId) {
+          } else if (incomingId === boundId) {
             this.updateConfiguration(boundId, message, replayConfiguration);
           }
           return;
         }
-        const incomingId = message.params?.sessionId;
         if (!boundId) {
           if (queued.length < 200) queued.push(message);
           return;
@@ -123023,15 +123046,16 @@ var IsolatedAcpClient = class {
       });
       try {
         const result = await client2.call(method, params, timeoutMs);
-        const id8 = method === "session/load" ? p.sessionId : result.sessionId;
-        if (typeof id8 !== "string" || !/^[A-Za-z0-9_-]{1,240}$/.test(id8) || this.clients.has(id8) || this.closed || method === "session/load" && typeof result.sessionId === "string" && result.sessionId !== id8) throw new CursorAcpError("ACP_INVALID_SESSION", `${this.label} returned an invalid session.`);
+        const resultRecord = isRecord43(result) ? result : {};
+        const id8 = method === "session/load" ? p.sessionId : resultRecord.sessionId;
+        if (typeof id8 !== "string" || !/^[A-Za-z0-9_-]{1,240}$/.test(id8) || this.clients.has(id8) || this.closed || method === "session/load" && typeof resultRecord.sessionId === "string" && resultRecord.sessionId !== id8) throw new CursorAcpError("ACP_INVALID_SESSION", `${this.label} returned an invalid session.`);
         this.clients.set(id8, client2);
         this.historyMetadata.delete(id8);
         this.configurations.set(id8, this.sessionConfiguration(id8, result, replayConfiguration));
         boundId = id8;
         replaying = false;
         for (const message of queued) receive(message);
-        return { ...result, sessionId: id8 };
+        return { ...resultRecord, sessionId: id8 };
       } catch (error62) {
         await this.dispose(client2);
         throw error62;
@@ -123083,13 +123107,13 @@ var IsolatedAcpClient = class {
       try {
         if (config2.models.currentModelId !== p.model) {
           const modelResult = await client.call("session/set_config_option", { sessionId: id7, configId: "model", value: p.model });
-          this.updateConfiguration(id7, { kind: "notification", method: "session/update", params: { update: { sessionUpdate: "config_option_update", configOptions: modelResult.configOptions } } });
+          this.updateConfiguration(id7, { kind: "notification", method: "session/update", params: { update: { sessionUpdate: "config_option_update", configOptions: isRecord43(modelResult) ? modelResult.configOptions : void 0 } } });
           if (this.configurations.get(id7)?.models?.currentModelId !== p.model) throw new CursorAcpError("ACP_MODEL_NOT_CONFIRMED", `${this.label} did not confirm the model change.`);
         }
         if (p.reasoningEffort !== void 0) {
           if (!this.configurations.get(id7)?.modes?.availableModes?.some((item) => item.id === p.reasoningEffort)) throw new CursorAcpError("INVALID_MESSAGE", "The selected model does not support this thinking level.");
           const thinkingResult = await client.call("session/set_config_option", { sessionId: id7, configId: "thought_level", value: p.reasoningEffort });
-          this.updateConfiguration(id7, { kind: "notification", method: "session/update", params: { update: { sessionUpdate: "config_option_update", configOptions: thinkingResult.configOptions } } });
+          this.updateConfiguration(id7, { kind: "notification", method: "session/update", params: { update: { sessionUpdate: "config_option_update", configOptions: isRecord43(thinkingResult) ? thinkingResult.configOptions : void 0 } } });
           if (this.configurations.get(id7)?.modes?.currentModeId !== p.reasoningEffort) throw new CursorAcpError("ACP_MODEL_NOT_CONFIRMED", `${this.label} did not confirm the thinking change.`);
         }
         return { selected: this.models(this.configurations.get(id7)).current };
@@ -123291,7 +123315,7 @@ var IsolatedAcpClient = class {
           void reader.respondError(message.id, -32601, "History reader does not support requests.").catch(() => void 0);
           return;
         }
-        if (message.method !== "session/update" || message.params?.sessionId !== sessionId || overflow) return;
+        if (message.method !== "session/update" || !isRecord43(message.params) || message.params.sessionId !== sessionId || overflow) return;
         rawCount++;
         rawBytes += Buffer8.byteLength(JSON.stringify(message));
         if (rawBytes > ACP_HISTORY_MAX_RAW_BYTES || rawCount > ACP_HISTORY_MAX_RAW_UPDATES || !accumulator.push(message)) {
@@ -123304,7 +123328,7 @@ var IsolatedAcpClient = class {
       const result = await reader.call("session/load", { sessionId, cwd: cwd2, mcpServers: [] }, ACP_HISTORY_LOAD_TIMEOUT_MS);
       signal?.throwIfAborted();
       if (this.closed) throw new CursorAcpError("ACP_CLOSED", `${this.label} ACP was closed.`);
-      const loadedId = result?.sessionId;
+      const loadedId = isRecord43(result) ? result.sessionId : void 0;
       if (loadedId !== void 0 && loadedId !== sessionId) throw new CursorAcpError("ACP_INVALID_SESSION", `${this.label} returned an invalid history session.`);
       if (overflow) throw new CursorAcpError("ACP_HISTORY_TOO_LARGE", `${this.label} history exceeds the transfer limit.`);
       const folded = accumulator.finish();
@@ -123323,11 +123347,13 @@ var IsolatedAcpClient = class {
       ]);
       signal?.throwIfAborted();
       if (!this.closed) {
+        const historyModesValue = historyModes(modes);
+        const historyCommandsValue = historyCommands(commands);
         this.historyMetadata.delete(sessionId);
         this.historyMetadata.set(sessionId, {
           ...models && typeof models === "object" ? { models } : {},
-          ...Array.isArray(modes?.availableModes) ? { modes } : {},
-          ...Array.isArray(commands?.commands) ? { commands: commands.commands } : {}
+          ...historyModesValue === void 0 ? {} : { modes: historyModesValue },
+          ...historyCommandsValue === void 0 ? {} : { commands: historyCommandsValue }
         });
         if (this.historyMetadata.size > 64) {
           const oldest = this.historyMetadata.keys().next().value;
@@ -125552,20 +125578,20 @@ function sanitizeResumeParams(params, sessionId) {
 function isRecord48(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
-function isAcpModeOption(value) {
+function isAcpModeOption2(value) {
   return isRecord48(value) && typeof value.id === "string" && typeof value.name === "string" && (value.description === void 0 || typeof value.description === "string");
 }
 function isAcpSessionModes(value) {
-  return isRecord48(value) && (value.currentModeId === void 0 || typeof value.currentModeId === "string") && Array.isArray(value.availableModes) && value.availableModes.every(isAcpModeOption);
+  return isRecord48(value) && (value.currentModeId === void 0 || typeof value.currentModeId === "string") && Array.isArray(value.availableModes) && value.availableModes.every(isAcpModeOption2);
 }
-function isAcpAvailableCommand(value) {
+function isAcpAvailableCommand2(value) {
   if (!isRecord48(value) || typeof value.name !== "string") return false;
   if (value.description !== void 0 && typeof value.description !== "string") return false;
   if (value.input === void 0) return true;
   return isRecord48(value.input) && (value.input.hint === void 0 || typeof value.input.hint === "string");
 }
 function isAcpAvailableCommands(value) {
-  return Array.isArray(value) && value.every(isAcpAvailableCommand);
+  return Array.isArray(value) && value.every(isAcpAvailableCommand2);
 }
 
 // packages/plugin/src/acp/adapters/hermes-process.ts
