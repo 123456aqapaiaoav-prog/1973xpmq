@@ -71,23 +71,32 @@ export interface InboxQueuedItem {
  */
 const OWN_QUEUE_KINDS = new Set(['user', 'schedule', 'user-question-reply'])
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function isAskUserQuestionItem(value: unknown): value is AskUserQuestionItem {
+  return isRecord(value)
+    && typeof value.id === 'string'
+    && typeof value.question === 'string'
+    && (value.options === undefined || Array.isArray(value.options))
+}
+
 export function inboxQueuedItems(inbox: unknown): InboxQueuedItem[] {
-  const record = typeof inbox === 'object' && inbox !== null ? inbox as Record<string, unknown> : {}
-  const rows = Array.isArray(record['next-turn']) ? record['next-turn'] : []
+  const inboxRecord = isRecord(inbox) ? inbox : {}
+  const rows: unknown[] = Array.isArray(inboxRecord['next-turn']) ? inboxRecord['next-turn'] : []
   const items: InboxQueuedItem[] = []
   for (const row of rows) {
-    if (typeof row !== 'object' || row === null) { items.push({ preview: '' }); continue }
-    const source = (row as Record<string, unknown>).source
-    const sourceKind = typeof source === 'object' && source !== null ? (source as Record<string, unknown>).kind : undefined
-    if (typeof sourceKind === 'string' && !OWN_QUEUE_KINDS.has(sourceKind)) continue
-    const rpcId = typeof source === 'object' && source !== null ? (source as Record<string, unknown>).rpcId : undefined
-    const id = (row as Record<string, unknown>).id
-    const content = (row as Record<string, unknown>).content
+    if (!isRecord(row)) { items.push({ preview: '' }); continue }
+    const source = row.source
+    const sourceRecord = isRecord(source) ? source : undefined
+    if (typeof sourceRecord?.kind === 'string' && !OWN_QUEUE_KINDS.has(sourceRecord.kind)) continue
+    const rpcId = sourceRecord?.rpcId
+    const id = row.id
+    const content = row.content
     const preview = Array.isArray(content)
-      ? content.flatMap(block => typeof block === 'object' && block !== null
-        && (block as Record<string, unknown>).type === 'text'
-        && typeof (block as Record<string, unknown>).text === 'string'
-        ? [(block as Record<string, unknown>).text as string] : []).join(' ')
+      ? content.flatMap(block => isRecord(block) && block.type === 'text' && typeof block.text === 'string'
+        ? [block.text] : []).join(' ')
       : ''
     items.push({
       ...(typeof id === 'string' && id.length > 0 ? { id } : {}),
@@ -109,16 +118,17 @@ export function inboxRpcIds(inbox: unknown): Set<string> {
 
 /** Return an updated `inbox` projection with the specified `next-turn` queue item removed. */
 export function removeInboxQueueItem(inbox: unknown, itemId: string, rpcId?: string): unknown {
-  if (typeof inbox !== 'object' || inbox === null || Array.isArray(inbox)) return inbox
-  const record = inbox as Record<string, unknown>
+  if (!isRecord(inbox)) return inbox
+  const record = inbox
   if (!Array.isArray(record['next-turn'])) return inbox
-  const filtered = record['next-turn'].filter(row => {
-    if (typeof row !== 'object' || row === null) return true
-    const entry = row as Record<string, unknown>
+  const rows: unknown[] = record['next-turn']
+  const filtered = rows.filter(row => {
+    if (!isRecord(row)) return true
+    const entry = row
     if (typeof entry.id === 'string' && entry.id === itemId) return false
     if (rpcId !== undefined) {
       const source = entry.source
-      if (typeof source === 'object' && source !== null && (source as Record<string, unknown>).rpcId === rpcId) {
+      if (isRecord(source) && source.rpcId === rpcId) {
         return false
       }
     }
@@ -333,40 +343,41 @@ export function reconcileUserQuestionsProjection(
   userQuestions: unknown,
   inbox?: unknown,
 ): ChatItem[] {
-  if (typeof userQuestions !== 'object' || userQuestions === null || Array.isArray(userQuestions)) return items
-  const view = userQuestions as Record<string, unknown>
+  if (!isRecord(userQuestions)) return items
+  const view = userQuestions
   if (!Array.isArray(view.active) || !Array.isArray(view.settled)) return items
   const queuedReplyCallIds = new Set<string>()
-  if (typeof inbox === 'object' && inbox !== null && !Array.isArray(inbox)) {
-    const inboxRecord = inbox as Record<string, unknown>
-    for (const row of [
+  if (isRecord(inbox)) {
+    const inboxRecord = inbox
+    const queueRows: unknown[] = [
       ...(Array.isArray(inboxRecord['next-step']) ? inboxRecord['next-step'] : []),
       ...(Array.isArray(inboxRecord['next-turn']) ? inboxRecord['next-turn'] : []),
-    ]) {
-      if (typeof row !== 'object' || row === null || Array.isArray(row)) continue
-      const source = (row as Record<string, unknown>).source
-      if (typeof source !== 'object' || source === null || Array.isArray(source)) continue
-      const sourceRecord = source as Record<string, unknown>
-      if (sourceRecord.kind === 'user-question-reply' && typeof sourceRecord.callId === 'string') {
-        queuedReplyCallIds.add(sourceRecord.callId)
+    ]
+    for (const row of queueRows) {
+      if (!isRecord(row)) continue
+      const source = row.source
+      if (!isRecord(source)) continue
+      if (source.kind === 'user-question-reply' && typeof source.callId === 'string') {
+        queuedReplyCallIds.add(source.callId)
       }
     }
   }
   const settledCallIds = new Set<string>()
   for (const row of view.settled) {
-    if (typeof row === 'object' && row !== null && typeof (row as Record<string, unknown>).callId === 'string') {
-      settledCallIds.add((row as Record<string, unknown>).callId as string)
-    }
+    if (isRecord(row) && typeof row.callId === 'string') settledCallIds.add(row.callId)
   }
-  const activeRows = view.active.flatMap(row => {
-    if (typeof row !== 'object' || row === null || Array.isArray(row)) return []
-    const item = row as Record<string, unknown>
-    if (typeof item.callId !== 'string' || !Array.isArray(item.questions) || item.questions.length === 0
-      || (item.state !== 'open' && item.state !== 'continued')) return []
+  const activeRows: Array<{ callId: string; questions: AskUserQuestionItem[]; state: 'open' | 'continued' }> = view.active.flatMap(row => {
+    if (!isRecord(row)) return []
+    const item = row
+    if (typeof item.callId !== 'string' || !Array.isArray(item.questions)) return []
+    const state = item.state === 'open' ? 'open' : item.state === 'continued' ? 'continued' : undefined
+    if (state === undefined) return []
+    const questions = item.questions.filter(isAskUserQuestionItem)
+    if (questions.length === 0) return []
     return [{
       callId: item.callId,
-      questions: item.questions as import('../types').AskUserQuestionItem[],
-      state: item.state as 'open' | 'continued',
+      questions,
+      state,
     }]
   })
   const activeByCallId = new Map(activeRows.map(row => [row.callId, row]))
@@ -777,10 +788,10 @@ function sameUnknownValue(
   if (a instanceof Date || b instanceof Date) {
     return a instanceof Date && b instanceof Date && Object.is(a.getTime(), b.getTime())
   }
-  if (!isPlainObject(a) || !isPlainObject(b)) return false
+  if (!isPlainObject(a) || !isPlainObject(b) || !isRecord(a) || !isRecord(b)) return false
 
-  const left = a as Record<string, unknown>
-  const right = b as Record<string, unknown>
+  const left = a
+  const right = b
   const nextSeenA = seenA ?? new Set<object>()
   const nextSeenB = seenB ?? new Set<object>()
   nextSeenA.add(a)
@@ -884,7 +895,7 @@ export function isSameChatItem(a: ChatItem, b: ChatItem): boolean {
  * when every position is structurally identical.
  */
 export function reuseUnchangedChatItems(
-  previous: readonly ChatItem[] | undefined,
+  previous: ChatItem[] | undefined,
   next: ChatItem[],
 ): ChatItem[] {
   if (previous === undefined || previous.length === 0) return next
@@ -901,5 +912,5 @@ export function reuseUnchangedChatItems(
       allSame = false
     }
   }
-  return allSame ? (previous as ChatItem[]) : reused
+  return allSame ? previous : reused
 }
