@@ -274,7 +274,9 @@
         "packages/plugin/src/codex/rpc-handlers.ts",
         "packages/plugin/src/server-connection.ts",
         "packages/plugin/src/acp/adapters/antigravity-process.ts",
-        "packages/plugin/src/client/workspaces.ts"
+        "packages/plugin/src/client/workspaces.ts",
+        "packages/app-core/src/state/event-reducer.ts",
+        "packages/app-core/src/state/session-actions.ts"
       ],
       "rules": {
         "typescript/no-unsafe-type-assertion": "error"

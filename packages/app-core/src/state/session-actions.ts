@@ -50,6 +50,10 @@ import type { SessionAccess } from './session-runtime'
 import { applyFeedback, latestHistoryLifecycle, record } from './session-state'
 import type { AppState, HandoffSessionResult } from './store-state'
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
 export const ACP_PAGE_SIZE = 60
 const BUILT_IN_ACP_HISTORY_BACKENDS = new Set<string>(ACP_BUILT_IN_BACKENDS.filter(backend => backend !== 'cursor'))
 const AUTO_HISTORY_PAGES = 3
@@ -185,9 +189,7 @@ export function createSessionActions({ get, set, runtime }: SessionAccess): Pick
     if (defaultPermission === 'workspace-write') return session
     try {
       const confirmed = await client.selectPermission(cursorNativeId(session), acpBackend, defaultPermission)
-      const confirmedRecord = typeof confirmed === 'object' && confirmed !== null
-        ? confirmed as Record<string, unknown>
-        : undefined
+      const confirmedRecord = record(confirmed)
       const effective = typeof confirmedRecord?.preset === 'string'
         ? confirmedRecord.preset
         : defaultPermission
@@ -987,9 +989,7 @@ export function createSessionActions({ get, set, runtime }: SessionAccess): Pick
                   await openCodexSubscription(true)
                 } catch (error) {
                   if (!canRecover()) return
-                  const code = typeof (error as { code?: unknown })?.code === 'string'
-                    ? (error as { code: string }).code
-                    : undefined
+                  const code = isRecord(error) && typeof error.code === 'string' ? error.code : undefined
                   if (code !== undefined && nonRetryableRecoveryCodes.has(code)) return
                   if (attempt + 1 < recoveryDelaysMs.length) scheduleCodexRecovery(attempt + 1)
                 }
@@ -2212,7 +2212,7 @@ export function createSessionActions({ get, set, runtime }: SessionAccess): Pick
           const client = acpClientForBackend(runtime.connection, session.backend)
           const confirmed = await client.selectPermission(cursorNativeId(session), session.backend, preset)
           if (!isCurrent()) { releaseIfLatest(); return false }
-          const confirmedRecord = typeof confirmed === 'object' && confirmed !== null ? confirmed as Record<string, unknown> : undefined
+          const confirmedRecord = record(confirmed)
           const effective = typeof confirmedRecord?.preset === 'string' ? confirmedRecord.preset : preset
           const permissions = acpPermissionsValue(effective)
           set(state => {
@@ -2399,9 +2399,7 @@ export function createSessionActions({ get, set, runtime }: SessionAccess): Pick
           const update = (item: RemoteSession): RemoteSession => {
             if (item.sessionId !== session.sessionId) return item
             const existingRaw = item.projections?.values?.agentTeam
-            const existingTeam = typeof existingRaw === 'object' && existingRaw !== null && !Array.isArray(existingRaw)
-              ? existingRaw as Record<string, unknown>
-              : {}
+            const existingTeam = record(existingRaw)
             const nextTeam = {
               ...existingTeam,
               ...(Array.isArray(existingTeam.tasks) ? {} : { tasks: [] }),

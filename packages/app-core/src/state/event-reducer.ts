@@ -18,25 +18,33 @@ export function foldHistory(events: HistoryEntry[], sessionId: string, captureCo
   return items
 }
 
+function isNativeSessionEvent(value: unknown): value is NativeSessionEvent {
+  return isRecord(value) && typeof value.type === 'string'
+}
+
+function record(value: unknown): Record<string, unknown> {
+  return isRecord(value) ? value : {}
+}
+
 /** Apply one live mux frame to the current chat items. */
 export function applyMuxFrame(current: ChatItem[], frame: MuxStreamFrame, captureContext = false): ChatItem[] {
   const payload = frame.payload
-  if (payload.type === 'session/event' && isRecord(payload.event)) {
+  if (payload.type === 'session/event' && isNativeSessionEvent(payload.event)) {
     const sessionId = stringValue(payload.sessionId)
     if (sessionId === undefined) return current
-    return applyNativeEvent(current, payload.event as NativeSessionEvent, sessionId, historyView(payload.view), captureContext)
+    return applyNativeEvent(current, payload.event, sessionId, historyView(payload.view), captureContext)
   }
   if (payload.type === 'approval/requested') {
-    return addApproval(current, payload as unknown as UnknownRecord, frame.rpcId)
+    return addApproval(current, record(payload), frame.rpcId)
   }
   if (payload.type === 'approval/resolved') {
-    return resolveApproval(current, payload as unknown as UnknownRecord)
+    return resolveApproval(current, record(payload))
   }
   if (payload.type === 'question/requested') {
-    return addQuestion(current, payload as unknown as UnknownRecord, frame.rpcId)
+    return addQuestion(current, record(payload), frame.rpcId)
   }
   if (payload.type === 'question/resolved') {
-    return resolveQuestion(current, payload as unknown as UnknownRecord)
+    return resolveQuestion(current, record(payload))
   }
   return current
 }
@@ -482,7 +490,7 @@ function applyToolCall(
     : toolResultDetail(view, data)
   const images = state === 'finished' ? messageImages(data, sessionId) : []
   const failed = state === 'finished' && toolResultFailed(data)
-  const uiMeta = state === 'finished' && !failed && ['ui_render', 'ui_patch', 'ui_render_widget', 'ui_compose'].includes(stringValue(data.name) ?? stringValue(data.toolName) ?? (current.find(item => item.id === id && item.kind === 'tool') as ToolActivity | undefined)?.toolKey ?? '')
+  const uiMeta = state === 'finished' && !failed && ['ui_render', 'ui_patch', 'ui_render_widget', 'ui_compose'].includes(stringValue(data.name) ?? stringValue(data.toolName) ?? (current.find((item): item is ToolActivity => item.id === id && item.kind === 'tool')?.toolKey ?? ''))
     ? data.meta : undefined
   const toolKey = stringValue(data.toolName) ?? stringValue(data.name)
   const next: ToolActivity = {
