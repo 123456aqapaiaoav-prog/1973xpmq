@@ -245,6 +245,7 @@
         "packages/app-core/src/screens/message-actions.tsx",
         "packages/app-core/src/screens/chat-screen.tsx",
         "packages/app-core/src/screens/chat/use-chat-transcript.ts",
+        "packages/app-core/src/services/compaction-store.ts",
         "packages/plugin/src/plugin-route-bridge.ts",
         "packages/plugin/src/harness-remote-bridge.ts",
         "packages/plugin/src/lan-upload.ts",

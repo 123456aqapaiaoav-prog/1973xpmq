@@ -80,7 +80,7 @@ Raw type-aware warnings include test doubles, library boundary types and intenti
 | Q3ac | JS/TS plugin Antigravity transcript-watcher records (2 in 1 file) and file gate | completed | `d6840c5`; builds, bundle verification, targeted tests 3 files / 36 passed, lifecycle 16 passed, Oxlint/contracts passed |
 | Q3ad | JS/TS plugin ACP method-policy schema/parse type assertions (4 in 1 file) and file gate | completed | `d3172ad`; builds, bundle verification, targeted tests 3 files / 11 passed / 1 skipped, lifecycle 16 passed, Oxlint/contracts passed |
 | Q3ae | JS/TS plugin remote RPC loader/registry type assertions (4 in 1 file) and file gate | completed | `06bdad4`; builds, bundle verification, targeted tests 2 files / 6 passed, lifecycle 16 passed, Oxlint/contracts passed |
-| Q3af | JS/TS remaining source unsafe type assertions and type-aware unsafe access | in_progress | 42 assertions fixed (8 scripts, 12 app-core, 22 plugin); 430 package/app assertions remain |
+| Q3af | JS/TS remaining source unsafe type assertions and type-aware unsafe access | in_progress | 46 assertions fixed (8 scripts, 16 app-core, 22 plugin); 426 package/app assertions remain |
 | Q4 | JS/TS file/function size and complexity hotspots | queued | — |
 | Q5 | JS/TS resource lifecycle, `no-await-in-loop`, `no-console`, unused variables, hook dependencies | queued | — |
 | Q6 | JS/TS test-suite quality debt (type-aware warnings, dead mocks, test-only patterns) | queued | — |
@@ -1082,3 +1082,21 @@ Verification for Q7:
 - Remaining source assertion count: 430.
 - Blockers: none.
 - Commit: `23b5fb0`.
+
+#### Q3af compaction-store sub-batch
+
+- Cleared 4 assertions in `packages/app-core/src/services/compaction-store.ts` by
+  validating persisted compaction states before constructing typed scopes.
+- Added the file-level gate.
+- Verification: app-core `check` passed; full app-core suite passed (138 files /
+  1,228 tests); full Oxlint 0 errors / 188 warnings; Android/iOS checks and
+  repository contracts passed.
+- Runnable gate: x86_64 release APK rebuilt and installed on the AEHD emulator;
+  `am start` returned `Status: ok` / `LaunchState: COLD`; after dismissing the
+  optional update dialog the sign-in screen rendered; force-stop left no PID and
+  no `AndroidRuntime` fatal.
+- Environment note: the pnpm virtual store was moved behind a short-path junction
+  outside the repository to keep CMake prefab commands below Windows MAX_PATH;
+  this is an ignored local-environment workaround, not a repository change.
+- Remaining source assertion count: 426.
+- Blockers: none.

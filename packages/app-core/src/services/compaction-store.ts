@@ -20,8 +20,28 @@ interface CompactionRecord {
 
 type Scopes = Record<string, Record<string, CompactionRecord>>
 
+const COMPACTION_STATES: readonly CompactionState[] = [
+  'accepted', 'running', 'cancelling', 'succeeded', 'failed', 'cancelled', 'interrupted', 'unconfirmed',
+]
 const MAX_RECORDS = 32
 const MAX_RECORDS_PER_SCOPE = 8
+
+function isCompactionState(value: unknown): value is CompactionState {
+  return typeof value === 'string' && COMPACTION_STATES.some(state => state === value)
+}
+
+function toScopes(loaded: Record<string, Record<string, StoredCompactionRecord>>): Scopes {
+  const scopes: Scopes = {}
+  for (const [scope, records] of Object.entries(loaded)) {
+    const valid: Record<string, CompactionRecord> = {}
+    for (const [sessionId, record] of Object.entries(records)) {
+      if (!isCompactionState(record.state)) continue
+      valid[sessionId] = { ...record, state: record.state }
+    }
+    if (Object.keys(valid).length > 0) scopes[scope] = valid
+  }
+  return scopes
+}
 
 let writeQueue: Promise<void> = Promise.resolve()
 
@@ -37,9 +57,9 @@ async function persistence() {
 function serialize<T>(work: (scopes: Scopes) => T): Promise<T> {
   const run = writeQueue.then(async () => {
     const { loadCompactionRecords, saveCompactionRecords } = await persistence()
-    const scopes = await loadCompactionRecords() as unknown as Scopes
+    const scopes = toScopes(await loadCompactionRecords())
     const result = work(scopes)
-    await saveCompactionRecords(scopes as unknown as Record<string, Record<string, StoredCompactionRecord>>)
+    await saveCompactionRecords(scopes)
     return result
   })
   writeQueue = run.then(() => undefined, () => undefined)
@@ -67,12 +87,12 @@ function prune(scopes: Scopes): void {
 export const compactionStore = {
   async load(scope: string, sessionId: string): Promise<CompactionRecord | undefined> {
     const { loadCompactionRecords } = await persistence()
-    const scopes = await loadCompactionRecords() as unknown as Scopes
+    const scopes = toScopes(await loadCompactionRecords())
     return scopes[scope]?.[sessionId]
   },
   async list(scope: string): Promise<CompactionRecord[]> {
     const { loadCompactionRecords } = await persistence()
-    const scopes = await loadCompactionRecords() as unknown as Scopes
+    const scopes = toScopes(await loadCompactionRecords())
     return Object.values(scopes[scope] ?? {})
   },
   async save(scope: string, record: CompactionRecord): Promise<void> {
