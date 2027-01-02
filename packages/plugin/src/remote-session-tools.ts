@@ -86,7 +86,11 @@ const rowSchema = z.object({
 })
 type SessionRow = z.infer<typeof rowSchema>
 const workspaceRow = z.object({ workspaceId: id, path: z.string(), title: z.string(), sessionIds: z.array(id).max(MAX_SESSIONS_PER_WORKSPACE) })
-const record = (value: unknown): Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}
+const record = (value: unknown): Record<string, unknown> => isRecord(value) ? value : {}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
 const fail = (code: string, explicit = false): never => { throw new RemoteSessionToolError(code, explicit) }
 
 /** Fixed native operations over the existing carrier. No alternate Harness wire API. */
@@ -247,17 +251,20 @@ export class RemoteSessionTools {
             knownRejected = result.status === 404
             fail(result.status === 404 ? 'WORKTREE_PLUGIN_UNAVAILABLE' : 'WORKTREE_CREATE_FAILED')
           }
-          if (typeof json?.path !== 'string' || typeof json?.created !== 'boolean') {
-            fail('WORKTREE_CREATE_FAILED')
+          const pathValue = isRecord(json) ? json.path : undefined
+          const createdValue = isRecord(json) ? json.created : undefined
+          if (typeof pathValue !== 'string' || typeof createdValue !== 'boolean') {
+            throw new RemoteSessionToolError('WORKTREE_CREATE_FAILED')
           }
-          const path = json!.path as string
+          const path = pathValue
+          const created = createdValue
           receipt.path = path
-          receipt.created = json!.created as boolean
+          receipt.created = created
           const registered = record(await gateway.invoke({ namespace: 'workspace', method: 'create',
             args: { request: { path } }, signal: active }))
           const row = record(registered.workspace)
           if (typeof row.workspaceId !== 'string' || row.workspaceId.length === 0) fail('WORKTREE_REGISTER_FAILED')
-          return { workspaceId: row.workspaceId, path, created: json!.created as boolean }
+          return { workspaceId: row.workspaceId, path, created }
         })).then(created => Object.assign(receipt, created, { status: 'accepted' as const }), error => {
           if (!sent) {
             if (this.ledger.get(args.operationId) === entry) this.ledger.delete(args.operationId)
@@ -406,7 +413,14 @@ export class RemoteSessionTools {
             await this.requireWorkspace(gateway, args, active)
             if (args.preset !== undefined) await this.requirePresetAvailable(gateway, args.preset, active)
           } else {
-            const row = await this.requireSession(gateway, args as SessionTarget, active)
+            const sessionId = args.sessionId
+            if (typeof sessionId !== 'string') throw new RemoteSessionToolError('INVALID_SESSION_TARGET')
+            const row = await this.requireSession(gateway, {
+              hostId: args.hostId,
+              backend: args.backend,
+              workspaceId: args.workspaceId,
+              sessionId,
+            }, active)
             if (operation === 'remote_select_preset') {
               if (!row.blank) fail('PRESET_LOCKED: Preset can only be selected before the session starts its first turn.', true)
               await this.requirePresetAvailable(gateway, args.preset!, active)
@@ -636,8 +650,9 @@ async function first(gateway: RemoteTypertGateway, endpoint: string, args: Recor
   }
 }
 function historyRecords(page: Record<string, unknown>): Record<string, unknown>[] {
-  if (!Array.isArray(page.records) || typeof page.hasMore !== 'boolean') fail('INVALID_HISTORY_PAGE')
-  return (page.records as unknown[]).map(value => {
+  const records = page.records
+  if (!Array.isArray(records) || typeof page.hasMore !== 'boolean') throw new RemoteSessionToolError('INVALID_HISTORY_PAGE')
+  return records.map(value => {
     const row = record(value), event = record(row.event)
     if (!['event', 'chunks'].includes(String(row.type)) || !Number.isSafeInteger(event.seq)
       || Number(event.seq) < 0 || typeof event.type !== 'string') fail('INVALID_HISTORY_RECORD')
@@ -716,7 +731,10 @@ class ObservedState {
     if (event.type === 'tool/result' && typeof callId === 'string') this.questions.delete(callId)
   }
   private projection(key: string, value: unknown) {
-    if (key === 'inbox') this.queued = Array.isArray(record(value)['next-turn']) && (record(value)['next-turn'] as unknown[]).length > 0
+    if (key === 'inbox') {
+      const nextTurn = record(value)['next-turn']
+      this.queued = Array.isArray(nextTurn) && nextTurn.length > 0
+    }
     this.update()
   }
   private update() {
