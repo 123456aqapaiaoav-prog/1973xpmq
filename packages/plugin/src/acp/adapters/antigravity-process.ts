@@ -24,6 +24,18 @@ const ACP_START_TIMEOUT_MS = 20_000
 const MAX_ACP_LINE_BYTES = 288 * 1024 * 1024
 const MAX_STDERR_CAPTURE_BYTES = 4 * 1024
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function record(value: unknown): Record<string, unknown> {
+  return isRecord(value) ? value : {}
+}
+
+function stringValue(value: unknown): string | undefined {
+  return typeof value === 'string' ? value : undefined
+}
+
 export type SpawnAntigravityAcp = (binary: string, args: string[], cwd?: string, signal?: AbortSignal) => ChildProcessWithoutNullStreams | Promise<ChildProcessWithoutNullStreams>
 
 export class AntigravityAcpError extends Error {
@@ -222,7 +234,7 @@ export class AntigravityAcpClient implements CursorAcpLike {
 
     if (method === 'session/new') {
       if (this.currentPromptPending) throw new AntigravityAcpError('PROMPT_IN_PROGRESS', 'A prompt is in progress.')
-      const cwd = typeof (params as Record<string, unknown>)?.cwd === 'string' ? (params as Record<string, unknown>).cwd as string : this.cwd
+      const cwd = stringValue(record(params).cwd) ?? this.cwd
       if (!this.initialConversationClaimed && this.activeConversationId !== undefined && cwd === this.cwd) {
         this.initialConversationClaimed = true
         this.warmNextSession(cwd)
@@ -244,30 +256,34 @@ export class AntigravityAcpClient implements CursorAcpLike {
     }
 
     if (method === 'dsh/sessionModels') {
-      const sessionId = String((params as Record<string, unknown>).sessionId)
+      const sessionId = String(record(params).sessionId)
       const catalog = await this.readModels()
       return { current: this.selections.get(sessionId) ?? { provider: 'antigravity', model: 'host-settings' },
         routable: true, groups: catalog.groups, failures: [] }
     }
     if (method === 'dsh/selectModel') {
-      const p = params as { sessionId: string; model: string; reasoningEffort?: string; cwd?: string }
-      if (this.selecting.has(p.sessionId)) throw new AntigravityAcpError('PROMPT_IN_PROGRESS', 'A model change is already in progress.')
-      const current = this.sessions.get(p.sessionId) ?? (p.sessionId === this.activeConversationId ? this : undefined)
-      if (!current && !p.cwd) throw new AntigravityAcpError('SESSION_MISMATCH', 'Load the conversation before selecting its model.')
+      const paramsRecord = record(params)
+      const sessionId = stringValue(paramsRecord.sessionId) ?? ''
+      const model = stringValue(paramsRecord.model) ?? ''
+      const reasoningEffort = stringValue(paramsRecord.reasoningEffort)
+      const cwd = stringValue(paramsRecord.cwd)
+      if (this.selecting.has(sessionId)) throw new AntigravityAcpError('PROMPT_IN_PROGRESS', 'A model change is already in progress.')
+      const current = this.sessions.get(sessionId) ?? (sessionId === this.activeConversationId ? this : undefined)
+      if (!current && !cwd) throw new AntigravityAcpError('SESSION_MISMATCH', 'Load the conversation before selecting its model.')
       if (current?.currentPromptPending) throw new AntigravityAcpError('PROMPT_IN_PROGRESS', 'Stop the reply before changing its model.')
-      this.selecting.add(p.sessionId)
+      this.selecting.add(sessionId)
       try {
-        const chosen = agySelectionArgs(await this.readModels(), p.model, p.reasoningEffort)
-        const previous = this.selections.get(p.sessionId)
+        const chosen = agySelectionArgs(await this.readModels(), model, reasoningEffort)
+        const previous = this.selections.get(sessionId)
         if (current?.isReady() && previous?.model === chosen.selection.model
           && previous.reasoningEffort === chosen.selection.reasoningEffort) return { selected: previous }
         // Resume the same conversation with real CLI flags. Keep the old process usable on startup failure.
-        const replacement = await this.prepareSession(p.sessionId, current?.cwd ?? p.cwd!, chosen.args)
+        const replacement = await this.prepareSession(sessionId, current?.cwd ?? cwd, chosen.args)
         if (current?.currentPromptPending) { await replacement.close(); throw new AntigravityAcpError('PROMPT_IN_PROGRESS', 'A reply started during model selection.') }
-        this.sessions.set(p.sessionId, replacement)
-        this.selections.set(p.sessionId, chosen.selection)
-        replacement.selections.set(p.sessionId, chosen.selection)
-        if (p.sessionId === this.activeConversationId) this.initialConversationClaimed = true
+        this.sessions.set(sessionId, replacement)
+        this.selections.set(sessionId, chosen.selection)
+        replacement.selections.set(sessionId, chosen.selection)
+        if (sessionId === this.activeConversationId) this.initialConversationClaimed = true
         if (current && current !== this) await current.close()
         else if (current === this) {
           this.initialConversationClaimed = true
@@ -278,18 +294,18 @@ export class AntigravityAcpClient implements CursorAcpLike {
           child?.stdout.removeAllListeners('data')
           if (child && !child.killed) child.kill('SIGTERM')
         }
-        this.emitNotification('session/update', { sessionId: p.sessionId, update: { sessionUpdate: 'model_selection', selected: chosen.selection } })
+        this.emitNotification('session/update', { sessionId: sessionId, update: { sessionUpdate: 'model_selection', selected: chosen.selection } })
         return { selected: chosen.selection }
-      } finally { this.selecting.delete(p.sessionId) }
+      } finally { this.selecting.delete(sessionId) }
     }
 
-    const sessionId = typeof (params as Record<string, unknown>)?.sessionId === 'string'
-      ? (params as Record<string, unknown>).sessionId as string : undefined
+    const paramsRecord = record(params)
+    const sessionId = stringValue(paramsRecord.sessionId)
     if (sessionId !== undefined && this.selecting.has(sessionId)) throw new AntigravityAcpError('PROMPT_IN_PROGRESS', 'A model change is in progress.')
     if (!this.sessionWorker && sessionId !== undefined && (sessionId !== this.activeConversationId || this.sessions.has(sessionId))) {
       let worker = this.sessions.get(sessionId)
       if (worker === undefined) {
-        worker = await this.prepareSession(sessionId, typeof (params as Record<string, unknown>).cwd === 'string' ? (params as Record<string, unknown>).cwd as string : this.cwd)
+        worker = await this.prepareSession(sessionId, stringValue(paramsRecord.cwd) ?? this.cwd)
         this.sessions.set(sessionId, worker)
       }
       return worker.call(method, params, timeoutMs)
@@ -305,16 +321,19 @@ export class AntigravityAcpClient implements CursorAcpLike {
     }
 
     if (method === 'session/prompt') {
-      const p = params as { sessionId: string; prompt: Array<{ type: string; text?: string }> }
-      let promptText = p.prompt.filter(item => item.type === 'text').map(item => item.text ?? '').join('\n')
-      const images = p.prompt.filter(item => item.type === 'image').map(parseAcpImage)
+      const promptParams = record(params)
+      const promptSessionId = stringValue(promptParams.sessionId) ?? ''
+      const promptItems = Array.isArray(promptParams.prompt) ? promptParams.prompt : []
+      let promptText = promptItems.filter(item => isRecord(item) && item.type === 'text')
+        .map(item => isRecord(item) && typeof item.text === 'string' ? item.text : '').join('\n')
+      const images = promptItems.filter(item => isRecord(item) && item.type === 'image').map(parseAcpImage)
       if (images.length > 0) {
         if (images.length > 4) throw new AntigravityAcpError('INVALID_MESSAGE', 'Too many AGY image attachments.')
         if (this.currentPromptPending) throw new AntigravityAcpError('PROMPT_IN_PROGRESS', 'Another prompt is already in progress.')
-        const paths = await stageAgyImages(p.sessionId, images)
+        const paths = await stageAgyImages(promptSessionId, images)
         promptText = agyImagePrompt(promptText, paths)
       }
-      return this.sendPrompt(p.sessionId, promptText, timeoutMs ?? ACP_PROMPT_TIMEOUT_MS)
+      return this.sendPrompt(promptSessionId, promptText, timeoutMs ?? ACP_PROMPT_TIMEOUT_MS)
     }
 
     throw new AntigravityAcpError('METHOD_NOT_SUPPORTED', `Method ${method} is not supported by Antigravity ACP adapter.`)
@@ -535,7 +554,7 @@ export class AntigravityAcpClient implements CursorAcpLike {
       child.stdout.on('data', chunk => {
         if (this.process !== child) return
         try {
-          const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as Uint8Array)
+          const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
           if (!initResolved) checkInit(bytes)
           else this.consumeStdout(bytes)
         } catch (error) {
@@ -690,7 +709,8 @@ export class AntigravityAcpClient implements CursorAcpLike {
       if (line === '') continue
 
       try {
-        const parsed = JSON.parse(line) as Record<string, unknown>
+        const parsed: unknown = JSON.parse(line)
+        if (!isRecord(parsed)) throw new Error('Antigravity stdout event must be an object.')
         if (onRawEvent) {
           onRawEvent(parsed)
         }
@@ -707,8 +727,8 @@ export class AntigravityAcpClient implements CursorAcpLike {
     const current = this.currentPromptPending
     const sessionId = current?.sessionId ?? this.activeConversationId ?? 'default'
 
-    if (eventName === 'step_update' && typeof event.step_update === 'object' && event.step_update !== null) {
-      const step = event.step_update as Record<string, unknown>
+    if (eventName === 'step_update' && isRecord(event.step_update)) {
+      const step = event.step_update
       const stepType = step.step_type
 
       if (stepType === 'agent_response') {
@@ -741,8 +761,10 @@ export class AntigravityAcpClient implements CursorAcpLike {
           })
         }
       } else if (stepType === 'tool') {
-        const toolInfo = (step.tool_info as Record<string, unknown>) ?? {}
-        const toolName = typeof step.tool_name === 'string' ? step.tool_name : (toolInfo.name as string) ?? 'tool'
+        const toolInfo = isRecord(step.tool_info) ? step.tool_info : {}
+        const toolName = typeof step.tool_name === 'string'
+          ? step.tool_name
+          : typeof toolInfo.name === 'string' ? toolInfo.name : 'tool'
         const callId = String(step.step_index ?? Date.now())
 
         if (step.state === 'ACTIVE') {
@@ -771,8 +793,8 @@ export class AntigravityAcpClient implements CursorAcpLike {
           })
         }
       }
-    } else if (eventName === 'result' && typeof event.result === 'object' && event.result !== null) {
-      const result = event.result as Record<string, unknown>
+    } else if (eventName === 'result' && isRecord(event.result)) {
+      const result = event.result
       if (current) {
         clearTimeout(current.timer)
         this.currentPromptPending = undefined

@@ -272,7 +272,8 @@
         "packages/plugin/src/acp/adapters/isolated-process.ts",
         "packages/plugin/src/client/settings.ts",
         "packages/plugin/src/codex/rpc-handlers.ts",
-        "packages/plugin/src/server-connection.ts"
+        "packages/plugin/src/server-connection.ts",
+        "packages/plugin/src/acp/adapters/antigravity-process.ts"
       ],
       "rules": {
         "typescript/no-unsafe-type-assertion": "error"
