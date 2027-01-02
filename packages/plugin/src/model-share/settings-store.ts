@@ -86,11 +86,15 @@ export function normalizeRoute(value: unknown): string | undefined {
   return route
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
 /** Deep-ish merge that keeps unknown-but-valid user edits intact. */
 export function normalizeStore(input: unknown): ModelShareStore {
-  const raw = (typeof input === 'object' && input !== null ? input : {}) as Record<string, unknown>
-  const hostRaw = (typeof raw.host === 'object' && raw.host !== null ? raw.host : {}) as Record<string, unknown>
-  const borrowerRaw = (typeof raw.borrower === 'object' && raw.borrower !== null ? raw.borrower : {}) as Record<string, unknown>
+  const raw = isRecord(input) ? input : {}
+  const hostRaw = isRecord(raw.host) ? raw.host : {}
+  const borrowerRaw = isRecord(raw.borrower) ? raw.borrower : {}
 
   // Existing policies have no switch. Keep their configured sharing active.
   const enabled = hostRaw.enabled === undefined ? DEFAULT_STORE.host.enabled : hostRaw.enabled === true
@@ -98,13 +102,11 @@ export function normalizeStore(input: unknown): ModelShareStore {
     ? [...new Set(hostRaw.models.map(normalizeRoute).filter((route): route is string => route !== undefined))]
     : []
 
-  const sourcesRaw = (typeof borrowerRaw.sources === 'object' && borrowerRaw.sources !== null
-    ? borrowerRaw.sources
-    : {}) as Record<string, unknown>
+  const sourcesRaw = isRecord(borrowerRaw.sources) ? borrowerRaw.sources : {}
   const sources: Record<string, BorrowSource> = {}
   for (const [deviceId, value] of Object.entries(sourcesRaw)) {
-    if (deviceId.trim() === '' || typeof value !== 'object' || value === null) continue
-    const source = value as Record<string, unknown>
+    if (deviceId.trim() === '' || !isRecord(value)) continue
+    const source = value
     sources[deviceId] = {
       enabled: source.enabled === true,
       ...(typeof source.hostName === 'string' && source.hostName.trim() !== ''
@@ -115,9 +117,7 @@ export function normalizeStore(input: unknown): ModelShareStore {
 
   // Renames only exist for shared routes; drop anything else so an unshared
   // model cannot keep a stale name that would resurface if it is shared again.
-  const modelNamesRaw = (typeof hostRaw.modelNames === 'object' && hostRaw.modelNames !== null
-    ? hostRaw.modelNames
-    : {}) as Record<string, unknown>
+  const modelNamesRaw = isRecord(hostRaw.modelNames) ? hostRaw.modelNames : {}
   const modelNames: Record<string, string> = {}
   for (const route of models) {
     const value = modelNamesRaw[route]

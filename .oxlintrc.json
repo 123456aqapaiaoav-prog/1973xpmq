@@ -254,7 +254,8 @@
         "packages/plugin/src/dsh-web-upstream.ts",
         "packages/plugin/src/loopback-host.ts",
         "packages/plugin/src/hostc/protocol/messages.ts",
-        "packages/plugin/src/acp/gateway.ts"
+        "packages/plugin/src/acp/gateway.ts",
+        "packages/plugin/src/model-share/settings-store.ts"
       ],
       "rules": {
         "typescript/no-unsafe-type-assertion": "error"
