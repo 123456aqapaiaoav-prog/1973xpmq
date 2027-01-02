@@ -261,7 +261,8 @@
         "packages/plugin/src/model-share/host.ts",
         "packages/plugin/src/remote-session-tools.ts",
         "packages/plugin/src/acp/adapters/claude-process.ts",
-        "packages/plugin/src/client-runtime.ts"
+        "packages/plugin/src/client-runtime.ts",
+        "packages/plugin/src/acp/adapters/antigravity/transcript-loader.ts"
       ],
       "rules": {
         "typescript/no-unsafe-type-assertion": "error"

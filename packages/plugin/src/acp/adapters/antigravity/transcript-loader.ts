@@ -22,6 +22,65 @@ const TRANSCRIPT_SEQ_SCALE = 4
 const DEFAULT_TRANSCRIPT_PAGE_MESSAGES = 60
 const MAX_TRANSCRIPT_PAGE_MESSAGES = 200
 
+interface DbSessionRow {
+  conversation_id: string
+  title?: string
+  workspace_uris?: string
+  step_count?: number
+  last_modified_time?: string
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function isNodeSqliteModule(value: unknown): value is { DatabaseSync: typeof import('node:sqlite').DatabaseSync } {
+  return isRecord(value) && typeof value.DatabaseSync === 'function'
+}
+
+function isStepLogRecord(value: unknown): value is StepLogRecord {
+  return isRecord(value) && typeof value.type === 'string' && typeof value.step_index === 'number'
+}
+
+function parseTranscriptRecord(text: string): StepLogRecord | undefined {
+  try {
+    const value: unknown = JSON.parse(text)
+    return isStepLogRecord(value) ? value : undefined
+  } catch {
+    return undefined
+  }
+}
+
+function parseWorkspaceRow(value: unknown): { conversation_id: string; workspace_uris?: string; step_count?: number; title?: string } | undefined {
+  if (!isRecord(value) || typeof value.conversation_id !== 'string') return undefined
+  const { workspace_uris, step_count, title } = value
+  if (workspace_uris !== undefined && typeof workspace_uris !== 'string') return undefined
+  if (step_count !== undefined && typeof step_count !== 'number') return undefined
+  if (title !== undefined && typeof title !== 'string') return undefined
+  return {
+    conversation_id: value.conversation_id,
+    ...(workspace_uris === undefined ? {} : { workspace_uris }),
+    ...(step_count === undefined ? {} : { step_count }),
+    ...(title === undefined ? {} : { title }),
+  }
+}
+
+function parseDbSessionRow(value: unknown): DbSessionRow | undefined {
+  if (!isRecord(value) || typeof value.conversation_id !== 'string') return undefined
+  const { title, workspace_uris, step_count, last_modified_time } = value
+  if (title !== undefined && typeof title !== 'string') return undefined
+  if (workspace_uris !== undefined && typeof workspace_uris !== 'string') return undefined
+  if (step_count !== undefined && typeof step_count !== 'number') return undefined
+  if (last_modified_time !== undefined && typeof last_modified_time !== 'string') return undefined
+  return {
+    conversation_id: value.conversation_id,
+    ...(title === undefined ? {} : { title }),
+    ...(workspace_uris === undefined ? {} : { workspace_uris }),
+    ...(step_count === undefined ? {} : { step_count }),
+    ...(last_modified_time === undefined ? {} : { last_modified_time }),
+  }
+}
+
 async function readFirstLine(handle: fs.FileHandle): Promise<string | undefined> {
   const chunks: Buffer[] = []
   let totalBytes = 0
@@ -200,12 +259,8 @@ async function* readLinesReverse(
 function parseTranscriptLine(offset: number, text: string): ParsedTranscriptLine | undefined {
   const trimmed = text.trim()
   if (!trimmed) return undefined
-  let record: StepLogRecord
-  try {
-    record = JSON.parse(trimmed) as StepLogRecord
-  } catch {
-    return undefined
-  }
+  const record = parseTranscriptRecord(trimmed)
+  if (record === undefined) return undefined
   if (record.type === 'USER_INPUT') {
     return { offset, record, visibleCount: 1 }
   }
@@ -525,14 +580,23 @@ export interface DiscoveredSession {
   updatedAt: number
 }
 
-async function querySqliteJson<T = unknown>(dbPath: string, sql: string, params: Array<string | number> = []): Promise<T[]> {
+async function querySqliteJson<T>(
+  dbPath: string,
+  sql: string,
+  parse: (value: unknown) => T | undefined,
+  params: Array<string | number> = [],
+): Promise<T[]> {
   try {
-    const { DatabaseSync } = nodeRequire('node:sqlite') as typeof import('node:sqlite')
+    const sqliteModule: unknown = nodeRequire('node:sqlite')
+    if (!isNodeSqliteModule(sqliteModule)) throw new Error('node:sqlite is unavailable')
+    const { DatabaseSync } = sqliteModule
     const db = new DatabaseSync(dbPath, { readOnly: true })
     try {
       const stmt = db.prepare(sql)
-      const rows = stmt.all(...params)
-      return rows as T[]
+      const rows: unknown = stmt.all(...params)
+      return Array.isArray(rows)
+        ? rows.map(parse).filter((row): row is T => row !== undefined)
+        : []
     } finally {
       db.close()
     }
@@ -550,7 +614,10 @@ async function querySqliteJson<T = unknown>(dbPath: string, sql: string, params:
       formattedSql = formattedSql.replace('?', val)
     }
     const { stdout } = await execFileAsync('sqlite3', [dbPath, '-json', formattedSql], { windowsHide: true })
-    return JSON.parse(stdout || '[]') as T[]
+    const parsed: unknown = JSON.parse(stdout || '[]')
+    return Array.isArray(parsed)
+      ? parsed.map(parse).filter((row): row is T => row !== undefined)
+      : []
   } catch {
     return []
   }
@@ -567,7 +634,7 @@ export async function discoverAntigravityWorkspaces(
   }
 
   const sql = "SELECT conversation_id, workspace_uris, step_count, title FROM conversation_summaries ORDER BY step_count DESC;"
-  const rows = await querySqliteJson<{ conversation_id: string; workspace_uris?: string; step_count?: number; title?: string }>(dbPath, sql)
+  const rows = await querySqliteJson(dbPath, sql, parseWorkspaceRow)
   const paths = new Set<string>()
 
   for (const row of rows) {
@@ -616,8 +683,8 @@ async function readTranscriptSummary(baseDir: string, conversationId: string): P
     try {
       const firstLine = await readFirstLine(handle)
       if (!firstLine) return undefined
-      const record = JSON.parse(firstLine) as StepLogRecord
-      if (record.type !== 'USER_INPUT') return undefined
+      const record = parseTranscriptRecord(firstLine)
+      if (record === undefined || record.type !== 'USER_INPUT') return undefined
       const title = cleanUserPrompt(record.content).split('\n')[0]?.trim().slice(0, 40) || (agyImageReferences(record.content ?? '').length > 0 ? 'Image' : undefined)
       if (!title) return undefined
       return { conversationId, title, createdAt: record.created_at ? new Date(record.created_at).getTime() : stat.mtimeMs, updatedAt: stat.mtimeMs }
@@ -640,15 +707,9 @@ export async function discoverAntigravitySessions(
   // percent-encoded names, path separators, and similarly named projects stay distinct.
   try {
     await fs.stat(dbPath)
-    interface DbSessionRow {
-      conversation_id: string
-      title?: string
-      workspace_uris?: string
-      step_count?: number
-      last_modified_time?: string
-    }
-    const rows = await querySqliteJson<DbSessionRow>(dbPath,
-      'SELECT conversation_id, title, workspace_uris, step_count, last_modified_time FROM conversation_summaries ORDER BY last_modified_time DESC;')
+    const rows = await querySqliteJson(dbPath,
+      'SELECT conversation_id, title, workspace_uris, step_count, last_modified_time FROM conversation_summaries ORDER BY last_modified_time DESC;',
+      parseDbSessionRow)
     const summaries: DiscoveredSession[] = []
     for (const row of rows) {
       if (requestedWorkspace !== undefined && !workspaceMatches(row.workspace_uris, requestedWorkspace)) continue
@@ -691,7 +752,8 @@ export async function discoverAntigravitySessions(
       try {
         const firstLine = await readFirstLine(handle)
         if (firstLine) {
-          const parsed = JSON.parse(firstLine) as StepLogRecord
+          const parsed = parseTranscriptRecord(firstLine)
+          if (parsed === undefined) continue
           const rawPrompt = cleanUserPrompt(parsed.content)
           const title = rawPrompt ? rawPrompt.split('\n')[0]?.trim().slice(0, 40) : undefined
           if (title) {
