@@ -90,7 +90,7 @@ function jpegSize(bytes: Uint8Array): [number, number] | undefined {
   for (let segment = 0; segment < MAX_JPEG_SEGMENTS && offset + 4 <= bytes.byteLength; segment += 1) {
     if (bytes[offset] !== 0xff) return undefined
     while (offset < bytes.byteLength && bytes[offset] === 0xff) offset += 1
-    const marker = bytes[offset] as number
+    const marker = (bytes[offset] ?? 0)
     offset += 1
     if (JPEG_STANDALONE_MARKERS.has(marker)) continue
     if (marker === 0xda || marker === 0xd9) return undefined
@@ -151,34 +151,34 @@ function startsWith(bytes: Uint8Array, pattern: readonly number[]): boolean {
 
 function ascii(bytes: Uint8Array, start: number, end: number): string {
   let value = ''
-  for (let index = start; index < end; index += 1) value += String.fromCharCode(bytes[index] as number)
+  for (let index = start; index < end; index += 1) value += String.fromCharCode((bytes[index] ?? 0))
   return value
 }
 
 function readUint16BE(bytes: Uint8Array, offset: number): number {
-  return ((bytes[offset] as number) << 8) | (bytes[offset + 1] as number)
+  return (((bytes[offset] ?? 0)) << 8) | ((bytes[offset + 1] ?? 0))
 }
 
 function readUint16LE(bytes: Uint8Array, offset: number): number {
-  return (bytes[offset] as number) | ((bytes[offset + 1] as number) << 8)
+  return ((bytes[offset] ?? 0)) | (((bytes[offset + 1] ?? 0)) << 8)
 }
 
 function readUint24LE(bytes: Uint8Array, offset: number): number {
-  return (bytes[offset] as number) | ((bytes[offset + 1] as number) << 8) | ((bytes[offset + 2] as number) << 16)
+  return ((bytes[offset] ?? 0)) | (((bytes[offset + 1] ?? 0)) << 8) | (((bytes[offset + 2] ?? 0)) << 16)
 }
 
 function readUint32LE(bytes: Uint8Array, offset: number): number {
-  return ((bytes[offset] as number)
-    | ((bytes[offset + 1] as number) << 8)
-    | ((bytes[offset + 2] as number) << 16)
-    | ((bytes[offset + 3] as number) << 24)) >>> 0
+  return (((bytes[offset] ?? 0))
+    | (((bytes[offset + 1] ?? 0)) << 8)
+    | (((bytes[offset + 2] ?? 0)) << 16)
+    | (((bytes[offset + 3] ?? 0)) << 24)) >>> 0
 }
 
 function readUint32BE(bytes: Uint8Array, offset: number): number {
-  return (((bytes[offset] as number) << 24)
-    | ((bytes[offset + 1] as number) << 16)
-    | ((bytes[offset + 2] as number) << 8)
-    | (bytes[offset + 3] as number)) >>> 0
+  return ((((bytes[offset] ?? 0)) << 24)
+    | (((bytes[offset + 1] ?? 0)) << 16)
+    | (((bytes[offset + 2] ?? 0)) << 8)
+    | ((bytes[offset + 3] ?? 0))) >>> 0
 }
 
 // Only an independently checked thumbnail may bypass the original pixel budget.

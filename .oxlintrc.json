@@ -267,7 +267,8 @@
         "packages/app-core/src/services/live-surface.ts",
         "packages/plugin/src/client/model-sharing.ts",
         "packages/plugin/src/owner-peer.ts",
-        "packages/plugin/src/model-share/adapter.ts"
+        "packages/plugin/src/model-share/adapter.ts",
+        "packages/app-core/src/services/image-preview-metadata.ts"
       ],
       "rules": {
         "typescript/no-unsafe-type-assertion": "error"
