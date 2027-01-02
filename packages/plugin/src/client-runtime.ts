@@ -143,6 +143,27 @@ function isRemoteAlive(remote: ConnectedRemote): boolean {
   return remote.client.getStats?.().connected !== false
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function isRemoteDirectoryEntry(value: unknown): value is RemoteDirectoryListing['entries'][number] {
+  return isRecord(value) && typeof value.name === 'string' && typeof value.path === 'string' && typeof value.hidden === 'boolean'
+}
+
+function parseRemoteDirectoryListing(value: unknown): RemoteDirectoryListing | undefined {
+  if (!isRecord(value) || typeof value.path !== 'string') return undefined
+  const entries = Array.isArray(value.entries) ? value.entries.filter(isRemoteDirectoryEntry) : []
+  const crumbs = Array.isArray(value.crumbs) ? value.crumbs.filter(isRemoteDirectoryEntry) : []
+  return {
+    path: value.path,
+    home: typeof value.home === 'string' ? value.home : value.path,
+    crumbs,
+    entries,
+    truncated: value.truncated === true,
+  }
+}
+
 export class ClientModeRuntime {
   async acceptAgentShareInvite(code: string, signal?: AbortSignal) {
     this.assertHostAuthorizationForDeviceDiscovery()
@@ -417,7 +438,7 @@ export class ClientModeRuntime {
         if (read === undefined) {
           throw new ClientModeError('CANCELLED', 'This machine has no attachment store to read the image from.')
         }
-        const stored = await read(ref as never, signal)
+        const stored = await read(ref, signal)
         if (generation !== callGeneration) {
           throw new ClientModeError('CANCELLED', 'The borrowed-stream connection was released.')
         }
@@ -990,7 +1011,9 @@ export class ClientModeRuntime {
       args: path === undefined ? {} : { path },
       ...(signal === undefined ? {} : { signal }),
     })
-    return value as RemoteDirectoryListing
+    const listing = parseRemoteDirectoryListing(value)
+    if (listing === undefined) throw new ClientModeError('INVALID_MESSAGE', 'The Host returned an invalid directory listing.')
+    return listing
   }
 
   async listRemoteWorkspaces(targetDeviceId: string, signal?: AbortSignal): Promise<RemoteWorkspaceView[]> {
@@ -1092,7 +1115,8 @@ export class ClientModeRuntime {
       namespace: 'workspace', method: 'create',
       args: { request: { path } },
       ...(signal === undefined ? {} : { signal }),
-    }) as { workspace: unknown; created: boolean }
+    })
+    if (!isRecord(workspace)) throw new ClientModeError('INVALID_MESSAGE', 'The Host returned an invalid workspace response.')
     this.assertRemoteCurrent(remote, signal)
     await this.closeCodexVirtual()
     this.assertRemoteCurrent(remote, signal)
@@ -1450,7 +1474,10 @@ export class ClientModeRuntime {
     if (route === 'api/session/uploadFileBinary') {
       const result = await this.remoteTypertGateway(remote).dispatch('remoteUploads/upload', { args: body }, signal)
       if (!result.ok) throw new ClientModeError(result.error.code, result.error.message)
-      return result.value as PluginRouteCallResult
+      if (!isRecord(result.value) || typeof result.value.status !== 'number') {
+        throw new ClientModeError('INVALID_MESSAGE', 'The Host returned an invalid plugin route response.')
+      }
+      return { status: result.value.status, json: result.value.json }
     }
     return remote.client.rpc('plugin.route.call', { route, body }, signal)
   }
@@ -1620,7 +1647,7 @@ export class ClientModeRuntime {
   }
 
   private async refreshRemoteFeatures(remote: ConnectedRemote): Promise<RemoteHostFeatures> {
-    const key = remote.client as unknown as object
+    const key = remote.client
     let pending = this.featureProbePromises.get(key)
     if (pending === undefined) {
       pending = probeRemoteHostFeatures(remote.client, remote.clientVersion)
