@@ -42,13 +42,17 @@ export type OwnerPeerConstructor = new (ctx: unknown, options: {
  * @param connectionExports - module namespace of `@deepseek-ai/dsh-client-connection`.
  * @returns the constructor, or undefined when this build exposes neither name.
  */
+function isOwnerPeerConstructor(value: unknown): value is OwnerPeerConstructor {
+  return typeof value === 'function'
+}
+
 export function ownerPeerConstructor(
   connectionExports: Record<string, unknown>,
 ): OwnerPeerConstructor | undefined {
   const candidate = typeof connectionExports.Peer === 'function'
     ? connectionExports.Peer
     : connectionExports.OperatorPeer
-  return typeof candidate === 'function' ? candidate as OwnerPeerConstructor : undefined
+  return isOwnerPeerConstructor(candidate) ? candidate : undefined
 }
 
 /** Options passed when minting an owner Peer. */
@@ -110,11 +114,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 function isLiveAbortSignal(value: unknown): value is AbortSignal {
-  return typeof value === 'object'
-    && value !== null
-    && typeof (value as { aborted?: unknown }).aborted === 'boolean'
-    && typeof (value as { addEventListener?: unknown }).addEventListener === 'function'
-    && (value as { aborted: boolean }).aborted === false
+  return isRecord(value)
+    && typeof value.aborted === 'boolean'
+    && typeof value.addEventListener === 'function'
+    && value.aborted === false
 }
 
 function isValidOwnerPeer(candidate: unknown, expectedInteractions: 'answer' | 'none'): candidate is OwnerPeerLike {
@@ -127,8 +130,9 @@ function isValidOwnerPeer(candidate: unknown, expectedInteractions: 'answer' | '
 function tryDisposePeer(candidate: unknown): void {
   if (!isRecord(candidate) || typeof candidate.dispose !== 'function') return
   try {
-    const result = (candidate.dispose as () => unknown).call(candidate)
-    if (result !== null && (typeof result === 'object' || typeof result === 'function') && typeof (result as PromiseLike<unknown>).then === 'function') {
+    const dispose = candidate.dispose
+    const result = dispose.call(candidate)
+    if (result !== null && (typeof result === 'object' || typeof result === 'function') && isRecord(result) && typeof result.then === 'function') {
       void Promise.resolve(result).catch(() => undefined)
     }
   } catch {
@@ -154,12 +158,10 @@ function createStandInOwnerPeer(ctx: unknown, interactions: 'answer' | 'none'): 
   let detach: (() => unknown) | undefined
   if (isRecord(ctx) && typeof ctx.effect === 'function') {
     try {
-      const stop = (ctx.effect as (execute: () => () => void, label?: string) => unknown)(
-        () => () => { abortLifetime() },
-        'ds-harness-remote stand-in owner peer',
-      )
+      const effect = ctx.effect
+      const stop = effect.call(ctx, () => () => { abortLifetime() }, 'ds-harness-remote stand-in owner peer')
       if (typeof stop === 'function') {
-        detach = stop as () => unknown
+        detach = () => stop()
       }
     } catch {
       return undefined

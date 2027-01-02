@@ -145609,9 +145609,12 @@ async function assertRemoteEventSource(gateway) {
 
 // packages/plugin/src/owner-peer.ts
 import { randomUUID as randomUUID30 } from "node:crypto";
+function isOwnerPeerConstructor(value) {
+  return typeof value === "function";
+}
 function ownerPeerConstructor(connectionExports) {
   const candidate = typeof connectionExports.Peer === "function" ? connectionExports.Peer : connectionExports.OperatorPeer;
-  return typeof candidate === "function" ? candidate : void 0;
+  return isOwnerPeerConstructor(candidate) ? candidate : void 0;
 }
 function createOwnerPeerFactory(ctx, constructor, connection) {
   return (options) => {
@@ -145646,7 +145649,7 @@ function isRecord68(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 function isLiveAbortSignal(value) {
-  return typeof value === "object" && value !== null && typeof value.aborted === "boolean" && typeof value.addEventListener === "function" && value.aborted === false;
+  return isRecord68(value) && typeof value.aborted === "boolean" && typeof value.addEventListener === "function" && value.aborted === false;
 }
 function isValidOwnerPeer(candidate, expectedInteractions) {
   if (!isRecord68(candidate)) return false;
@@ -145657,8 +145660,9 @@ function isValidOwnerPeer(candidate, expectedInteractions) {
 function tryDisposePeer(candidate) {
   if (!isRecord68(candidate) || typeof candidate.dispose !== "function") return;
   try {
-    const result = candidate.dispose.call(candidate);
-    if (result !== null && (typeof result === "object" || typeof result === "function") && typeof result.then === "function") {
+    const dispose = candidate.dispose;
+    const result = dispose.call(candidate);
+    if (result !== null && (typeof result === "object" || typeof result === "function") && isRecord68(result) && typeof result.then === "function") {
       void Promise.resolve(result).catch(() => void 0);
     }
   } catch {
@@ -145681,14 +145685,12 @@ function createStandInOwnerPeer(ctx, interactions) {
   let detach;
   if (isRecord68(ctx) && typeof ctx.effect === "function") {
     try {
-      const stop = ctx.effect(
-        () => () => {
-          abortLifetime();
-        },
-        "ds-harness-remote stand-in owner peer"
-      );
+      const effect = ctx.effect;
+      const stop = effect.call(ctx, () => () => {
+        abortLifetime();
+      }, "ds-harness-remote stand-in owner peer");
       if (typeof stop === "function") {
-        detach = stop;
+        detach = () => stop();
       }
     } catch {
       return void 0;
