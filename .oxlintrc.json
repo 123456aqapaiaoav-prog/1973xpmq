@@ -257,7 +257,8 @@
         "packages/plugin/src/acp/gateway.ts",
         "packages/plugin/src/model-share/settings-store.ts",
         "packages/plugin/src/plugin-http.ts",
-        "packages/plugin/src/remote-typert-gateway.ts"
+        "packages/plugin/src/remote-typert-gateway.ts",
+        "packages/plugin/src/model-share/host.ts"
       ],
       "rules": {
         "typescript/no-unsafe-type-assertion": "error"

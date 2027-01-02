@@ -6,8 +6,8 @@
  * request carries model identity and messages only; everything else (endpoint,
  * API key, retry policy, reasoning defaults) stays local to this process.
  */
-import { offloadedImageText, type StreamChunk } from '@deepseek-ai/dsh-llm'
-import { AttachmentError, type ImageAttachmentRef, type ImageRequestTarget } from '@deepseek-ai/dsh-attachment'
+import { offloadedImageText, ProviderRequestId, type LlmFailure, type StreamChunk } from '@deepseek-ai/dsh-llm'
+import { AttachmentError, AttachmentId, type ImageAttachmentRef, type ImageRequestTarget } from '@deepseek-ai/dsh-attachment'
 import { base64ToBytes } from '@ds-harness-remote/protocol'
 import type { SafeLogger } from '../logging.js'
 import { RpcError } from '../safe-error.js'
@@ -149,9 +149,24 @@ const MAX_RETAINED_STREAMS = 32
 const MAX_HOST_STAGED_IMAGE_BYTES = 64 * 1024 * 1024
 const STREAM_IDLE_MS = 60_000
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function toLlmFailure(failure: ModelShareFailure): LlmFailure {
+  return {
+    code: failure.code,
+    message: failure.message,
+    ...(failure.status === undefined ? {} : { status: failure.status }),
+    ...(failure.providerRetryAfterMs === undefined ? {} : { providerRetryAfterMs: failure.providerRetryAfterMs }),
+    ...(failure.requestId === undefined ? {} : { requestId: ProviderRequestId(failure.requestId) }),
+    ...(failure.offloadImages === undefined ? {} : { offloadImages: failure.offloadImages }),
+  }
+}
+
 function providerFailure(value: unknown): ModelShareFailure {
-  const outer = value !== null && typeof value === 'object' ? value as Record<string, unknown> : {}
-  const nested = outer.failure !== null && typeof outer.failure === 'object' ? outer.failure as Record<string, unknown> : outer
+  const outer = isRecord(value) ? value : {}
+  const nested = isRecord(outer.failure) ? outer.failure : outer
   const pick = <T>(key: string, guard: (candidate: unknown) => candidate is T): T | undefined => {
     const candidate = nested[key] ?? outer[key]
     return guard(candidate) ? candidate : undefined
@@ -182,10 +197,8 @@ function providerFailure(value: unknown): ModelShareFailure {
 }
 
 function thrownProviderFailure(error: unknown): ModelShareFailure {
-  const record = error !== null && typeof error === 'object' ? error as Record<string, unknown> : {}
-  const failure = record.failure !== null && typeof record.failure === 'object'
-    ? record.failure as Record<string, unknown>
-    : undefined
+  const record = isRecord(error) ? error : {}
+  const failure = isRecord(record.failure) ? record.failure : undefined
   const merged = failure === undefined
     ? error
     : { ...record, ...failure, message: error instanceof Error ? error.message : record.message }
@@ -212,25 +225,34 @@ function inspectAndProjectImages(messages: unknown[]): {
   const retainedAttachmentIds: string[] = []
   let rewritten: unknown[] | undefined
   for (const [messageIndex, message] of messages.entries()) {
-    if (message === null || typeof message !== 'object') continue
-    const content = (message as { content?: unknown }).content
+    if (!isRecord(message)) continue
+    const content = message.content
     if (!Array.isArray(content)) continue
     let nextContent: unknown[] | undefined
     for (const [blockIndex, block] of content.entries()) {
-      if (block === null || typeof block !== 'object') {
+      if (!isRecord(block)) {
         nextContent?.push(block)
         continue
       }
-      const candidate = block as { type?: unknown; offloaded?: unknown; attachment?: unknown }
+      const candidate = block
       if (candidate.type !== 'image') {
         nextContent?.push(block)
         continue
       }
       if (candidate.offloaded === true) {
         const ref = candidate.attachment
-        const placeholderText = ref !== null && typeof ref === 'object' && typeof (ref as { attachmentId?: unknown }).attachmentId === 'string'
-          ? offloadedImageText(ref as ImageAttachmentRef, undefined)
-          : '[image omitted to fit request image limits. No local normalized image path is available; ask the user to attach it again if needed.]'
+        let placeholderText = '[image omitted to fit request image limits. No local normalized image path is available; ask the user to attach it again if needed.]'
+        if (isRecord(ref) && typeof ref.attachmentId === 'string') {
+          const imageRef: ImageAttachmentRef = {
+            attachmentId: AttachmentId(ref.attachmentId),
+            mediaType: 'image/png',
+            bytes: 0,
+            width: 0,
+            height: 0,
+            ...(typeof ref.name === 'string' ? { name: ref.name } : {}),
+          }
+          placeholderText = offloadedImageText(imageRef, undefined)
+        }
         nextContent ??= content.slice(0, blockIndex)
         nextContent.push({ type: 'text', text: placeholderText })
         continue
@@ -246,7 +268,7 @@ function inspectAndProjectImages(messages: unknown[]): {
     }
     if (nextContent !== undefined) {
       rewritten ??= messages.slice(0, messageIndex)
-      rewritten.push({ ...(message as object), content: nextContent })
+      rewritten.push({ ...message, content: nextContent })
     } else {
       rewritten?.push(message)
     }
@@ -654,7 +676,7 @@ export class ModelShareHost {
               type: 'finish',
               reason: {
                 kind: chunk.reason.kind,
-                failure: providerFailure(chunk.reason.failure) as unknown as typeof chunk.reason.failure,
+                failure: toLlmFailure(providerFailure(chunk.reason.failure)),
               },
             }
           : chunk

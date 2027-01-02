@@ -80,7 +80,7 @@ Raw type-aware warnings include test doubles, library boundary types and intenti
 | Q3ac | JS/TS plugin Antigravity transcript-watcher records (2 in 1 file) and file gate | completed | `d6840c5`; builds, bundle verification, targeted tests 3 files / 36 passed, lifecycle 16 passed, Oxlint/contracts passed |
 | Q3ad | JS/TS plugin ACP method-policy schema/parse type assertions (4 in 1 file) and file gate | completed | `d3172ad`; builds, bundle verification, targeted tests 3 files / 11 passed / 1 skipped, lifecycle 16 passed, Oxlint/contracts passed |
 | Q3ae | JS/TS plugin remote RPC loader/registry type assertions (4 in 1 file) and file gate | completed | `06bdad4`; builds, bundle verification, targeted tests 2 files / 6 passed, lifecycle 16 passed, Oxlint/contracts passed |
-| Q3af | JS/TS remaining source unsafe type assertions and type-aware unsafe access | in_progress | 79 assertions fixed (8 scripts, 16 app-core, 55 plugin); 393 package/app assertions remain |
+| Q3af | JS/TS remaining source unsafe type assertions and type-aware unsafe access | in_progress | 86 assertions fixed (8 scripts, 16 app-core, 62 plugin); 386 package/app assertions remain |
 | Q4 | JS/TS file/function size and complexity hotspots | queued | — |
 | Q5 | JS/TS resource lifecycle, `no-await-in-loop`, `no-console`, unused variables, hook dependencies | queued | — |
 | Q6 | JS/TS test-suite quality debt (type-aware warnings, dead mocks, test-only patterns) | queued | — |
@@ -1180,3 +1180,17 @@ Verification for Q7:
 - Remaining source assertion count: 393.
 - Blockers: none.
 - Commit: `4bb8bbf`.
+
+#### Q3af model-share-host sub-batch
+
+- Cleared 7 assertions in `packages/plugin/src/model-share/host.ts` by guarding
+  provider failures, image message/block records and constructing a valid
+  `ImageAttachmentRef`; provider failures are normalized into `LlmFailure` via
+  the official `ProviderRequestId` constructor.
+- Added the file-level gate; rebuilt `packages/plugin/dist/index.js`.
+- Verification: plugin `check` passed; model-share + image-isolation tests
+  passed (2 files / 105 tests); full Oxlint 0 errors / 188 warnings; full packages
+  build, plugin bundle verification, Android/iOS checks and repository contracts
+  passed.
+- Remaining source assertion count: 386.
+- Blockers: none.
