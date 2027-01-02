@@ -136642,6 +136642,20 @@ async function ipJson(...args) {
 }
 
 // packages/plugin/src/server-connection.ts
+function isRecord64(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function isWebSocketLike(value) {
+  return isRecord64(value) && typeof value.readyState === "number" && typeof value.send === "function" && typeof value.close === "function";
+}
+function terminateSocket(socket) {
+  if (isRecord64(socket) && typeof socket.terminate === "function") socket.terminate();
+}
+function parseControlPayload(schema, value, message) {
+  const parsed = schema.safeParse(value);
+  if (!parsed.success) throw new ControlConnectionError("INVALID_MESSAGE", message);
+  return parsed.data;
+}
 var DEFAULT_WEBRTC_NEGOTIATE_TIMEOUT_MS = 12e3;
 var MIN_WEBRTC_NEGOTIATE_TIMEOUT_MS = 2e3;
 var MAX_WEBRTC_NEGOTIATE_TIMEOUT_MS = 6e4;
@@ -136652,7 +136666,11 @@ function resolveWebRtcNegotiateTimeoutMs(hint) {
   return Math.min(MAX_WEBRTC_NEGOTIATE_TIMEOUT_MS, Math.max(MIN_WEBRTC_NEGOTIATE_TIMEOUT_MS, hint));
 }
 var HostServerConnection = class {
-  constructor(config2, identity3, identities, api, connections, logger2, createWebSocket = (url2) => createNodeWebSocket(url2), rtcFactoryProvider, hostCapabilities = () => [], harnessVersion, onOnline, credentialRenewalPollMs = CREDENTIAL_RENEWAL_POLL_MS) {
+  constructor(config2, identity3, identities, api, connections, logger2, createWebSocket = (url2) => {
+    const socket = createNodeWebSocket(url2);
+    if (!isWebSocketLike(socket)) throw new Error("The Node WebSocket factory returned an invalid socket.");
+    return socket;
+  }, rtcFactoryProvider, hostCapabilities = () => [], harnessVersion, onOnline, credentialRenewalPollMs = CREDENTIAL_RENEWAL_POLL_MS) {
     this.config = config2;
     this.identity = identity3;
     this.identities = identities;
@@ -136890,8 +136908,7 @@ var HostServerConnection = class {
             socket.close(1e3, "connection abandoned");
           } catch {
           }
-          ;
-          socket.terminate?.();
+          terminateSocket(socket);
         } : null;
         socket.onmessage = null;
         socket.onerror = () => void 0;
@@ -137066,8 +137083,7 @@ var HostServerConnection = class {
           } catch {
           }
         }
-        ;
-        socket.terminate?.();
+        terminateSocket(socket);
         handleClose({ code, reason }, true);
       };
       this.forceCloseSocket = closeSocket;
@@ -137236,7 +137252,7 @@ var HostServerConnection = class {
       return;
     }
     if (frame.type === "connection.lease.ack") {
-      const ack = frame.payload;
+      const ack = connectionLeaseAckSchema.parse(frame.payload);
       this.tunnels.get(ack.connectionId)?.lease?.acknowledge(ack);
       return;
     }
@@ -138706,65 +138722,31 @@ function decodeControl(data2, limits) {
   }
 }
 function requireHelloAck(value) {
-  const payload = requireObject(value);
-  if (payload.protocol !== PROTOCOL_VERSION || typeof payload.serverVersion !== "string" || typeof payload.connectionSessionId !== "string" || !Number.isSafeInteger(payload.heartbeatIntervalMs) || payload.heartbeatIntervalMs <= 0 || payload.heartbeatIntervalMs > MAX_HEARTBEAT_INTERVAL_MS || !Number.isSafeInteger(payload.maxControlFrameBytes) || !Number.isSafeInteger(payload.maxRelayFrameBytes)) {
-    throw new ControlConnectionError("INVALID_MESSAGE", "hello.ack payload is invalid.");
-  }
-  return payload;
+  return parseControlPayload(helloAckPayloadSchema, value, "hello.ack payload is invalid.");
 }
 function requireConnectIncoming(value) {
-  const payload = requireObject(value);
-  if (typeof payload.connectionId !== "string" || typeof payload.clientDeviceId !== "string" || typeof payload.clientIdentityKey !== "string" || payload.authorization !== "account" && payload.authorization !== "agent-share" || !Array.isArray(payload.preferredTransports) || payload.maxUploadBytes !== void 0 && (typeof payload.maxUploadBytes !== "number" || !Number.isSafeInteger(payload.maxUploadBytes) || payload.maxUploadBytes <= 0 || payload.maxUploadBytes > MAX_WORKSPACE_UPLOAD_BYTES)) {
-    throw new ControlConnectionError("INVALID_MESSAGE", "connect.incoming payload is invalid.");
-  }
-  return payload;
+  return parseControlPayload(connectIncomingPayloadSchema, value, "connect.incoming payload is invalid.");
 }
 function requireHandshake(value) {
-  const payload = requireObject(value);
-  if (typeof payload.connectionId !== "string" || typeof payload.targetDeviceId !== "string" || !Number.isSafeInteger(payload.step) || typeof payload.data !== "string") {
-    throw new ControlConnectionError("INVALID_MESSAGE", "secure.handshake payload is invalid.");
-  }
-  return payload;
+  return parseControlPayload(secureHandshakePayloadSchema, value, "secure.handshake payload is invalid.");
 }
 function requireRelay(value) {
-  const payload = requireObject(value);
-  if (typeof payload.connectionId !== "string" || typeof payload.targetDeviceId !== "string" || !Number.isSafeInteger(payload.counter) || typeof payload.ciphertext !== "string") {
-    throw new ControlConnectionError("INVALID_MESSAGE", "relay payload is invalid.");
-  }
-  return payload;
+  return parseControlPayload(relayPayloadSchema, value, "relay payload is invalid.");
 }
 function requireSignal(value) {
-  const payload = requireObject(value);
-  if (typeof payload.connectionId !== "string" || typeof payload.targetDeviceId !== "string" || typeof payload.sdp !== "string" || payload.sdp.length === 0) {
-    throw new ControlConnectionError("INVALID_MESSAGE", "signal offer/answer payload is invalid.");
-  }
-  return payload;
+  return parseControlPayload(signalPayloadSchema, value, "signal offer/answer payload is invalid.");
 }
 function requireSignalIce(value) {
-  const payload = requireObject(value);
-  if (typeof payload.connectionId !== "string" || typeof payload.targetDeviceId !== "string" || typeof payload.candidate !== "object" || payload.candidate === null || Array.isArray(payload.candidate)) {
-    throw new ControlConnectionError("INVALID_MESSAGE", "signal.ice payload is invalid.");
-  }
-  return payload;
+  return parseControlPayload(signalIcePayloadSchema, value, "signal.ice payload is invalid.");
 }
 function requireTransportSelected(value) {
-  const payload = requireObject(value);
-  if (typeof payload.connectionId !== "string" || typeof payload.targetDeviceId !== "string" || payload.transport !== "lan" && payload.transport !== "p2p" && payload.transport !== "turn" && payload.transport !== "relay") {
-    throw new ControlConnectionError("INVALID_MESSAGE", "transport.selected payload is invalid.");
-  }
-  return payload;
+  return parseControlPayload(transportSelectedPayloadSchema, value, "transport.selected payload is invalid.");
 }
 function requireControlError(value) {
-  const payload = requireObject(value);
-  if (typeof payload.code !== "string" || typeof payload.message !== "string" || payload.connectionId !== void 0 && (typeof payload.connectionId !== "string" || payload.connectionId === "")) {
-    throw new ControlConnectionError("INVALID_MESSAGE", "error payload is invalid.");
-  }
-  return payload;
+  return parseControlPayload(controlErrorPayloadSchema, value, "error payload is invalid.");
 }
 function requireObject(value) {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    throw new ControlConnectionError("INVALID_MESSAGE", "Control payload must be an object.");
-  }
+  if (!isRecord64(value)) throw new ControlConnectionError("INVALID_MESSAGE", "Control payload must be an object.");
   return value;
 }
 function objectValue(value, key) {
@@ -138948,11 +138930,11 @@ function crumbs(path) {
 // packages/plugin/src/message-file-attachment.ts
 var PREFIX = ".dsh-remote-message-file/";
 var attachmentIdPattern = /^sha256:[a-f0-9]{64}$/;
-function isRecord64(value) {
+function isRecord65(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 function record13(value) {
-  return isRecord64(value) ? value : void 0;
+  return isRecord65(value) ? value : void 0;
 }
 function messageFileAttachment(block) {
   const value = record13(block);
@@ -139050,11 +139032,11 @@ var DANGEROUS_KEYS = /* @__PURE__ */ new Set(["__proto__", "prototype", "constru
 var MAX_WHITELIST_PROJECTION_BYTES = 64 * 1024;
 var MAX_UNKNOWN_PROJECTION_BYTES = 4096;
 var SESSION_LIST_ROW_BUDGET = 2048;
-function isRecord65(value) {
+function isRecord66(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 function filterSessionProjections(session2) {
-  if (!isRecord65(session2) || !isRecord65(session2.projections) || !isRecord65(session2.projections.values)) {
+  if (!isRecord66(session2) || !isRecord66(session2.projections) || !isRecord66(session2.projections.values)) {
     return session2;
   }
   const originalValues = session2.projections.values;
@@ -139100,10 +139082,10 @@ function trimSessionCatalogRows(endpoint, items, archivedSet) {
   }).slice(0, SESSION_LIST_ROW_BUDGET);
 }
 function isListableRemoteSession(session2) {
-  return isRecord65(session2) && session2.parentSessionId === void 0 && session2.origin === void 0;
+  return isRecord66(session2) && session2.parentSessionId === void 0 && session2.origin === void 0;
 }
 function updatedAtOf(session2) {
-  return isRecord65(session2) && typeof session2.updatedAt === "number" ? session2.updatedAt : 0;
+  return isRecord66(session2) && typeof session2.updatedAt === "number" ? session2.updatedAt : 0;
 }
 function normalizeArchivedSet(archivedSessionIds) {
   if (archivedSessionIds === void 0 || archivedSessionIds.length === 0) return /* @__PURE__ */ new Set();
@@ -139114,19 +139096,19 @@ function normalizeArchivedSet(archivedSessionIds) {
   return set3;
 }
 function isArchivedRow(session2, archivedSet) {
-  return isRecord65(session2) && typeof session2.sessionId === "string" && archivedSet !== void 0 && archivedSet.has(session2.sessionId);
+  return isRecord66(session2) && typeof session2.sessionId === "string" && archivedSet !== void 0 && archivedSet.has(session2.sessionId);
 }
 function collectArchivedAndSubagentIds(items, archivedSet) {
   const result = /* @__PURE__ */ new Set();
   if (archivedSet.size === 0) return result;
   const rowById = /* @__PURE__ */ new Map();
   for (const item of items) {
-    if (isRecord65(item) && typeof item.sessionId === "string" && item.sessionId.length > 0 && !rowById.has(item.sessionId)) {
+    if (isRecord66(item) && typeof item.sessionId === "string" && item.sessionId.length > 0 && !rowById.has(item.sessionId)) {
       rowById.set(item.sessionId, item);
     }
   }
   for (const item of items) {
-    if (!isRecord65(item) || typeof item.sessionId !== "string" || item.sessionId.length === 0) continue;
+    if (!isRecord66(item) || typeof item.sessionId !== "string" || item.sessionId.length === 0) continue;
     if (archivedSet.has(item.sessionId)) {
       result.add(item.sessionId);
       continue;
@@ -139153,20 +139135,20 @@ function nonEmptyTitle(value) {
 function extractArchivedTitle(session2) {
   const topTitle = nonEmptyTitle(session2.title);
   if (topTitle !== void 0) return topTitle;
-  const values = isRecord65(session2.projections) && isRecord65(session2.projections.values) ? session2.projections.values : void 0;
+  const values = isRecord66(session2.projections) && isRecord66(session2.projections.values) ? session2.projections.values : void 0;
   if (values === void 0) return void 0;
   const directTitle = nonEmptyTitle(values.title);
   if (directTitle !== void 0) return directTitle;
-  const metadataTitle = isRecord65(values.sessionListMetadata) ? nonEmptyTitle(values.sessionListMetadata.title) : void 0;
+  const metadataTitle = isRecord66(values.sessionListMetadata) ? nonEmptyTitle(values.sessionListMetadata.title) : void 0;
   if (metadataTitle !== void 0) return metadataTitle;
   return nonEmptyTitle(values.sessionTitle) ?? nonEmptyTitle(values.conversationTitle) ?? nonEmptyTitle(values.label) ?? nonEmptyTitle(values.name);
 }
 function stripArchivedSessionProjections(session2) {
-  if (!isRecord65(session2)) return session2;
+  if (!isRecord66(session2)) return session2;
   const title = extractArchivedTitle(session2);
   const hasTitle = typeof session2.title === "string" && session2.title !== "";
-  const projections = isRecord65(session2.projections) ? session2.projections : void 0;
-  const hasProjectionValues = projections !== void 0 && isRecord65(projections.values);
+  const projections = isRecord66(session2.projections) ? session2.projections : void 0;
+  const hasProjectionValues = projections !== void 0 && isRecord66(projections.values);
   if (!hasProjectionValues && (hasTitle || title === void 0)) return session2;
   return {
     ...session2,
@@ -139192,11 +139174,11 @@ function filterArchivedSessionRows(endpoint, items, options, archivedSet, archiv
   }
   if (effectiveSet.size === 0) return items;
   const excluded = archivedOrSubagentIds ?? collectArchivedAndSubagentIds(items, effectiveSet);
-  return items.filter((item) => !isRecord65(item) || typeof item.sessionId !== "string" || !excluded.has(item.sessionId));
+  return items.filter((item) => !isRecord66(item) || typeof item.sessionId !== "string" || !excluded.has(item.sessionId));
 }
 function transformSessionListResult(result, transform2) {
   if (!result || !result.ok) return result;
-  if (isRecord65(result.value)) {
+  if (isRecord66(result.value)) {
     let changed = false;
     const updated = { ...result.value };
     if (Array.isArray(result.value.items)) {
@@ -139218,9 +139200,9 @@ function transformSessionListResult(result, transform2) {
   return result;
 }
 function withSessionRowTitle(session2) {
-  if (!isRecord65(session2) || typeof session2.title === "string" && session2.title !== "") return session2;
-  const values = isRecord65(session2.projections) ? session2.projections.values : void 0;
-  const title = isRecord65(values) ? values.title : void 0;
+  if (!isRecord66(session2) || typeof session2.title === "string" && session2.title !== "") return session2;
+  const values = isRecord66(session2.projections) ? session2.projections.values : void 0;
+  const title = isRecord66(values) ? values.title : void 0;
   return typeof title === "string" && title !== "" ? { ...session2, title } : session2;
 }
 function filterSessionListProjections(resultOrEndpoint, maybeResult, options) {
@@ -139242,7 +139224,7 @@ function filterSessionListProjections(resultOrEndpoint, maybeResult, options) {
       filterArchivedSessionRows(endpoint, items, options, archivedSet, archivedOrSubagentIds),
       archivedSet
     ).map(filterSessionProjections).map(withSessionRowTitle);
-    return archivedOrSubagentIds !== void 0 && archivedOrSubagentIds.size > 0 ? filtered.map((item) => isRecord65(item) && typeof item.sessionId === "string" && archivedOrSubagentIds.has(item.sessionId) ? stripArchivedSessionProjections(item) : item) : filtered;
+    return archivedOrSubagentIds !== void 0 && archivedOrSubagentIds.size > 0 ? filtered.map((item) => isRecord66(item) && typeof item.sessionId === "string" && archivedOrSubagentIds.has(item.sessionId) ? stripArchivedSessionProjections(item) : item) : filtered;
   });
 }
 function sanitizeSessionListResult(result) {
@@ -139257,12 +139239,12 @@ function projectSessionListResult(sanitizedResult, options) {
       filterArchivedSessionRows("session/list", items, options, archivedSet, archivedOrSubagentIds),
       archivedSet
     );
-    return archivedOrSubagentIds !== void 0 && archivedOrSubagentIds.size > 0 ? projected.map((item) => isRecord65(item) && typeof item.sessionId === "string" && archivedOrSubagentIds.has(item.sessionId) ? stripArchivedSessionProjections(item) : item) : projected;
+    return archivedOrSubagentIds !== void 0 && archivedOrSubagentIds.size > 0 ? projected.map((item) => isRecord66(item) && typeof item.sessionId === "string" && archivedOrSubagentIds.has(item.sessionId) ? stripArchivedSessionProjections(item) : item) : projected;
   });
 }
 function extractSessionRows(result) {
   if (!result || !result.ok) return [];
-  if (isRecord65(result.value)) {
+  if (isRecord66(result.value)) {
     if (Array.isArray(result.value.items)) return result.value.items;
     if (Array.isArray(result.value.sessions)) return result.value.sessions;
     return [];
@@ -139273,16 +139255,16 @@ function countSessionListRows(result) {
   return extractSessionRows(result).length;
 }
 function defaultSessionListPayloadKey(payload) {
-  if (!isRecord65(payload)) return void 0;
+  if (!isRecord66(payload)) return void 0;
   const topKeys = Object.keys(payload);
   if (topKeys.length !== 1 || topKeys[0] !== "args") return void 0;
   const args = payload.args;
-  if (!isRecord65(args)) return void 0;
+  if (!isRecord66(args)) return void 0;
   const argKeys = Object.keys(args);
   if (argKeys.length === 0) return "empty";
   if (argKeys.length !== 1 || argKeys[0] !== "_request") return void 0;
   const inner = args._request;
-  return isRecord65(inner) && Object.keys(inner).length === 0 ? "_request" : void 0;
+  return isRecord66(inner) && Object.keys(inner).length === 0 ? "_request" : void 0;
 }
 function isDefaultSessionListPayload(payload) {
   return defaultSessionListPayloadKey(payload) !== void 0;
@@ -139598,7 +139580,7 @@ var HostSessionListCache = class {
 function buildWorkspaceRoots(rows) {
   const roots = /* @__PURE__ */ new Map();
   for (const row of rows) {
-    if (!isRecord65(row) || typeof row.sessionId !== "string" || row.sessionId.length === 0) continue;
+    if (!isRecord66(row) || typeof row.sessionId !== "string" || row.sessionId.length === 0) continue;
     if (typeof row.cwd !== "string" || row.cwd.length === 0) continue;
     if (!roots.has(row.sessionId)) {
       roots.set(row.sessionId, row.cwd);
@@ -139746,9 +139728,9 @@ var streamOnlyCalls = [
   "userQuestions/watchTimeout"
 ];
 function requiresLocalCuaConsent(frame) {
-  if (frame.event !== "user-questions/request" || !isRecord66(frame.request)) return false;
+  if (frame.event !== "user-questions/request" || !isRecord67(frame.request)) return false;
   const questions = frame.request.questions;
-  return Array.isArray(questions) && questions.some((question) => isRecord66(question) && (question.id === "cua-app-access" || question.id === "cua-system-input"));
+  return Array.isArray(questions) && questions.some((question) => isRecord67(question) && (question.id === "cua-app-access" || question.id === "cua-system-input"));
 }
 var HARNESS_REMOTE_ALLOWLIST = [
   ...unaryOnlyCalls,
@@ -140015,7 +139997,7 @@ var HarnessRemoteBridge = class {
     let validatedDsBotBody;
     if (params.endpoint === "dsBot/call") {
       const root2 = record14(params.payload);
-      const wrappedArgs = isRecord66(root2.args) ? root2.args : void 0;
+      const wrappedArgs = isRecord67(root2.args) ? root2.args : void 0;
       const botArgs = wrappedArgs ?? root2;
       const endpoint = typeof botArgs.endpoint === "string" ? botArgs.endpoint : "";
       if (endpoint === "dsh-update-install") {
@@ -140024,12 +140006,12 @@ var HarnessRemoteBridge = class {
       if (!BOT_REMOTE_OPERATION_SET.has(endpoint)) {
         throw new RpcError("INVALID_MESSAGE", "The DS-Bot operation is invalid for the remote channel.");
       }
-      if (botArgs.payload !== void 0 && botArgs.payload !== null && !isRecord66(botArgs.payload)) {
+      if (botArgs.payload !== void 0 && botArgs.payload !== null && !isRecord67(botArgs.payload)) {
         throw new RpcError("INVALID_MESSAGE", "The DS-Bot payload is invalid for the remote channel.");
       }
       const sanitizedBody = sanitizeBotRequestBody({
         endpoint,
-        payload: isRecord66(botArgs.payload) ? botArgs.payload : null
+        payload: isRecord67(botArgs.payload) ? botArgs.payload : null
       });
       const nextBotArgs = { endpoint: sanitizedBody.endpoint, payload: sanitizedBody.payload ?? null };
       validatedDsBotBody = nextBotArgs;
@@ -140175,7 +140157,7 @@ var HarnessRemoteBridge = class {
       if (params.endpoint === "$events/result" && nativeResult.ok && this.forwardedEventsObserver?.onEventResult !== void 0) {
         const args = typertArgsEnvelope(record14(params.payload));
         const eventId = typeof args.eventId === "string" && args.eventId.length > 0 ? args.eventId : void 0;
-        const outcomeKind = isRecord66(args.outcome) && typeof args.outcome.kind === "string" ? args.outcome.kind : void 0;
+        const outcomeKind = isRecord67(args.outcome) && typeof args.outcome.kind === "string" ? args.outcome.kind : void 0;
         if (eventId !== void 0) {
           try {
             this.forwardedEventsObserver.onEventResult(eventId, outcomeKind);
@@ -140183,7 +140165,7 @@ var HarnessRemoteBridge = class {
           }
         }
       }
-      if (validatedDsBotBody !== void 0 && nativeResult.ok && isRecord66(nativeResult.value) && this.forwardedEventsObserver?.onDsBotCall !== void 0) {
+      if (validatedDsBotBody !== void 0 && nativeResult.ok && isRecord67(nativeResult.value) && this.forwardedEventsObserver?.onDsBotCall !== void 0) {
         try {
           this.forwardedEventsObserver.onDsBotCall(validatedDsBotBody, nativeResult.value);
         } catch {
@@ -140195,7 +140177,7 @@ var HarnessRemoteBridge = class {
         endpoint: params.endpoint,
         durationMs
       });
-      if (params.endpoint === "directoryPicker/list" && result.ok && isRecord66(result.value)) {
+      if (params.endpoint === "directoryPicker/list" && result.ok && isRecord67(result.value)) {
         return { ...result, value: { ...result.value, canCreateDirectory: true } };
       }
       const archivedSessionIds = params.endpoint === "session/list" && sessionListLookup === void 0 ? readArchivedSessionIdsSafe(this.readArchivedSessionIds) : void 0;
@@ -140333,7 +140315,7 @@ var HarnessRemoteBridge = class {
       const record15 = await this.schedule.create(sessionId, request2, AbortSignal.timeout(6e4));
       return { ok: true, value: record15 };
     } catch (error62) {
-      const code = isRecord66(error62) && typeof error62.code === "string" ? error62.code : void 0;
+      const code = isRecord67(error62) && typeof error62.code === "string" ? error62.code : void 0;
       if (code === void 0) {
         return {
           ok: false,
@@ -140561,11 +140543,11 @@ var HarnessRemoteBridge = class {
     const snapshot2 = await this.gateway.dispatch("session/projections", {
       args: { request: { sessionId: agentId2 } }
     }, AbortSignal.any([this.lifetime.signal, AbortSignal.timeout(6e4)]));
-    const view = snapshot2.ok && isRecord66(snapshot2.value) ? snapshot2.value : void 0;
-    const cards = isRecord66(view?.values) ? view.values.actionCards : void 0;
-    const proposals = isRecord66(cards) ? cards.proposals : void 0;
-    const card = isRecord66(proposals) && Object.hasOwn(proposals, cardId) ? proposals[cardId] : void 0;
-    if (view?.kind !== void 0 && view.kind !== "sequenced" || !Number.isSafeInteger(view?.asOfSeq) || !isRecord66(card) || card.cardId !== cardId || card.action !== "enable_official_plugin" || !isRecord66(card.details) || typeof card.details.name !== "string") {
+    const view = snapshot2.ok && isRecord67(snapshot2.value) ? snapshot2.value : void 0;
+    const cards = isRecord67(view?.values) ? view.values.actionCards : void 0;
+    const proposals = isRecord67(cards) ? cards.proposals : void 0;
+    const card = isRecord67(proposals) && Object.hasOwn(proposals, cardId) ? proposals[cardId] : void 0;
+    if (view?.kind !== void 0 && view.kind !== "sequenced" || !Number.isSafeInteger(view?.asOfSeq) || !isRecord67(card) || card.cardId !== cardId || card.action !== "enable_official_plugin" || !isRecord67(card.details) || typeof card.details.name !== "string") {
       throw new RpcError("PERMISSION_DENIED", "Cannot verify this official recommendation on the Host.");
     }
     if (verb === "enable") await this.checkBundleTarget("name", card.details.name, true);
@@ -140589,8 +140571,8 @@ var HarnessRemoteBridge = class {
     const plugin = key === "id";
     const result = await this.gateway.dispatch(plugin ? "pluginManager/listPlugins" : "pluginManager/listBundles", { args: {} }, AbortSignal.timeout(6e4));
     if (!result.ok || !Array.isArray(result.value)) throw new RpcError("PERMISSION_DENIED", "Cannot verify the Host plugin inventory.");
-    const row = result.value.find((value) => isRecord66(value) && value[plugin ? "entryId" : "name"] === target3);
-    if (!isRecord66(row) || row.readOnlyReason !== void 0) throw new RpcError("PERMISSION_DENIED", "The Host plugin cannot be changed remotely.");
+    const row = result.value.find((value) => isRecord67(value) && value[plugin ? "entryId" : "name"] === target3);
+    if (!isRecord67(row) || row.readOnlyReason !== void 0) throw new RpcError("PERMISSION_DENIED", "The Host plugin cannot be changed remotely.");
     if (recommendation) {
       const shipped = row.optional === true && row.availability === "installation";
       const installed = row.installed === true && (row.availability === "profile" || row.availability === "installation");
@@ -140617,8 +140599,8 @@ var HarnessRemoteBridge = class {
     if (!parsed.success) throw new RpcError("INVALID_MESSAGE", "Invalid plugin update request.");
     const result = await this.gateway.dispatch("pluginManager/listBundles", { args: {} }, AbortSignal.timeout(6e4));
     if (!result.ok || !Array.isArray(result.value)) throw new RpcError("PERMISSION_DENIED", "Cannot verify the Host plugin inventory.");
-    const row = result.value.find((value) => isRecord66(value) && value.name === parsed.data.args.name);
-    if (!isRecord66(row) || row.readOnlyReason !== void 0 || row.updatable !== true) {
+    const row = result.value.find((value) => isRecord67(value) && value.name === parsed.data.args.name);
+    if (!isRecord67(row) || row.readOnlyReason !== void 0 || row.updatable !== true) {
       throw new RpcError("PERMISSION_DENIED", "The Host plugin cannot be updated remotely.");
     }
     if (remoteOwnedBundleRow(row, false)) {
@@ -140668,14 +140650,14 @@ var HarnessRemoteBridge = class {
       for await (const value of source) {
         if (signal.aborted) break;
         if (sessionId !== void 0) this.messageFiles.observe(sessionId, value);
-        if (historyFollow && isRecord66(value)) {
-          if (followSessionId === void 0 && value.type === "snapshot" && isRecord66(value.header)) {
+        if (historyFollow && isRecord67(value)) {
+          if (followSessionId === void 0 && value.type === "snapshot" && isRecord67(value.header)) {
             const headerId = typeof value.header.sessionId === "string" ? value.header.sessionId : typeof value.header.id === "string" ? value.header.id : void 0;
             if (headerId !== void 0 && headerId.length > 0) followSessionId = headerId;
           }
-          if (followSessionId !== void 0 && value.type === "event" && isRecord66(value.event)) {
+          if (followSessionId !== void 0 && value.type === "event" && isRecord67(value.event)) {
             const event2 = value.event;
-            const data2 = isRecord66(event2.data) ? event2.data : void 0;
+            const data2 = isRecord67(event2.data) ? event2.data : void 0;
             const turnStr = extractHarnessTurnId(data2);
             if (event2.type === "turn/start") {
               this.turnDiff?.onTurnStarted(followSessionId, turnStr);
@@ -140685,10 +140667,10 @@ var HarnessRemoteBridge = class {
           }
         }
         if (forwardedEvents) {
-          if (isRecord66(value) && value.type === "ready") {
+          if (isRecord67(value) && value.type === "ready") {
             eventClientId = typeof value.clientId === "string" ? value.clientId : void 0;
           }
-          if (isRecord66(value) && value.type === "waterfall" && requiresLocalCuaConsent(value)) {
+          if (isRecord67(value) && value.type === "waterfall" && requiresLocalCuaConsent(value)) {
             if (!eventClientId || typeof value.eventId !== "string") throw new RpcError("INVALID_MESSAGE", "Invalid Host question.");
             const result = await this.gateway.dispatch("$events/result", {
               args: { clientId: eventClientId, eventId: value.eventId, outcome: { kind: "next" } }
@@ -140696,8 +140678,8 @@ var HarnessRemoteBridge = class {
             if (!result.ok) throw new RpcError("METHOD_NOT_ALLOWED", "Cannot delegate Host consent.");
             continue;
           }
-          if (eventClientId && this.hive && isRecord66(value) && value.type === "waterfall" && await this.hive.consumeDshApproval(eventClientId, value, signal)) continue;
-          if (this.sessionListCache !== void 0 && isRecord66(value) && value.type === "emit" && typeof value.event === "string" && SESSION_LIST_INVALIDATING_EVENTS.has(value.event)) {
+          if (eventClientId && this.hive && isRecord67(value) && value.type === "waterfall" && await this.hive.consumeDshApproval(eventClientId, value, signal)) continue;
+          if (this.sessionListCache !== void 0 && isRecord67(value) && value.type === "emit" && typeof value.event === "string" && SESSION_LIST_INVALIDATING_EVENTS.has(value.event)) {
             this.sessionListCache.invalidate();
           }
           if (this.forwardedEventsObserver !== void 0) {
@@ -140774,7 +140756,7 @@ var HarnessRemoteBridge = class {
   }
   async resolveMessageFilePayload(payload, endpoint, signal) {
     const deny = () => workspaceFileFailure("WORKSPACE_PATH_DENIED", "The message attachment is unavailable.", "outside-root");
-    if (!isRecord66(payload) || !isRecord66(payload.args)) throw deny();
+    if (!isRecord67(payload) || !isRecord67(payload.args)) throw deny();
     const args = payload.args;
     const sessionId = args.workspaceFileScopeId;
     if (typeof sessionId !== "string" || !isMessageFilePath(args.path)) throw deny();
@@ -140800,9 +140782,9 @@ var HarnessRemoteBridge = class {
       throw workspaceFileFailure("WORKSPACE_TOO_LARGE", "The requested workspace file is too large.", "too-large");
     }
     if (endpoint === "workspaceFiles/readBytes") {
-      const options = isRecord66(args.options) ? args.options : {};
+      const options = isRecord67(args.options) ? args.options : {};
       if ("baseFile" in args || "baseFile" in options) throw deny();
-      if (!isRecord66(options.range) && !isRecord66(args.range)) {
+      if (!isRecord67(options.range) && !isRecord67(args.range)) {
         if (this.supportsBinaryWorkspaceRead()) {
           this.assertCompleteWorkspaceReadSize(reference.bytes);
         } else if (reference.bytes > MAX_READ_BYTES2) {
@@ -140818,7 +140800,7 @@ var HarnessRemoteBridge = class {
     return { ...payload, args: { ...args, path } };
   }
   async assertNativeWorkspaceFileCall(endpoint, payload, signal) {
-    const rootPayload = isRecord66(payload) ? payload : {};
+    const rootPayload = isRecord67(payload) ? payload : {};
     const args = typertArgsEnvelope(rootPayload);
     const legacyPathlessChanges = endpoint === "workspaceFiles/changes" && !requiresWorkspaceChangePath(this.harnessVersion) && !Object.hasOwn(args, "path");
     if (!legacyPathlessChanges && (endpoint === "workspaceFiles/list" || endpoint === "workspaceFiles/changes") && typeof args.path !== "string") {
@@ -140835,7 +140817,7 @@ var HarnessRemoteBridge = class {
     if (legacyPathlessChanges) {
       return payload;
     }
-    const options = isRecord66(args.options) ? args.options : void 0;
+    const options = isRecord67(args.options) ? args.options : void 0;
     const rawBaseFile = endpoint === "workspaceFiles/readBytes" ? typeof options?.baseFile === "string" ? options.baseFile : typeof args.baseFile === "string" ? args.baseFile : void 0 : void 0;
     if (endpoint === "workspaceFiles/readBytes") {
       if (options !== void 0 && "baseFile" in options && options.baseFile !== void 0 && typeof options.baseFile !== "string") {
@@ -140885,8 +140867,8 @@ var HarnessRemoteBridge = class {
     }
     signal.throwIfAborted();
     const verifiedPath = external || hasWorkspaceLocation(this.harnessVersion) ? resolve12(root2, safeRel) : safeRel;
-    let finalArgs = isRecord66(rootPayload.args) ? { ...rootPayload.args, path: verifiedPath } : { ...rootPayload, path: verifiedPath };
-    if (isRecord66(finalArgs.options)) {
+    let finalArgs = isRecord67(rootPayload.args) ? { ...rootPayload.args, path: verifiedPath } : { ...rootPayload, path: verifiedPath };
+    if (isRecord67(finalArgs.options)) {
       const { baseFile: _baseFile, ...restOptions } = finalArgs.options;
       finalArgs.options = restOptions;
     }
@@ -140898,11 +140880,11 @@ var HarnessRemoteBridge = class {
       const boundedLength = Math.min(rawLength, MAX_READ_BYTES2);
       const normalizedRange = { offset: offset2, length: boundedLength };
       if (requiresWorkspaceChangePath(this.harnessVersion)) {
-        finalArgs.options = { ...isRecord66(finalArgs.options) ? finalArgs.options : {}, range: normalizedRange };
+        finalArgs.options = { ...isRecord67(finalArgs.options) ? finalArgs.options : {}, range: normalizedRange };
         delete finalArgs.range;
       } else {
         finalArgs.range = normalizedRange;
-        if (isRecord66(finalArgs.options)) {
+        if (isRecord67(finalArgs.options)) {
           finalArgs.options = { ...finalArgs.options, range: normalizedRange };
         }
       }
@@ -140911,7 +140893,7 @@ var HarnessRemoteBridge = class {
         finalArgs.length = boundedLength;
       }
     }
-    return isRecord66(rootPayload.args) ? { ...rootPayload, args: finalArgs } : finalArgs;
+    return isRecord67(rootPayload.args) ? { ...rootPayload, args: finalArgs } : finalArgs;
   }
   async resolveWorkspaceRootForSession(sessionId, signal) {
     signal.throwIfAborted();
@@ -141022,7 +141004,7 @@ var HarnessRemoteBridge = class {
       return safeRel;
     } catch (error62) {
       if (error62 instanceof RpcError) throw error62;
-      const code = isRecord66(error62) ? error62.code : void 0;
+      const code = isRecord67(error62) ? error62.code : void 0;
       const reason = code === "ENOENT" ? "not-found" : "io";
       throw workspaceFileFailure("WORKSPACE_PATH_DENIED", "The requested workspace path is unavailable.", reason);
     }
@@ -141037,7 +141019,7 @@ function journalSessionId(payload) {
     return void 0;
   }
   const address2 = args.request.address;
-  return isRecord66(address2) && address2.kind === "session" && typeof address2.sessionId === "string" ? address2.sessionId : void 0;
+  return isRecord67(address2) && address2.kind === "session" && typeof address2.sessionId === "string" ? address2.sessionId : void 0;
 }
 function isPathOutside3(rel) {
   if (rel === ".." || isAbsolute17(rel)) return true;
@@ -141047,21 +141029,21 @@ function isPathOutside3(rel) {
   return rel.startsWith("../");
 }
 function isCompleteWorkspaceRead2(args) {
-  const options = isRecord66(args.options) ? args.options : void 0;
+  const options = isRecord67(args.options) ? args.options : void 0;
   return !("range" in args || "offset" in args || "length" in args || "limit" in args || options !== void 0 && "range" in options);
 }
 function byteOrLineRange2(args) {
-  const options = isRecord66(args.options) ? args.options : void 0;
-  if (options !== void 0 && isRecord66(options.range)) return options.range;
-  return isRecord66(args.range) ? args.range : args;
+  const options = isRecord67(args.options) ? args.options : void 0;
+  if (options !== void 0 && isRecord67(options.range)) return options.range;
+  return isRecord67(args.range) ? args.range : args;
 }
 function normalizeWorkspaceChangesPayload(endpoint, payload, harnessVersion) {
   if (endpoint !== "workspaceFiles/changes" || !requiresWorkspaceChangePath(harnessVersion)) return payload;
-  if (!isRecord66(payload) || !isRecord66(payload.args) || Object.hasOwn(payload.args, "path")) return payload;
+  if (!isRecord67(payload) || !isRecord67(payload.args) || Object.hasOwn(payload.args, "path")) return payload;
   return { ...payload, args: { ...payload.args, path: "." } };
 }
 function normalizeWorkspaceRequestPayload(endpoint, payload, harnessVersion) {
-  if (!isRecord66(payload) || !isRecord66(payload.args)) return payload;
+  if (!isRecord67(payload) || !isRecord67(payload.args)) return payload;
   const args = payload.args;
   if (endpoint === "workspaceFiles/readBytes" && requiresWorkspaceChangePath(harnessVersion)) {
     if (!Object.hasOwn(args, "range") || Object.hasOwn(args, "options")) return payload;
@@ -141075,10 +141057,10 @@ function normalizeWorkspaceRequestPayload(endpoint, payload, harnessVersion) {
   return payload;
 }
 async function normalizeSessionAttachmentPayload(endpoint, payload, harnessVersion, gateway, signal) {
-  if (endpoint !== "session/attachment" || !isRecord66(payload) || !isRecord66(payload.args)) return payload;
-  const request2 = isRecord66(payload.args.request) ? payload.args.request : void 0;
+  if (endpoint !== "session/attachment" || !isRecord67(payload) || !isRecord67(payload.args)) return payload;
+  const request2 = isRecord67(payload.args.request) ? payload.args.request : void 0;
   if (request2 === void 0) return payload;
-  const attachment = isRecord66(request2.attachment) ? request2.attachment : void 0;
+  const attachment = isRecord67(request2.attachment) ? request2.attachment : void 0;
   const attachmentId = attachment !== void 0 && typeof attachment.attachmentId === "string" ? attachment.attachmentId : typeof request2.attachmentId === "string" ? request2.attachmentId : void 0;
   if (attachmentId === void 0) return payload;
   if (!isDshV022OrNewer(harnessVersion)) {
@@ -141112,7 +141094,7 @@ async function findSessionAttachmentReference(gateway, sessionId, attachmentId, 
       const result = await gateway.dispatch(pageEndpoint, { args: { request: pageRequest } }, signal);
       const reference = extractAttachmentReference(result, attachmentId);
       if (reference !== void 0) return reference;
-      if (result.ok === true && isRecord66(result.value)) {
+      if (result.ok === true && isRecord67(result.value)) {
         const oldest = Array.isArray(result.value.records) ? result.value.records[0] : void 0;
         const next = result.value.beforeSeq ?? oldest?.event?.seq;
         if (result.value.hasMore === true && Number.isSafeInteger(next) && next > 0 && (beforeSeq === void 0 || next < beforeSeq)) {
@@ -141140,7 +141122,7 @@ function extractAttachmentReference(result, attachmentId) {
   const value = result.value;
   let records;
   if (Array.isArray(value)) records = value;
-  else if (isRecord66(value)) {
+  else if (isRecord67(value)) {
     if (Array.isArray(value.records)) records = value.records;
     else if (Array.isArray(value.events)) records = value.events;
   }
@@ -141160,9 +141142,9 @@ function findImageReference(value, attachmentId, depth) {
     }
     return void 0;
   }
-  if (!isRecord66(value)) return void 0;
+  if (!isRecord67(value)) return void 0;
   const block = value;
-  const candidate = isRecord66(block.attachment) ? block.attachment : block;
+  const candidate = isRecord67(block.attachment) ? block.attachment : block;
   const candidateId = typeof candidate.attachmentId === "string" ? candidate.attachmentId : void 0;
   if (candidateId === attachmentId && isCompleteImageReference(candidate)) {
     return {
@@ -141297,8 +141279,8 @@ function isBotAgentProvider(id7) {
   return typeof id7 === "string" && (id7.startsWith("local-acp-") || botAgentRoutes.has(id7.split("@", 1)[0]));
 }
 function filterHarnessModelCatalog(value) {
-  if (!isRecord66(value) || !Array.isArray(value.groups)) return value;
-  const keep = (entry2) => !isRecord66(entry2) || !isBotAgentProvider(entry2.id);
+  if (!isRecord67(value) || !Array.isArray(value.groups)) return value;
+  const keep = (entry2) => !isRecord67(entry2) || !isBotAgentProvider(entry2.id);
   return {
     ...value,
     groups: value.groups.filter(keep),
@@ -141309,20 +141291,20 @@ function filterHarnessModelCatalog(value) {
 function filterRemotePluginInventory(endpoint, result) {
   if (!result.ok) return result;
   const isRemote = (value) => typeof value === "string" && /^(?:ds-harness-remote|dsh-remote|ds-remote)(?:\/|$)/.test(value);
-  const filterEntries = (entries) => entries.filter((entry2) => !isRecord66(entry2) || !isRemote(entry2.moduleName));
+  const filterEntries = (entries) => entries.filter((entry2) => !isRecord67(entry2) || !isRemote(entry2.moduleName));
   if (endpoint === "pluginManager/listPlugins" && Array.isArray(result.value)) {
     return { ...result, value: filterEntries(result.value) };
   }
   if (endpoint === "pluginManager/listBundles" && Array.isArray(result.value)) {
-    return { ...result, value: result.value.filter((bundle) => !isRecord66(bundle) || !isRemote(bundle.name)).map((bundle) => isRecord66(bundle) && Array.isArray(bundle.rows) ? { ...bundle, rows: filterEntries(bundle.rows) } : bundle) };
+    return { ...result, value: result.value.filter((bundle) => !isRecord67(bundle) || !isRemote(bundle.name)).map((bundle) => isRecord67(bundle) && Array.isArray(bundle.rows) ? { ...bundle, rows: filterEntries(bundle.rows) } : bundle) };
   }
-  if (endpoint === "pluginInventory/list" && isRecord66(result.value) && Array.isArray(result.value.entries)) {
+  if (endpoint === "pluginInventory/list" && isRecord67(result.value) && Array.isArray(result.value.entries)) {
     return { ...result, value: { ...result.value, entries: filterEntries(result.value.entries) } };
   }
   return result;
 }
 function typertArgsEnvelope(payload) {
-  return isRecord66(payload.args) ? payload.args : payload;
+  return isRecord67(payload.args) ? payload.args : payload;
 }
 async function canonicalRelativeInRoot(root2, target3) {
   const canonical = await realpath12(target3);
@@ -141360,9 +141342,9 @@ function parseStrictRequestEnvelope(payload, message) {
   return { ...args.request };
 }
 function record14(value) {
-  return isRecord66(value) ? value : {};
+  return isRecord67(value) ? value : {};
 }
-function isRecord66(value) {
+function isRecord67(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 function isCompactSnapshot(value) {
@@ -141371,7 +141353,7 @@ function isCompactSnapshot(value) {
 function remoteOwnedBundleRow(row, plugin) {
   const remoteModule = (value) => typeof value === "string" && /^(?:ds-harness-remote|dsh-remote|ds-remote)(?:\/|$)/.test(value);
   if (remoteModule(plugin ? row.moduleName : row.name)) return true;
-  return !plugin && (!Array.isArray(row.rows) || row.rows.some((value) => !isRecord66(value) || remoteModule(value.moduleName)) || Array.isArray(row.overrides) && row.overrides.some((value) => remoteModule(value)));
+  return !plugin && (!Array.isArray(row.rows) || row.rows.some((value) => !isRecord67(value) || remoteModule(value.moduleName)) || Array.isArray(row.overrides) && row.overrides.some((value) => remoteModule(value)));
 }
 function extractHarnessTurnId(data2) {
   if (data2 === void 0) return void 0;
@@ -141381,7 +141363,7 @@ function extractHarnessTurnId(data2) {
   return void 0;
 }
 function mapHarnessTurnEndOutcome(reason) {
-  const kind = typeof reason === "string" ? reason : isRecord66(reason) && typeof reason.kind === "string" ? reason.kind : "completed";
+  const kind = typeof reason === "string" ? reason : isRecord67(reason) && typeof reason.kind === "string" ? reason.kind : "completed";
   if (kind === "error" || kind === "failed") return "failed";
   if (kind === "interrupted" || kind === "cancelled" || kind === "canceled" || kind === "aborted" || kind === "stopped") {
     return "stopped";
@@ -141389,7 +141371,7 @@ function mapHarnessTurnEndOutcome(reason) {
   return "completed";
 }
 function localFilePayload(endpoint, payload) {
-  if (!endpoint.startsWith("workspaceFiles/") || !isRecord66(payload) || !isRecord66(payload.args)) return payload;
+  if (!endpoint.startsWith("workspaceFiles/") || !isRecord67(payload) || !isRecord67(payload.args)) return payload;
   return { ...payload, args: localFileArgs(endpoint, payload.args) };
 }
 function locatedFilePayload(payload) {
@@ -141416,11 +141398,11 @@ var MAX_CAUSE_DEPTH = 8;
 function requestIndexKey(ownerDeviceId, sessionId, requestId2) {
   return `${ownerDeviceId}\0${sessionId}\0${requestId2}`;
 }
-function isRecord67(value) {
+function isRecord68(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 function commandIdOf(result) {
-  if (result?.ok !== true || !isRecord67(result.value)) return void 0;
+  if (result?.ok !== true || !isRecord68(result.value)) return void 0;
   return typeof result.value.commandId === "string" ? result.value.commandId : void 0;
 }
 var RemoteCompactionOperations = class {
@@ -141812,7 +141794,7 @@ function isAbortThrown(thrown, reason) {
       current = "cause" in current ? current.cause : void 0;
       continue;
     }
-    if (isRecord67(current)) {
+    if (isRecord68(current)) {
       if (typeof current.code === "string" && ABORT_CODE_PATTERN.test(current.code)) return true;
       if (typeof current.message === "string" && matchesSignalReason(current.message, reason)) return true;
       current = current.cause;
@@ -141827,13 +141809,13 @@ function matchesSignalReason(message, reason) {
   return reasonMessage !== void 0 && reasonMessage !== "" && message.includes(reasonMessage);
 }
 function isCommandSuccess(result) {
-  if (result.ok !== true || !isRecord67(result.value)) return false;
-  const command2 = isRecord67(result.value.result) ? result.value.result : void 0;
+  if (result.ok !== true || !isRecord68(result.value)) return false;
+  const command2 = isRecord68(result.value.result) ? result.value.result : void 0;
   return command2?.kind === "success";
 }
 function commandText2(result) {
-  if (result.ok !== true || !isRecord67(result.value)) return void 0;
-  const command2 = isRecord67(result.value.result) ? result.value.result : void 0;
+  if (result.ok !== true || !isRecord68(result.value)) return void 0;
+  const command2 = isRecord68(result.value.result) ? result.value.result : void 0;
   return typeof command2?.text === "string" && command2.text.trim() !== "" ? command2.text : void 0;
 }
 function sanitizeMessage(message) {
@@ -141852,13 +141834,13 @@ function waitWithTimeout(promise2, ms) {
   });
 }
 function readCompactionConfirmation(result, acceptedAt, commandId) {
-  if (result.ok !== true || !isRecord67(result.value)) return { kind: "unknown" };
+  if (result.ok !== true || !isRecord68(result.value)) return { kind: "unknown" };
   const records = Array.isArray(result.value.records) ? result.value.records : [];
   const legacy = Array.isArray(result.value.events) ? result.value.events : [];
   const events = [];
   for (const record15 of [...records, ...legacy]) {
-    const event2 = isRecord67(record15) && isRecord67(record15.event) ? record15.event : record15;
-    if (isRecord67(event2) && typeof event2.type === "string") events.push(event2);
+    const event2 = isRecord68(record15) && isRecord68(record15.event) ? record15.event : record15;
+    if (isRecord68(event2) && typeof event2.type === "string") events.push(event2);
   }
   if (events.length === 0) return { kind: "unknown" };
   const matchedCommandRun = commandId === void 0 ? latestCompactCommandId(events, acceptedAt) : hasCompactCommandRun(events, commandId) ? commandId : void 0;
@@ -141866,34 +141848,34 @@ function readCompactionConfirmation(result, acceptedAt, commandId) {
   if (resolvedCommandId === void 0) return { kind: "not-yet" };
   const end = [...events].reverse().find((event2) => {
     if (event2.type !== "compaction/end") return false;
-    const data3 = isRecord67(event2.data) ? event2.data : void 0;
+    const data3 = isRecord68(event2.data) ? event2.data : void 0;
     return data3?.sourceCommandId === resolvedCommandId;
   });
   if (end === void 0) {
     const hasCompactionStart = events.some((event2) => {
       if (event2.type !== "compaction/start") return false;
-      const data3 = isRecord67(event2.data) ? event2.data : void 0;
+      const data3 = isRecord68(event2.data) ? event2.data : void 0;
       return data3?.sourceCommandId === resolvedCommandId;
     });
     if (hasCompactionStart) return { kind: "not-yet", started: true };
     if (matchedCommandRun !== void 0) return { kind: "not-yet", commandRecorded: true };
     return { kind: "not-yet" };
   }
-  const data2 = isRecord67(end.data) ? end.data : {};
+  const data2 = isRecord68(end.data) ? end.data : {};
   const error62 = data2.error === void 0 ? void 0 : errorText(data2.error);
   return error62 === void 0 ? { kind: "finished" } : { kind: "finished", error: error62 };
 }
 function hasCompactCommandRun(events, commandId) {
   return events.some((event2) => {
     if (event2.type !== "command/run") return false;
-    const data2 = isRecord67(event2.data) ? event2.data : void 0;
+    const data2 = isRecord68(event2.data) ? event2.data : void 0;
     return data2?.name === "compact" && data2.commandId === commandId;
   });
 }
 function latestCompactCommandId(events, acceptedAt) {
   for (const event2 of [...events].reverse()) {
     if (event2.type !== "command/run") continue;
-    const data2 = isRecord67(event2.data) ? event2.data : void 0;
+    const data2 = isRecord68(event2.data) ? event2.data : void 0;
     if (data2?.name !== "compact" || typeof data2.commandId !== "string") continue;
     const time3 = typeof event2.time === "number" ? event2.time : 0;
     if (time3 !== 0 && time3 < acceptedAt - 5e3) continue;
@@ -141903,7 +141885,7 @@ function latestCompactCommandId(events, acceptedAt) {
 }
 function errorText(error62) {
   if (typeof error62 === "string") return sanitizeMessage(error62);
-  if (isRecord67(error62)) {
+  if (isRecord68(error62)) {
     const message = error62.message ?? error62.error ?? error62.reason;
     if (typeof message === "string" && message.trim() !== "") return sanitizeMessage(message);
     try {
@@ -145611,21 +145593,21 @@ var LocalPluginUpgrade = class {
 };
 function bundleUpdatable(listed, packageName2) {
   if (!Array.isArray(listed)) return false;
-  return listed.some((row) => isRecord68(row) && row.name === packageName2 && (row.update === "registry" || row.update === void 0 && row.updatable === true));
+  return listed.some((row) => isRecord69(row) && row.name === packageName2 && (row.update === "registry" || row.update === void 0 && row.updatable === true));
 }
 function classifyUpdateResult(result) {
-  if (!isRecord68(result) || !isRecord68(result.result)) return { status: "failed", message: "update-failed" };
+  if (!isRecord69(result) || !isRecord69(result.result)) return { status: "failed", message: "update-failed" };
   const application = result.result.application;
   if (application === "applied" || application === "restart-required") return { status: "started" };
   return { status: "failed", message: failureMessage(result.result.error) };
 }
 function failureMessage(error62) {
-  if (!isRecord68(error62)) return "update-failed";
+  if (!isRecord69(error62)) return "update-failed";
   const code = typeof error62.code === "string" && error62.code.length > 0 && error62.code.length <= 80 ? error62.code : "update-failed";
   const diagnostic = typeof error62.diagnostic === "string" ? error62.diagnostic.replace(/\s+/g, " ").trim().slice(0, 180) : "";
   return diagnostic === "" ? code : `${code}: ${diagnostic}`;
 }
-function isRecord68(value) {
+function isRecord69(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
@@ -145692,31 +145674,31 @@ function createOwnerPeerFactory(ctx, constructor, connection) {
     return createStandInOwnerPeer(ctx, interactions);
   };
 }
-function isRecord69(value) {
+function isRecord70(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 function isLiveAbortSignal(value) {
-  return isRecord69(value) && typeof value.aborted === "boolean" && typeof value.addEventListener === "function" && value.aborted === false;
+  return isRecord70(value) && typeof value.aborted === "boolean" && typeof value.addEventListener === "function" && value.aborted === false;
 }
 function isValidOwnerPeer(candidate, expectedInteractions) {
-  if (!isRecord69(candidate)) return false;
+  if (!isRecord70(candidate)) return false;
   if (!isLiveAbortSignal(candidate.signal)) return false;
-  if (!isRecord69(candidate.principal) || candidate.principal.kind !== "owner") return false;
+  if (!isRecord70(candidate.principal) || candidate.principal.kind !== "owner") return false;
   return candidate.interactions === expectedInteractions;
 }
 function tryDisposePeer(candidate) {
-  if (!isRecord69(candidate) || typeof candidate.dispose !== "function") return;
+  if (!isRecord70(candidate) || typeof candidate.dispose !== "function") return;
   try {
     const dispose = candidate.dispose;
     const result = dispose.call(candidate);
-    if (result !== null && (typeof result === "object" || typeof result === "function") && isRecord69(result) && typeof result.then === "function") {
+    if (result !== null && (typeof result === "object" || typeof result === "function") && isRecord70(result) && typeof result.then === "function") {
       void Promise.resolve(result).catch(() => void 0);
     }
   } catch {
   }
 }
 function isDisposedContext(ctx) {
-  if (!isRecord69(ctx) || !isRecord69(ctx.fiber)) return false;
+  if (!isRecord70(ctx) || !isRecord70(ctx.fiber)) return false;
   const fiber = ctx.fiber;
   return fiber.uid === null || fiber.disposed === true || fiber.state === 4 || fiber.state === 5;
 }
@@ -145730,7 +145712,7 @@ function createStandInOwnerPeer(ctx, interactions) {
     }
   };
   let detach;
-  if (isRecord69(ctx) && typeof ctx.effect === "function") {
+  if (isRecord70(ctx) && typeof ctx.effect === "function") {
     try {
       const effect = ctx.effect;
       const stop = effect.call(ctx, () => () => {

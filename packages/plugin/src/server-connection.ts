@@ -15,9 +15,7 @@ import {
   AGENT_SHARE_SCOPE,
   agentShareLeaseSchema,
   ATTENTION_SIGNAL_CAPABILITY,
-  MAX_WORKSPACE_UPLOAD_BYTES,
   DEFAULT_HEARTBEAT_INTERVAL_MS,
-  MAX_HEARTBEAT_INTERVAL_MS,
   DEFAULT_PREVIOUS_LEG_DRAIN_MS,
   PROTOCOL_VERSION,
   SequencedCiphertextReorderBuffer,
@@ -27,9 +25,17 @@ import {
   WEBRTC_RESUME_CAPABILITY,
   RELAY_RESUME_CAPABILITY,
   attentionDigestSchema,
+  connectionLeaseAckSchema,
+  connectIncomingPayloadSchema,
+  controlErrorPayloadSchema,
+  helloAckPayloadSchema,
+  relayPayloadSchema,
+  secureHandshakePayloadSchema,
+  signalIcePayloadSchema,
+  signalPayloadSchema,
+  transportSelectedPayloadSchema,
   classifyControlClose,
   type AttentionDigest,
-  type ConnectionLeaseAck,
   SecureMessageCodec,
   acceptNegotiatedCapabilities,
   createControlFrame,
@@ -86,6 +92,31 @@ interface WebSocketLike {
   onclose: ((event: { code: number; reason: string }) => void) | null
   send(data: string): void
   close(code?: number, reason?: string): void
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function isWebSocketLike(value: unknown): value is WebSocketLike {
+  return isRecord(value)
+    && typeof value.readyState === 'number'
+    && typeof value.send === 'function'
+    && typeof value.close === 'function'
+}
+
+function terminateSocket(socket: unknown): void {
+  if (isRecord(socket) && typeof socket.terminate === 'function') socket.terminate()
+}
+
+function parseControlPayload<T>(
+  schema: { safeParse(value: unknown): { success: true; data: T } | { success: false } },
+  value: unknown,
+  message: string,
+): T {
+  const parsed = schema.safeParse(value)
+  if (!parsed.success) throw new ControlConnectionError('INVALID_MESSAGE', message)
+  return parsed.data
 }
 
 type RelayAssignment = Pick<ConnectIncomingPayload, 'relayEndpoint' | 'relayTicket' | 'relayNodeId' | 'relayEpoch'>
@@ -170,7 +201,11 @@ export class HostServerConnection {
     private readonly api: HostServerApi,
     private readonly connections: ConnectionController,
     private readonly logger: SafeLogger,
-    private readonly createWebSocket: WebSocketFactory = url => createNodeWebSocket(url) as unknown as WebSocketLike,
+    private readonly createWebSocket: WebSocketFactory = url => {
+      const socket: unknown = createNodeWebSocket(url)
+      if (!isWebSocketLike(socket)) throw new Error('The Node WebSocket factory returned an invalid socket.')
+      return socket
+    },
     private readonly rtcFactoryProvider?: () => Promise<RtcPeerConnectionFactory | undefined>,
     private readonly hostCapabilities: () => readonly string[] = () => [],
     private readonly harnessVersion?: string,
@@ -400,7 +435,7 @@ export class HostServerConnection {
               } catch {
                 // Ignore close failures on an abandoned socket.
               }
-              ;(socket as { terminate?: () => void }).terminate?.()
+              terminateSocket(socket)
             }
           : null
         socket.onmessage = null
@@ -604,7 +639,7 @@ export class HostServerConnection {
             // Half-open or CONNECTING sockets may fail to send a close frame; settle below.
           }
         }
-        ;(socket as { terminate?: () => void }).terminate?.()
+        terminateSocket(socket)
         handleClose({ code, reason }, true)
       }
       this.forceCloseSocket = closeSocket
@@ -788,7 +823,7 @@ export class HostServerConnection {
       return
     }
     if (frame.type === 'connection.lease.ack') {
-      const ack = frame.payload as ConnectionLeaseAck
+      const ack = connectionLeaseAckSchema.parse(frame.payload)
       this.tunnels.get(ack.connectionId)?.lease?.acknowledge(ack)
       return
     }
@@ -2505,92 +2540,40 @@ function decodeControl(data: unknown, limits: ControlFrameByteLimits): ReturnTyp
 }
 
 function requireHelloAck(value: unknown): HelloAckPayload {
-  const payload = requireObject(value)
-  if (payload.protocol !== PROTOCOL_VERSION || typeof payload.serverVersion !== 'string'
-    || typeof payload.connectionSessionId !== 'string' || !Number.isSafeInteger(payload.heartbeatIntervalMs)
-    || (payload.heartbeatIntervalMs as number) <= 0
-    || (payload.heartbeatIntervalMs as number) > MAX_HEARTBEAT_INTERVAL_MS
-    || !Number.isSafeInteger(payload.maxControlFrameBytes) || !Number.isSafeInteger(payload.maxRelayFrameBytes)) {
-    throw new ControlConnectionError('INVALID_MESSAGE', 'hello.ack payload is invalid.')
-  }
-  return payload as unknown as HelloAckPayload
+  return parseControlPayload(helloAckPayloadSchema, value, 'hello.ack payload is invalid.')
 }
 
 function requireConnectIncoming(value: unknown): ConnectIncomingPayload {
-  const payload = requireObject(value)
-  if (typeof payload.connectionId !== 'string' || typeof payload.clientDeviceId !== 'string'
-    || typeof payload.clientIdentityKey !== 'string' || (payload.authorization !== 'account' && payload.authorization !== 'agent-share')
-    || !Array.isArray(payload.preferredTransports)
-    || (payload.maxUploadBytes !== undefined
-      && (typeof payload.maxUploadBytes !== 'number'
-        || !Number.isSafeInteger(payload.maxUploadBytes)
-        || payload.maxUploadBytes <= 0
-        || payload.maxUploadBytes > MAX_WORKSPACE_UPLOAD_BYTES))) {
-    throw new ControlConnectionError('INVALID_MESSAGE', 'connect.incoming payload is invalid.')
-  }
-  return payload as unknown as ConnectIncomingPayload
+  return parseControlPayload(connectIncomingPayloadSchema, value, 'connect.incoming payload is invalid.')
 }
 
 function requireHandshake(value: unknown): SecureHandshakePayload {
-  const payload = requireObject(value)
-  if (typeof payload.connectionId !== 'string' || typeof payload.targetDeviceId !== 'string'
-    || !Number.isSafeInteger(payload.step) || typeof payload.data !== 'string') {
-    throw new ControlConnectionError('INVALID_MESSAGE', 'secure.handshake payload is invalid.')
-  }
-  return payload as unknown as SecureHandshakePayload
+  return parseControlPayload(secureHandshakePayloadSchema, value, 'secure.handshake payload is invalid.')
 }
 
 function requireRelay(value: unknown): RelayPayload {
-  const payload = requireObject(value)
-  if (typeof payload.connectionId !== 'string' || typeof payload.targetDeviceId !== 'string'
-    || !Number.isSafeInteger(payload.counter) || typeof payload.ciphertext !== 'string') {
-    throw new ControlConnectionError('INVALID_MESSAGE', 'relay payload is invalid.')
-  }
-  return payload as unknown as RelayPayload
+  return parseControlPayload(relayPayloadSchema, value, 'relay payload is invalid.')
 }
 
 function requireSignal(value: unknown): SignalPayload {
-  const payload = requireObject(value)
-  if (typeof payload.connectionId !== 'string' || typeof payload.targetDeviceId !== 'string'
-    || typeof payload.sdp !== 'string' || payload.sdp.length === 0) {
-    throw new ControlConnectionError('INVALID_MESSAGE', 'signal offer/answer payload is invalid.')
-  }
-  return payload as unknown as SignalPayload
+  return parseControlPayload(signalPayloadSchema, value, 'signal offer/answer payload is invalid.')
 }
 
 function requireSignalIce(value: unknown): SignalIcePayload {
-  const payload = requireObject(value)
-  if (typeof payload.connectionId !== 'string' || typeof payload.targetDeviceId !== 'string'
-    || typeof payload.candidate !== 'object' || payload.candidate === null || Array.isArray(payload.candidate)) {
-    throw new ControlConnectionError('INVALID_MESSAGE', 'signal.ice payload is invalid.')
-  }
-  return payload as unknown as SignalIcePayload
+  return parseControlPayload(signalIcePayloadSchema, value, 'signal.ice payload is invalid.')
 }
 
 function requireTransportSelected(value: unknown): TransportSelectedPayload {
-  const payload = requireObject(value)
-  if (typeof payload.connectionId !== 'string' || typeof payload.targetDeviceId !== 'string'
-    || (payload.transport !== 'lan' && payload.transport !== 'p2p'
-      && payload.transport !== 'turn' && payload.transport !== 'relay')) {
-    throw new ControlConnectionError('INVALID_MESSAGE', 'transport.selected payload is invalid.')
-  }
-  return payload as unknown as TransportSelectedPayload
+  return parseControlPayload(transportSelectedPayloadSchema, value, 'transport.selected payload is invalid.')
 }
 
 function requireControlError(value: unknown): ControlErrorPayload {
-  const payload = requireObject(value)
-  if (typeof payload.code !== 'string' || typeof payload.message !== 'string'
-    || (payload.connectionId !== undefined && (typeof payload.connectionId !== 'string' || payload.connectionId === ''))) {
-    throw new ControlConnectionError('INVALID_MESSAGE', 'error payload is invalid.')
-  }
-  return payload as unknown as ControlErrorPayload
+  return parseControlPayload(controlErrorPayloadSchema, value, 'error payload is invalid.')
 }
 
 function requireObject(value: unknown): Record<string, unknown> {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    throw new ControlConnectionError('INVALID_MESSAGE', 'Control payload must be an object.')
-  }
-  return value as Record<string, unknown>
+  if (!isRecord(value)) throw new ControlConnectionError('INVALID_MESSAGE', 'Control payload must be an object.')
+  return value
 }
 
 function objectValue(value: unknown, key: string): unknown { return requireObject(value)[key] }
