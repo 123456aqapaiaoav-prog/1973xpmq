@@ -39,6 +39,33 @@ import type {
 
 const hostedServerUrl = 'https://dsh.r2049.cn'
 
+interface FocusTarget {
+  focus(): void
+  readonly isConnected: boolean
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function isFocusTarget(value: unknown): value is FocusTarget {
+  return isRecord(value) && typeof value.focus === 'function' && typeof value.isConnected === 'boolean'
+}
+
+function containsChild(container: unknown, child: unknown): boolean {
+  return isRecord(container) && typeof container.contains === 'function' && container.contains(child) === true
+}
+
+function inputValue(event: Event): string | undefined {
+  const target: unknown = event.target
+  return isRecord(target) && typeof target.value === 'string' ? target.value : undefined
+}
+
+function inputChecked(event: Event): boolean | undefined {
+  const target: unknown = event.target
+  return isRecord(target) && typeof target.checked === 'boolean' ? target.checked : undefined
+}
+
 type DirectoryRequest = { kind: 'preview'; path: string } | { kind: 'browse' }
 
 declare function createRemoteSwitch(React: ClientReact): (props: {
@@ -52,7 +79,7 @@ export function createRemoteWorkspaceAction(React: ClientReact, portal?: PortalR
   const Switch = typeof createRemoteSwitch === 'function' ? createRemoteSwitch(React)
     : ({ label, checked, disabled, onChange }: Parameters<ReturnType<typeof createRemoteSwitch>>[0]) => React.createElement('input', {
       type: 'checkbox', role: 'switch', 'aria-label': label, checked, disabled,
-      onChange: (event: Event) => onChange((event.target as HTMLInputElement).checked),
+      onChange: (event: Event) => onChange((inputChecked(event) ?? false)),
     })
 
   function workspaceLabel(workspace: RemoteWorkspaceView & { sessionCount?: number }) {
@@ -291,8 +318,8 @@ export function createRemoteWorkspaceAction(React: ClientReact, portal?: PortalR
 
     React.useEffect(() => {
       if (!open) return
-      const active = document.activeElement as HTMLElement | null | undefined
-      const trigger = active != null && typeof active.focus === 'function' && pageRef.current?.contains(active) !== true ? active : null
+      const active: unknown = document.activeElement
+      const trigger = isFocusTarget(active) && !containsChild(pageRef.current, active) ? active : null
       restorePageFocusRef.current = true
       const frame = window.requestAnimationFrame(() => pageRef.current?.focus())
       return () => {
@@ -486,7 +513,7 @@ export function createRemoteWorkspaceAction(React: ClientReact, portal?: PortalR
                 } else {
                   const reason = devicesResult.reason
                   const code = typeof reason === 'object' && reason !== null && 'code' in reason
-                    ? String((reason as { code: unknown }).code) : ''
+                    ? String(isRecord(reason) ? reason.code : '') : ''
                   if (code === 'CONNECTION_FAILED' || messageOf(reason, t) === t('serverUnavailableError')) {
                     setDiscoveryUnavailable(true)
                   } else {
@@ -1470,7 +1497,7 @@ export function createRemoteWorkspaceAction(React: ClientReact, portal?: PortalR
       ? React.createElement('div', {
         className: 'dshRemoteConnectedMenu',
         onBlur: (event: FocusEvent) => {
-          if (!(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null)) setDevicesOpen(false)
+          if (!containsChild(event.currentTarget, event.relatedTarget)) setDevicesOpen(false)
         },
       },
         React.createElement('button', {
@@ -1722,7 +1749,7 @@ export function createRemoteWorkspaceAction(React: ClientReact, portal?: PortalR
                       React.createElement('input', {
                         value: clientVerification.code, disabled: busy, autoComplete: 'one-time-code', maxLength: 64,
                         placeholder: t('twoFactorCode'), 'aria-label': t('twoFactorCode'),
-                        onChange: (event: Event) => clientVerification.setCode((event.target as HTMLInputElement).value),
+                        onChange: (event: Event) => clientVerification.setCode((inputValue(event) ?? '')),
                       }),
                       React.createElement('button', {
                         type: 'button', disabled: busy || savingServer || serverDirty || !clientVerification.ready,
@@ -1735,11 +1762,11 @@ export function createRemoteWorkspaceAction(React: ClientReact, portal?: PortalR
                     : React.createElement(React.Fragment, null,
                       React.createElement('input', {
                         type: 'email', value: email, disabled: busy, autoComplete: 'username', placeholder: t('account'),
-                        'aria-label': t('account'), onChange: (event: Event) => setEmail((event.target as HTMLInputElement).value),
+                        'aria-label': t('account'), onChange: (event: Event) => setEmail((inputValue(event) ?? '')),
                       }),
                       React.createElement('input', {
                         type: 'password', value: password, disabled: busy, autoComplete: 'current-password', placeholder: t('password'),
-                        'aria-label': t('password'), onChange: (event: Event) => setPassword((event.target as HTMLInputElement).value),
+                        'aria-label': t('password'), onChange: (event: Event) => setPassword((inputValue(event) ?? '')),
                       }),
                       React.createElement('button', { type: 'button', disabled: busy || savingServer || serverDirty || loginServerUrl.trim() === '' || email.trim() === '' || password === '', onClick: () => void signInClient() }, t(busy ? 'signingIn' : 'startSignIn')),
                       React.createElement('p', { className: 'dshRemotePasswordHint' }, t('passwordHint'))))
@@ -1769,7 +1796,7 @@ export function createRemoteWorkspaceAction(React: ClientReact, portal?: PortalR
                       disabled: busy || savingServer, autoComplete: 'url',
                       placeholder: t('serverUrl'), onChange: (event: Event) => {
                         resetLoginFlow()
-                        setLoginServerUrl((event.target as HTMLInputElement).value)
+                        setLoginServerUrl((inputValue(event) ?? ''))
                       },
                     }),
                     React.createElement('div', { className: 'dshRemoteLoginServerActions' },
@@ -1810,11 +1837,11 @@ export function createRemoteWorkspaceAction(React: ClientReact, portal?: PortalR
                     React.createElement('strong', null, t('thisMachineHost')),
                     React.createElement('p', null, t('hostSignInHint')),
                     React.createElement('div', { className: 'dshRemoteHostRegister' },
-                      hostVerification.fields(t, busy, React.createElement('input', { type: 'email', value: hostEmail, disabled: busy, autoComplete: 'username', placeholder: t('serverAccountEmail'), 'aria-label': t('serverAccountEmail'), onChange: (event: Event) => setHostEmail((event.target as HTMLInputElement).value) }),
-                      React.createElement('input', { type: 'password', value: hostPassword, disabled: busy, autoComplete: 'current-password', placeholder: t('serverAccountPassword'), 'aria-label': t('serverAccountPassword'), onChange: (event: Event) => setHostPassword((event.target as HTMLInputElement).value) })),
+                      hostVerification.fields(t, busy, React.createElement('input', { type: 'email', value: hostEmail, disabled: busy, autoComplete: 'username', placeholder: t('serverAccountEmail'), 'aria-label': t('serverAccountEmail'), onChange: (event: Event) => setHostEmail((inputValue(event) ?? '')) }),
+                      React.createElement('input', { type: 'password', value: hostPassword, disabled: busy, autoComplete: 'current-password', placeholder: t('serverAccountPassword'), 'aria-label': t('serverAccountPassword'), onChange: (event: Event) => setHostPassword((inputValue(event) ?? '')) })),
                       React.createElement('button', { type: 'button', disabled: busy || (hostVerification.pending ? !hostVerification.ready : hostEmail.trim() === '' || hostPassword === ''), onClick: () => void authorizeHost('account') }, t(busy ? 'signingIn' : 'signInRegisterHost'))),
                     React.createElement('div', { className: 'dshRemoteHostRegister' },
-                      React.createElement('input', { value: hostRegistrationCode, disabled: busy, autoComplete: 'one-time-code', placeholder: t('hostRegistrationCode'), 'aria-label': t('hostRegistrationCode'), onChange: (event: Event) => setHostRegistrationCode((event.target as HTMLInputElement).value) }),
+                      React.createElement('input', { value: hostRegistrationCode, disabled: busy, autoComplete: 'one-time-code', placeholder: t('hostRegistrationCode'), 'aria-label': t('hostRegistrationCode'), onChange: (event: Event) => setHostRegistrationCode((inputValue(event) ?? '')) }),
                       React.createElement('button', { type: 'button', disabled: busy || hostRegistrationCode.trim() === '', onClick: () => void authorizeHost('code') }, t(busy ? 'registering' : 'useRegistrationCode'))))
                   : null,
                 React.createElement('div', { className: 'dshRemoteHostToolbar' },
@@ -1978,7 +2005,7 @@ export function createRemoteWorkspaceAction(React: ClientReact, portal?: PortalR
                           type: 'text', value: path, disabled: busy, spellCheck: false, autoComplete: 'off', dir: 'ltr',
                           'aria-label': t('currentDirectory'),
                           onChange: (event: Event) => {
-                            const value = (event.target as HTMLInputElement).value
+                            const value = (inputValue(event) ?? '')
                             setPath(value)
                             setDirectoryRequest(value.trim() ? { kind: 'preview', path: value.trim() } : undefined)
                             setDirectory(undefined)

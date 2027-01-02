@@ -8986,6 +8986,23 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
 
   // packages/plugin/src/client/workspaces.ts
   var hostedServerUrl = "https://dsh.r2049.cn";
+  function isRecord6(value) {
+    return typeof value == "object" && value !== null && !Array.isArray(value);
+  }
+  function isFocusTarget(value) {
+    return isRecord6(value) && typeof value.focus == "function" && typeof value.isConnected == "boolean";
+  }
+  function containsChild(container, child) {
+    return isRecord6(container) && typeof container.contains == "function" && container.contains(child) === !0;
+  }
+  function inputValue2(event) {
+    let target = event.target;
+    return isRecord6(target) && typeof target.value == "string" ? target.value : void 0;
+  }
+  function inputChecked2(event) {
+    let target = event.target;
+    return isRecord6(target) && typeof target.checked == "boolean" ? target.checked : void 0;
+  }
   function createRemoteWorkspaceAction(React, portal) {
     let ServerNotice = createServerNotice(React), HostPairingPanel = createHostPairingPanel(React), RemoteProgressView = createRemoteProgressView(React), Switch = typeof createRemoteSwitch == "function" ? createRemoteSwitch(React) : ({ label, checked, disabled, onChange }) => React.createElement("input", {
       type: "checkbox",
@@ -8993,7 +9010,7 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
       "aria-label": label,
       checked,
       disabled,
-      onChange: (event) => onChange(event.target.checked)
+      onChange: (event) => onChange(inputChecked2(event) ?? !1)
     });
     function workspaceLabel(workspace) {
       return React.createElement(
@@ -9055,7 +9072,7 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
         open || (setDevicesOpen(!1), qrFlowRun.current += 1, browseRun.current += 1, setDirectoryRequest(void 0), setQrSession(void 0), setQrImage(void 0), setQrExpired(!1), setQrFailed(!1), setBusy(!1));
       }, [open]), React.useEffect(() => {
         if (!open) return;
-        let active = pageDocument.activeElement, trigger = active != null && typeof active.focus == "function" && pageRef.current?.contains(active) !== !0 ? active : null;
+        let active = pageDocument.activeElement, trigger = isFocusTarget(active) && !containsChild(pageRef.current, active) ? active : null;
         restorePageFocusRef.current = !0;
         let frame = page.requestAnimationFrame(() => pageRef.current?.focus());
         return () => {
@@ -9165,7 +9182,7 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
                       setDevices(devicesResult.value), setDiscoveryUnavailable(!1);
                     else {
                       let reason = devicesResult.reason;
-                      (typeof reason == "object" && reason !== null && "code" in reason ? String(reason.code) : "") === "CONNECTION_FAILED" || messageOf(reason, t) === t("serverUnavailableError") ? setDiscoveryUnavailable(!0) : setError(connectionErrorMessageFor(reason, t));
+                      (typeof reason == "object" && reason !== null && "code" in reason ? String(isRecord6(reason) ? reason.code : "") : "") === "CONNECTION_FAILED" || messageOf(reason, t) === t("serverUnavailableError") ? setDiscoveryUnavailable(!0) : setError(connectionErrorMessageFor(reason, t));
                     }
                 } finally {
                   run === qrFlowRun.current && (setQrSession(void 0), setQrImage(void 0), setBusy(!1));
@@ -9524,7 +9541,7 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
         {
           className: "dshRemoteConnectedMenu",
           onBlur: (event) => {
-            event.currentTarget.contains(event.relatedTarget) || setDevicesOpen(!1);
+            containsChild(event.currentTarget, event.relatedTarget) || setDevicesOpen(!1);
           }
         },
         React.createElement("button", {
@@ -9846,7 +9863,7 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
                         maxLength: 64,
                         placeholder: t("twoFactorCode"),
                         "aria-label": t("twoFactorCode"),
-                        onChange: (event) => clientVerification.setCode(event.target.value)
+                        onChange: (event) => clientVerification.setCode(inputValue2(event) ?? "")
                       }),
                       React.createElement("button", {
                         type: "button",
@@ -9869,7 +9886,7 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
                         autoComplete: "username",
                         placeholder: t("account"),
                         "aria-label": t("account"),
-                        onChange: (event) => setEmail(event.target.value)
+                        onChange: (event) => setEmail(inputValue2(event) ?? "")
                       }),
                       React.createElement("input", {
                         type: "password",
@@ -9878,7 +9895,7 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
                         autoComplete: "current-password",
                         placeholder: t("password"),
                         "aria-label": t("password"),
-                        onChange: (event) => setPassword(event.target.value)
+                        onChange: (event) => setPassword(inputValue2(event) ?? "")
                       }),
                       React.createElement("button", { type: "button", disabled: busy || savingServer || serverDirty || loginServerUrl.trim() === "" || email.trim() === "" || password === "", onClick: () => void signInClient() }, t(busy ? "signingIn" : "startSignIn")),
                       React.createElement("p", { className: "dshRemotePasswordHint" }, t("passwordHint"))
@@ -9920,7 +9937,7 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
                       autoComplete: "url",
                       placeholder: t("serverUrl"),
                       onChange: (event) => {
-                        resetLoginFlow(), setLoginServerUrl(event.target.value);
+                        resetLoginFlow(), setLoginServerUrl(inputValue2(event) ?? "");
                       }
                     }),
                     React.createElement(
@@ -9992,15 +10009,15 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
                       hostVerification.fields(
                         t,
                         busy,
-                        React.createElement("input", { type: "email", value: hostEmail, disabled: busy, autoComplete: "username", placeholder: t("serverAccountEmail"), "aria-label": t("serverAccountEmail"), onChange: (event) => setHostEmail(event.target.value) }),
-                        React.createElement("input", { type: "password", value: hostPassword, disabled: busy, autoComplete: "current-password", placeholder: t("serverAccountPassword"), "aria-label": t("serverAccountPassword"), onChange: (event) => setHostPassword(event.target.value) })
+                        React.createElement("input", { type: "email", value: hostEmail, disabled: busy, autoComplete: "username", placeholder: t("serverAccountEmail"), "aria-label": t("serverAccountEmail"), onChange: (event) => setHostEmail(inputValue2(event) ?? "") }),
+                        React.createElement("input", { type: "password", value: hostPassword, disabled: busy, autoComplete: "current-password", placeholder: t("serverAccountPassword"), "aria-label": t("serverAccountPassword"), onChange: (event) => setHostPassword(inputValue2(event) ?? "") })
                       ),
                       React.createElement("button", { type: "button", disabled: busy || (hostVerification.pending ? !hostVerification.ready : hostEmail.trim() === "" || hostPassword === ""), onClick: () => void authorizeHost("account") }, t(busy ? "signingIn" : "signInRegisterHost"))
                     ),
                     React.createElement(
                       "div",
                       { className: "dshRemoteHostRegister" },
-                      React.createElement("input", { value: hostRegistrationCode, disabled: busy, autoComplete: "one-time-code", placeholder: t("hostRegistrationCode"), "aria-label": t("hostRegistrationCode"), onChange: (event) => setHostRegistrationCode(event.target.value) }),
+                      React.createElement("input", { value: hostRegistrationCode, disabled: busy, autoComplete: "one-time-code", placeholder: t("hostRegistrationCode"), "aria-label": t("hostRegistrationCode"), onChange: (event) => setHostRegistrationCode(inputValue2(event) ?? "") }),
                       React.createElement("button", { type: "button", disabled: busy || hostRegistrationCode.trim() === "", onClick: () => void authorizeHost("code") }, t(busy ? "registering" : "useRegistrationCode"))
                     )
                   ) : null,
@@ -10205,7 +10222,7 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
                         dir: "ltr",
                         "aria-label": t("currentDirectory"),
                         onChange: (event) => {
-                          let value = event.target.value;
+                          let value = inputValue2(event) ?? "";
                           setPath(value), setDirectoryRequest(value.trim() ? { kind: "preview", path: value.trim() } : void 0), setDirectory(void 0), setError(void 0);
                         }
                       }), React.createElement("button", {
@@ -10965,10 +10982,10 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
           httpStatus: response.status
         });
       let envelope = await response.json();
-      if (!isRecord6(envelope) || envelope.type !== "server-response" || envelope.rpcId !== rpcId || !isRecord6(envelope.result))
+      if (!isRecord7(envelope) || envelope.type !== "server-response" || envelope.rpcId !== rpcId || !isRecord7(envelope.result))
         throw new PluginRouteFailure("remote-plugin/control-invalid", "The local Remote control response is invalid. Reload the Remote plugin.");
       if (envelope.result.ok !== !0) {
-        let error = isRecord6(envelope.result.error) ? envelope.result.error : void 0, code = (isRecord6(error?.details) ? error.details : void 0)?.remoteCode ?? error?.code;
+        let error = isRecord7(envelope.result.error) ? envelope.result.error : void 0, code = (isRecord7(error?.details) ? error.details : void 0)?.remoteCode ?? error?.code;
         throw code === "FEATURE_NOT_SUPPORTED" || code === "METHOD_NOT_FOUND" ? new PluginRouteFailure("remote-plugin/host-unsupported", "The selected Host does not support plugin route forwarding. Update and reload Remote on the Host, then reconnect.") : code === "REMOTE_NOT_CONNECTED" || code === "TRANSPORT_CLOSED" ? new PluginRouteFailure("remote-plugin/disconnected", "The Remote Host is disconnected. Reconnect to load DS Bot.") : code === "INVALID_MESSAGE" ? new PluginRouteFailure("remote-plugin/operation-not-allowed", "This DS Bot operation is not allowed over Remote. Use the Host locally.") : new PluginRouteFailure("remote-plugin/control-rejected", "The Remote plugin route request was rejected by the control channel.");
       }
       return envelope.result.value;
@@ -11000,11 +11017,11 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
             errorName: sanitizeErrorName(error)
           }) : error);
         }
-        if (lifetime.throwIfAborted(), !isRecord6(status)) throw new PluginRouteFailure("remote-plugin/authority-unavailable", "The Remote plugin route authority is unavailable.");
+        if (lifetime.throwIfAborted(), !isRecord7(status)) throw new PluginRouteFailure("remote-plugin/authority-unavailable", "The Remote plugin route authority is unavailable.");
         if (status.mode === "local") return original(input, init);
         if (status.mode !== "remote") throw new PluginRouteFailure("remote-plugin/authority-unavailable", "The Remote plugin route authority is unavailable.");
         if (status.connected !== !0) throw new PluginRouteFailure("remote-plugin/disconnected", "The Remote Host is disconnected. Reconnect to load DS Bot.");
-        if (!isRecord6(status.remoteFeatures) || status.remoteFeatures.pluginRoute !== !0) throw new PluginRouteFailure("remote-plugin/host-unsupported", "The selected Host does not support plugin route forwarding. Update and reload Remote on the Host, then reconnect.");
+        if (!isRecord7(status.remoteFeatures) || status.remoteFeatures.pluginRoute !== !0) throw new PluginRouteFailure("remote-plugin/host-unsupported", "The selected Host does not support plugin route forwarding. Update and reload Remote on the Host, then reconnect.");
         if (status.backend !== void 0 && status.backend !== "harness") throw new PluginRouteFailure("remote-plugin/backend-unsupported", "DS Bot requires the Remote Harness catalog. Select a Harness workspace on this Host.");
         if (!bot && (requestUrl.search || requestUrl.hash || typeof status.connectedTargetDeviceId != "string"))
           return new Response(null, { status: 400 });
@@ -11014,14 +11031,14 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
             errorName: sanitizeErrorName(error)
           });
         });
-        if (!isRecord6(body))
+        if (!isRecord7(body))
           throw new PluginRouteFailure("remote-plugin/route-request-invalid", "The plugin route body must be a JSON object.", { stage: "request-body" });
         let result = await control("plugin.route", bot ? { route: "api/bot", body } : {
           route: "plugin.http",
           targetDeviceId: status.connectedTargetDeviceId,
           body: { packageName, endpoint: key, ...verb === "POST" ? { payload: body } : {} }
         }, lifetime);
-        if (!isRecord6(result))
+        if (!isRecord7(result))
           throw new PluginRouteFailure("remote-plugin/route-response-invalid", "The plugin route response is invalid.", { stage: "response-structure" });
         let statusCode = result.status;
         if (typeof statusCode != "number" || !Number.isInteger(statusCode) || statusCode < 200 || statusCode > 599)
@@ -11069,7 +11086,7 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
   }
   function createPluginRouteCatalogGuard(readSessions) {
     return async (_status, body, json, signal) => {
-      if (!isRecord6(json) || json.ok !== !0 || !isRecord6(json.value)) return;
+      if (!isRecord7(json) || json.ok !== !0 || !isRecord7(json.value)) return;
       let required = botSessionIds(body.endpoint, json.value);
       if (required.size === 0) return;
       let sessions = await readSessions(), containsSessions = () => {
@@ -11099,16 +11116,16 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
         input.forEach(add);
       }
     }, bot = (input) => {
-      if (!isRecord6(input)) throw new Error2("Invalid Bot catalog entry.");
+      if (!isRecord7(input)) throw new Error2("Invalid Bot catalog entry.");
       add(input.id), add(input.sessionId), addArray(input.parts), Array.isArray(input.segments) && input.segments.forEach((segment) => {
-        if (!isRecord6(segment)) throw new Error2("Invalid Bot Session segment.");
+        if (!isRecord7(segment)) throw new Error2("Invalid Bot Session segment.");
         add(segment.sessionId);
       });
     }, room = (input) => {
-      if (!isRecord6(input)) throw new Error2("Invalid Bot room entry.");
-      add(input.id), add(input.sessionId), addArray(input.ownParts), addArray(input.parts), isRecord6(input.sessions) && Object.values(input.sessions).forEach(add);
+      if (!isRecord7(input)) throw new Error2("Invalid Bot room entry.");
+      add(input.id), add(input.sessionId), addArray(input.ownParts), addArray(input.parts), isRecord7(input.sessions) && Object.values(input.sessions).forEach(add);
     }, agent = (input) => {
-      if (!isRecord6(input)) throw new Error2("Invalid Bot agent entry.");
+      if (!isRecord7(input)) throw new Error2("Invalid Bot agent entry.");
       addArray(input.sessions);
     }, roster = () => {
       for (let [key, visit] of [["bots", bot], ["rooms", room], ["agents", agent]])
@@ -11159,7 +11176,7 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
       signal.addEventListener("abort", onAbort, { once: !0 }), signal.aborted && onAbort(), pending.then(resolve, reject).finally(() => signal.removeEventListener("abort", onAbort));
     });
   }
-  function isRecord6(value) {
+  function isRecord7(value) {
     return typeof value == "object" && value !== null && !Array.isArray(value);
   }
 
@@ -11264,11 +11281,11 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
   // packages/plugin/src/message-file-attachment.ts
   init_page_globals();
   var PREFIX = ".dsh-remote-message-file/", attachmentIdPattern = /^sha256:[a-f0-9]{64}$/;
-  function isRecord7(value) {
+  function isRecord8(value) {
     return typeof value == "object" && value !== null && !Array.isArray(value);
   }
   function record(value) {
-    return isRecord7(value) ? value : void 0;
+    return isRecord8(value) ? value : void 0;
   }
   function messageFileAttachment(block) {
     let value = record(block), ref = value?.type === "file" ? record(value.attachment) : void 0;

@@ -80,7 +80,7 @@ Raw type-aware warnings include test doubles, library boundary types and intenti
 | Q3ac | JS/TS plugin Antigravity transcript-watcher records (2 in 1 file) and file gate | completed | `d6840c5`; builds, bundle verification, targeted tests 3 files / 36 passed, lifecycle 16 passed, Oxlint/contracts passed |
 | Q3ad | JS/TS plugin ACP method-policy schema/parse type assertions (4 in 1 file) and file gate | completed | `d3172ad`; builds, bundle verification, targeted tests 3 files / 11 passed / 1 skipped, lifecycle 16 passed, Oxlint/contracts passed |
 | Q3ae | JS/TS plugin remote RPC loader/registry type assertions (4 in 1 file) and file gate | completed | `06bdad4`; builds, bundle verification, targeted tests 2 files / 6 passed, lifecycle 16 passed, Oxlint/contracts passed |
-| Q3af | JS/TS remaining source unsafe type assertions and type-aware unsafe access | in_progress | 242 assertions fixed (8 scripts, 42 app-core, 192 plugin); 230 package/app assertions remain |
+| Q3af | JS/TS remaining source unsafe type assertions and type-aware unsafe access | in_progress | 255 assertions fixed (8 scripts, 42 app-core, 205 plugin); 217 package/app assertions remain |
 | Q4 | JS/TS file/function size and complexity hotspots | queued | — |
 | Q5 | JS/TS resource lifecycle, `no-await-in-loop`, `no-console`, unused variables, hook dependencies | queued | — |
 | Q6 | JS/TS test-suite quality debt (type-aware warnings, dead mocks, test-only patterns) | queued | — |
@@ -1390,3 +1390,17 @@ Verification for Q7:
 - Remaining source assertion count: 230.
 - Blockers: none.
 - Commit: `f6c37d3`.
+
+#### Q3af client workspaces UI sub-batch
+
+- Cleared 13 assertions in `packages/plugin/src/client/workspaces.ts` by reading
+  event `checked`/`value`, focus targets, DOM containment and rejection codes
+  through structural guards.
+- Added the file-level gate; rebuilt `packages/plugin/dist/index.js` and
+  `client.github.js`.
+- Verification: plugin `check` passed; workspace selection + ACP workspace
+  control tests passed (2 files / 6 tests, 1 skipped); full Oxlint 0 errors /
+  188 warnings; full packages build, plugin bundle verification, Android/iOS
+  checks and repository contracts passed.
+- Remaining source assertion count: 217.
+- Blockers: none.
