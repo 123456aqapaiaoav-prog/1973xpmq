@@ -1114,9 +1114,10 @@ export class AcpRemoteGateway {
 
     if (call.method === 'dsh/toolCall') {
       const toolBackend = String(call.params.backend)
+      if (!isRecord(call.params.args)) throw new RpcError('INVALID_MESSAGE', 'The ACP tool arguments are invalid.')
       await this.resolveAuthorizedSessionCwd(connectionId, this.peers.get(connectionId), toolBackend, sessionId!)
       assertCurrent()
-      return this.tools(connectionId).call(sessionId!, toolBackend, String(call.params.endpoint), call.params.args as Record<string, unknown>)
+      return this.tools(connectionId).call(sessionId!, toolBackend, String(call.params.endpoint), call.params.args)
     }
 
     if (call.method === 'session/prompt') {
@@ -2543,13 +2544,14 @@ export class AcpRemoteGateway {
       && frame.origin.connectionId === connectionId
       && (frame.origin.peer === undefined || frame.origin.peer === peer)
     const params = frame.params
-    const update = isRecord(params) && isRecord(params.update) ? params.update : undefined
+    const paramsRecord = isRecord(params) ? params : undefined
+    const update = paramsRecord !== undefined && isRecord(paramsRecord.update) ? paramsRecord.update : undefined
     const effectiveUpdate = update === undefined
       ? undefined
       : (isOrigin ? { ...update, clientRequestId: frame.origin!.clientRequestId } : update)
     const candidate = effectiveUpdate === undefined
       ? { method: frame.method, params: frame.params }
-      : { method: frame.method, params: { ...(params as Record<string, unknown>), update: effectiveUpdate } }
+      : { method: frame.method, params: { ...(paramsRecord ?? {}), update: effectiveUpdate } }
     const maxBytes = this.sessionMaxSecureMessageBytes(sessionId, peer)
     if (!isOversizedAcpFrame(sessionId, candidate, maxBytes) || effectiveUpdate === undefined || !Array.isArray(effectiveUpdate.catchUp)) {
       return candidate
@@ -2994,7 +2996,7 @@ export class AcpRemoteGateway {
   private isNativeCatalogBackend(backend: string): boolean {
     if (backend === 'antigravity') {
       const client = this.backendInstances.get('antigravity')?.client
-      return client !== undefined && typeof (client as { history?: unknown }).history === 'function'
+      return client !== undefined && isRecord(client) && typeof client.history === 'function'
     }
     return isValidAcpBackendId(backend)
   }
@@ -3299,12 +3301,18 @@ function parseRespondEnvelope(input: unknown): {
   decision: 'allow-once' | 'reject-once' | 'cancel'
   result?: unknown
 } {
-  if (!isRecord(input) || typeof input.requestHandle !== 'string' || input.requestHandle.length === 0
+  if (!isRecord(input)) throw new RpcError('INVALID_MESSAGE', 'The ACP respond envelope is invalid.')
+  const { requestHandle, decision, result } = input
+  if (typeof requestHandle !== 'string' || requestHandle.length === 0
     || Object.keys(input).some(key => !['requestHandle', 'decision', 'result'].includes(key))
-    || typeof input.decision !== 'string' || !['allow-once', 'reject-once', 'cancel'].includes(input.decision)) {
+    || (decision !== 'allow-once' && decision !== 'reject-once' && decision !== 'cancel')) {
     throw new RpcError('INVALID_MESSAGE', 'The ACP respond envelope is invalid.')
   }
-  return input as ReturnType<typeof parseRespondEnvelope>
+  return {
+    requestHandle,
+    decision,
+    ...(result === undefined ? {} : { result }),
+  }
 }
 
 function permissionOptions(params: unknown): PendingApproval['options'] {
@@ -3725,14 +3733,22 @@ class CandidateStartupLogger {
       if (this.settled) this.target[level](message, fields)
       else this.buffer.push([level, message, fields])
     }
-    // Plain forwarding object, not a SafeLogger instance: level filtering and
-    // formatting stay with the wrapped logger, on flush and live alike.
-    this.logger = {
-      debug: record('debug'),
-      info: record('info'),
-      warn: record('warn'),
-      error: record('error'),
-    } as unknown as SafeLogger
+    // Plain forwarding proxy: level filtering and formatting stay with the
+    // wrapped logger, on flush and live alike.
+    this.logger = new Proxy(target, {
+      get: (logger, property) => {
+        switch (property) {
+          case 'debug': return record('debug')
+          case 'info': return record('info')
+          case 'warn': return record('warn')
+          case 'error': return record('error')
+          default: {
+            const value = Reflect.get(logger, property, logger)
+            return typeof value === 'function' ? value.bind(logger) : value
+          }
+        }
+      },
+    })
   }
 
   /** Flush buffered entries, then forward all future logs live. */

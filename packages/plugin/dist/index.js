@@ -130035,6 +130035,7 @@ var AcpRemoteGateway = class {
     if (sessionId !== void 0 && call2.method !== "session/load" && call2.method !== "dsh/toolCall") this.requireSessionAccess(connectionId, sessionId, call2.method);
     if (call2.method === "dsh/toolCall") {
       const toolBackend = String(call2.params.backend);
+      if (!isRecord49(call2.params.args)) throw new RpcError("INVALID_MESSAGE", "The ACP tool arguments are invalid.");
       await this.resolveAuthorizedSessionCwd(connectionId, this.peers.get(connectionId), toolBackend, sessionId);
       assertCurrent();
       return this.tools(connectionId).call(sessionId, toolBackend, String(call2.params.endpoint), call2.params.args);
@@ -131283,9 +131284,10 @@ var AcpRemoteGateway = class {
   resolveReplayedFrame(connectionId, peer, sessionId, frame) {
     const isOrigin = frame.origin !== void 0 && frame.origin.connectionId === connectionId && (frame.origin.peer === void 0 || frame.origin.peer === peer);
     const params = frame.params;
-    const update = isRecord49(params) && isRecord49(params.update) ? params.update : void 0;
+    const paramsRecord = isRecord49(params) ? params : void 0;
+    const update = paramsRecord !== void 0 && isRecord49(paramsRecord.update) ? paramsRecord.update : void 0;
     const effectiveUpdate = update === void 0 ? void 0 : isOrigin ? { ...update, clientRequestId: frame.origin.clientRequestId } : update;
-    const candidate = effectiveUpdate === void 0 ? { method: frame.method, params: frame.params } : { method: frame.method, params: { ...params, update: effectiveUpdate } };
+    const candidate = effectiveUpdate === void 0 ? { method: frame.method, params: frame.params } : { method: frame.method, params: { ...paramsRecord ?? {}, update: effectiveUpdate } };
     const maxBytes2 = this.sessionMaxSecureMessageBytes(sessionId, peer);
     if (!isOversizedAcpFrame(sessionId, candidate, maxBytes2) || effectiveUpdate === void 0 || !Array.isArray(effectiveUpdate.catchUp)) {
       return candidate;
@@ -131650,7 +131652,7 @@ var AcpRemoteGateway = class {
   isNativeCatalogBackend(backend) {
     if (backend === "antigravity") {
       const client = this.backendInstances.get("antigravity")?.client;
-      return client !== void 0 && typeof client.history === "function";
+      return client !== void 0 && isRecord49(client) && typeof client.history === "function";
     }
     return isValidAcpBackendId(backend);
   }
@@ -131913,10 +131915,16 @@ function parseCallEnvelope2(input4) {
   return { method: input4.method, params: input4.params ?? {} };
 }
 function parseRespondEnvelope(input4) {
-  if (!isRecord49(input4) || typeof input4.requestHandle !== "string" || input4.requestHandle.length === 0 || Object.keys(input4).some((key) => !["requestHandle", "decision", "result"].includes(key)) || typeof input4.decision !== "string" || !["allow-once", "reject-once", "cancel"].includes(input4.decision)) {
+  if (!isRecord49(input4)) throw new RpcError("INVALID_MESSAGE", "The ACP respond envelope is invalid.");
+  const { requestHandle, decision, result } = input4;
+  if (typeof requestHandle !== "string" || requestHandle.length === 0 || Object.keys(input4).some((key) => !["requestHandle", "decision", "result"].includes(key)) || decision !== "allow-once" && decision !== "reject-once" && decision !== "cancel") {
     throw new RpcError("INVALID_MESSAGE", "The ACP respond envelope is invalid.");
   }
-  return input4;
+  return {
+    requestHandle,
+    decision,
+    ...result === void 0 ? {} : { result }
+  };
 }
 function permissionOptions2(params) {
   if (!isRecord49(params) || !Array.isArray(params.options) || params.options.length === 0) {
@@ -132261,12 +132269,24 @@ var CandidateStartupLogger = class {
       if (this.settled) this.target[level](message, fields);
       else this.buffer.push([level, message, fields]);
     };
-    this.logger = {
-      debug: record15("debug"),
-      info: record15("info"),
-      warn: record15("warn"),
-      error: record15("error")
-    };
+    this.logger = new Proxy(target3, {
+      get: (logger2, property2) => {
+        switch (property2) {
+          case "debug":
+            return record15("debug");
+          case "info":
+            return record15("info");
+          case "warn":
+            return record15("warn");
+          case "error":
+            return record15("error");
+          default: {
+            const value = Reflect.get(logger2, property2, logger2);
+            return typeof value === "function" ? value.bind(logger2) : value;
+          }
+        }
+      }
+    });
   }
   logger;
   buffer = [];

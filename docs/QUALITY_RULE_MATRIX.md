@@ -47,7 +47,7 @@ This matrix is the initial executable mapping. Every row names an acceptance che
 
 ## Remaining closure work
 
-- JS-TYPE-002 still has 417 source assertions; each subsequent batch must add its file gates and update this matrix.
+- JS-TYPE-002 still has 412 source assertions; each subsequent batch must add its file gates and update this matrix.
 - Q7 (Kotlin) toolchain is now unblocked: JDK 17, Android SDK 36, NDK 27.1.12297006, CMake 3.30.5 and Gradle 9.3.1 built a debug APK; ktlint/detekt, native tests, release packaging and device/emulator runtime checks remain.
 - Q8c (Rust coverage/Miri/loom/fuzz/mutation as applicable) is still queued.
 - Q4, Q5, Q6 and Q9 remain queued.
