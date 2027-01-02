@@ -749,7 +749,8 @@ function applySessionUpdate(messages: ChatItem[], sessionId: string, params: Rec
     const turn = acpTurn(messages)
     const id = `cursor-tool:${turn}:${callId}`
     const existing = messages.findIndex(item => item.kind === 'tool' && item.id === id)
-    const previous = existing < 0 ? undefined : messages[existing] as ToolActivity
+    const previousItem = existing < 0 ? undefined : messages[existing]
+    const previous = previousItem?.kind === 'tool' ? previousItem : undefined
     const toolName = stringValue(update.title) ?? stringValue(update.toolName) ?? stringValue(update.name) ?? previous?.toolName ?? 'tool'
     const meta = isRecord(update._meta) ? update._meta : {}
     const terminalOutput = isRecord(meta.terminal_output) ? meta.terminal_output : {}
@@ -970,7 +971,8 @@ function appendAssistantDelta(
 ): ChatItem[] {
   const index = messages.findLastIndex(isStreamingAcpAssistant)
   if (index >= 0 && index === messages.length - 1) {
-    const current = messages[index] as ChatMessage
+    const current = messages[index]
+    if (current === undefined || !isStreamingAcpAssistant(current)) return messages
     const nextMessageId = acpMessageId ?? current.acpMessageId
     const copy = messages.slice()
     copy[index] = thought
@@ -1028,7 +1030,8 @@ export function finalizeAssistantLive(messages: ChatItem[]): ChatItem[] {
 function appendUserDelta(messages: ChatItem[], sessionId: string, text: string, id: string): ChatItem[] {
   const existing = messages.findIndex(item => item.kind === 'message' && item.id === id)
   if (existing >= 0) {
-    const current = messages[existing] as ChatMessage
+    const current = messages[existing]
+    if (current?.kind !== 'message') return messages
     const copy = messages.slice()
     copy[existing] = { ...current, text: `${current.text ?? ''}${text}` }
     return copy
@@ -1160,8 +1163,7 @@ function decodeAcpToolOutput(update: Record<string, unknown>, hasImageBlocks: bo
   }
   if (isRecord(update.rawOutput) && Array.isArray(update.rawOutput.content)) {
     const textParts = update.rawOutput.content
-      .filter(item => isRecord(item) && item.type === 'text' && typeof item.text === 'string')
-      .map(item => (item as { text: string }).text)
+      .flatMap(item => isRecord(item) && item.type === 'text' && typeof item.text === 'string' ? [item.text] : [])
     if (textParts.length > 0) return textParts.join('\n\n').slice(0, 16_000)
   }
   if (hasImageBlocks) return typeof update.output === 'string' ? boundedDetail(update.output) : undefined

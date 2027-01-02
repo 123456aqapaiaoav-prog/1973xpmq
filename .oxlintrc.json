@@ -276,7 +276,8 @@
         "packages/plugin/src/acp/adapters/antigravity-process.ts",
         "packages/plugin/src/client/workspaces.ts",
         "packages/app-core/src/state/event-reducer.ts",
-        "packages/app-core/src/state/session-actions.ts"
+        "packages/app-core/src/state/session-actions.ts",
+        "packages/app-core/src/services/cursor.ts"
       ],
       "rules": {
         "typescript/no-unsafe-type-assertion": "error"

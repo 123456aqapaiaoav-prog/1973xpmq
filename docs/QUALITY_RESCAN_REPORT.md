@@ -17,7 +17,7 @@ round-40 budget boundary, not an independent Auditor cold-start audit.
 | `git rev-parse HEAD` | `c62c275` |
 | `git rev-parse origin/main` | `c62c275` at scan time |
 | `pnpm exec oxlint --type-aware --quiet packages apps scripts` | 0 errors, 188 existing warnings |
-| Oxlint with `typescript/no-unsafe-type-assertion: warn` (temporary config) | 207 source findings (292 plugin, 113 app-core, 35 client-core, 14 android, 1 server/web) |
+| Oxlint with `typescript/no-unsafe-type-assertion: warn` (temporary config) | 203 source findings (292 plugin, 113 app-core, 35 client-core, 14 android, 1 server/web) |
 | `node scripts/check-repository-contracts.mjs` | passed |
 | `node --test scripts/check-repository-contracts.test.mjs` | 14 passed |
 | In-scope file enumeration (excluding generated/dependency/build directories) | 1,170 files: JS/TS 1,152, Kotlin 13, Rust 3, Go 2 |
@@ -34,7 +34,7 @@ Assertion distribution:
 
 | finding_id | language / dimension | rule_id | evidence | severity | status | suggested action | original batch |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| R-001 | JavaScript/TypeScript / type safety | JS-TYPE-002 | 207 `no-unsafe-type-assertion` source findings; plugin 87, app-core 70, client-core 35, apps/android 14, apps/server/web 1 | P1 | open | Continue Q3af assertion batches and add file gates | Q3a–Q3ae |
+| R-001 | JavaScript/TypeScript / type safety | JS-TYPE-002 | 203 `no-unsafe-type-assertion` source findings; plugin 87, app-core 66, client-core 35, apps/android 14, apps/server/web 1 | P1 | open | Continue Q3af assertion batches and add file gates | Q3a–Q3ae |
 | R-002 | JavaScript/TypeScript / complexity | JS-CPLX-001 | Q4 queued; no final complexity/file-size evidence | P2 | open | Run complexity and file-size audit; split or document hotspots | Q4 |
 | R-003 | JavaScript/TypeScript / resource lifecycle | JS-RES-001 | Q5 queued; no final listeners/timers/streams audit | P1 | open | Audit lifecycle and async loops; add targeted leak checks | Q5 |
 | R-004 | JavaScript/TypeScript / tests | JS-TEST-001 | Q6 queued; full plugin suite retains pre-existing `codex-domain` timeout | P1 | open | Address test debt and the baseline timeout without weakening tests | Q6 |
@@ -51,7 +51,7 @@ Assertion distribution:
   `rescan_status` values remain `pending`.
 - Completed batches: Q1, Q2, Q3a–Q3ae, Q7, Q8a, Q8b (36).
 - Remaining batches: Q3af, Q4, Q5, Q6, Q8c, Q9.
-- The ledger, plan and matrix agree on the 207-assertion count and completed
+- The ledger, plan and matrix agree on the 203-assertion count and completed
   batch IDs at this point.
 - The full final required report corpus is present only as this interim report
   and [QUALITY_FINAL_RETROSPECTIVE.md](QUALITY_FINAL_RETROSPECTIVE.md); neither
