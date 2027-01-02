@@ -120,13 +120,27 @@ const ALERTABLE_STATUSES: ReadonlySet<AttentionStatus> = new Set([
   'failed_unread',
 ])
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function isLiveSurfaceReactNativeLike(value: unknown): value is LiveSurfaceReactNativeLike {
+  if (!isRecord(value)) return false
+  if (value.Platform !== undefined && !isRecord(value.Platform)) return false
+  if (value.Platform !== undefined && value.Platform.OS !== undefined && typeof value.Platform.OS !== 'string') return false
+  return value.NativeModules === undefined || isRecord(value.NativeModules)
+}
+
 function defaultGetReactNative(): LiveSurfaceReactNativeLike | undefined {
   try {
-    const rn = require('react-native') as LiveSurfaceReactNativeLike
+    const rn: unknown = require('react-native')
+    if (!isLiveSurfaceReactNativeLike(rn)) return undefined
     if (rn.Platform?.OS !== 'ios') return rn
-    const expo = require('expo') as typeof import('expo')
+    const expo: unknown = require('expo')
+    if (!isRecord(expo) || typeof expo.requireOptionalNativeModule !== 'function') return undefined
+    const requireOptionalNativeModule = expo.requireOptionalNativeModule
     return { Platform: rn.Platform, NativeModules: {
-      DshRemoteLiveActivity: expo.requireOptionalNativeModule('DshRemoteLiveActivity'),
+      DshRemoteLiveActivity: requireOptionalNativeModule('DshRemoteLiveActivity'),
     } }
   } catch {
     return undefined

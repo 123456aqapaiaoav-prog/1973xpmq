@@ -36,18 +36,36 @@ function legacySessionIdFromDeepLink(deepLinkUrl: string): string {
   }
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function isReactNativeModule(value: unknown): value is typeof import('react-native') {
+  return isRecord(value) && isRecord(value.NativeModules) && isRecord(value.Platform)
+}
+
+function isForegroundServiceModule(value: unknown): value is ForegroundServiceModule {
+  return isRecord(value) && typeof value.notifyTask === 'function' && typeof value.start === 'function' && typeof value.stop === 'function'
+}
+
+function optionalNativeModule(rn: typeof import('react-native')): ForegroundServiceModule | undefined {
+  const native: unknown = rn.NativeModules.DshRemoteForegroundService
+  return isForegroundServiceModule(native) ? native : undefined
+}
+
 function reactNative(): typeof import('react-native') | undefined {
   // Keep Node/Vitest service tests independent from React Native's native
   // entrypoint. Metro resolves this require in the Android bundle.
   try {
-    return require('react-native') as typeof import('react-native')
+    const rn: unknown = require('react-native')
+    return isReactNativeModule(rn) ? rn : undefined
   } catch {
     return undefined
   }
 }
 
 function nativeModule(rn: typeof import('react-native')): ForegroundServiceModule {
-  const native = rn.NativeModules.DshRemoteForegroundService as ForegroundServiceModule | undefined
+  const native = optionalNativeModule(rn)
   if (native === undefined) throw new Error('Android connection service is missing. Rebuild and reinstall the APK.')
   return native
 }
@@ -72,7 +90,7 @@ export const foregroundService = {
   notifyAttention(hostId: string, deepLinkUrl: string, tag: string, title: string, body: string): void {
     const rn = reactNative()
     if (rn?.Platform.OS !== 'android') return
-    const native = rn.NativeModules.DshRemoteForegroundService as ForegroundServiceModule | undefined
+    const native = optionalNativeModule(rn)
     if (native === undefined) return
     const safeTitle = title.slice(0, 100)
     if (typeof native.notifyAttention === 'function') {
@@ -85,7 +103,7 @@ export const foregroundService = {
     const rn = reactNative()
     if (rn?.Platform.OS !== 'android') return
     try {
-      const native = rn.NativeModules.DshRemoteForegroundService as ForegroundServiceModule | undefined
+      const native = optionalNativeModule(rn)
       await native?.clearAttentionAlerts?.(hostId)
     } catch {
       // Best-effort clear; older APKs without clearAttentionAlerts safely no-op.
@@ -153,7 +171,7 @@ export const foregroundService = {
     const rn = reactNative()
     if (rn?.Platform.OS !== 'android') return
     try {
-      const native = rn.NativeModules.DshRemoteForegroundService as ForegroundServiceModule | undefined
+      const native = optionalNativeModule(rn)
       await native?.updateLiveTask?.(hostId, sessionId, badge, title, statusText, isWaitingInput, updatedAtMs, summary)
     } catch {
       // Best-effort live task update.
@@ -173,7 +191,7 @@ export const foregroundService = {
   ): Promise<void> {
     const rn = reactNative()
     if (rn?.Platform.OS !== 'android') return
-    const native = rn.NativeModules.DshRemoteForegroundService as ForegroundServiceModule | undefined
+    const native = optionalNativeModule(rn)
     if (native === undefined) return
     if (details && typeof native.updateLiveTaskV3 === 'function') {
       await native.updateLiveTaskV3(hostId, deepLinkUrl, badge, title, statusText, isWaitingInput,
@@ -209,7 +227,7 @@ export const foregroundService = {
     const rn = reactNative()
     if (rn?.Platform.OS !== 'android') return
     try {
-      const native = rn.NativeModules.DshRemoteForegroundService as ForegroundServiceModule | undefined
+      const native = optionalNativeModule(rn)
       await native?.clearLiveTask?.()
     } catch {
       // Best-effort live task clear.

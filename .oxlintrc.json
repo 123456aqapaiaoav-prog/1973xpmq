@@ -262,7 +262,9 @@
         "packages/plugin/src/remote-session-tools.ts",
         "packages/plugin/src/acp/adapters/claude-process.ts",
         "packages/plugin/src/client-runtime.ts",
-        "packages/plugin/src/acp/adapters/antigravity/transcript-loader.ts"
+        "packages/plugin/src/acp/adapters/antigravity/transcript-loader.ts",
+        "packages/app-core/src/services/foreground-service.ts",
+        "packages/app-core/src/services/live-surface.ts"
       ],
       "rules": {
         "typescript/no-unsafe-type-assertion": "error"
