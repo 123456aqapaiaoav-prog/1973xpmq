@@ -80,7 +80,7 @@ Raw type-aware warnings include test doubles, library boundary types and intenti
 | Q3ac | JS/TS plugin Antigravity transcript-watcher records (2 in 1 file) and file gate | completed | `d6840c5`; builds, bundle verification, targeted tests 3 files / 36 passed, lifecycle 16 passed, Oxlint/contracts passed |
 | Q3ad | JS/TS plugin ACP method-policy schema/parse type assertions (4 in 1 file) and file gate | completed | `d3172ad`; builds, bundle verification, targeted tests 3 files / 11 passed / 1 skipped, lifecycle 16 passed, Oxlint/contracts passed |
 | Q3ae | JS/TS plugin remote RPC loader/registry type assertions (4 in 1 file) and file gate | completed | `06bdad4`; builds, bundle verification, targeted tests 2 files / 6 passed, lifecycle 16 passed, Oxlint/contracts passed |
-| Q3af | JS/TS remaining source unsafe type assertions and type-aware unsafe access | in_progress | 66 assertions fixed (8 scripts, 16 app-core, 42 plugin); 406 package/app assertions remain |
+| Q3af | JS/TS remaining source unsafe type assertions and type-aware unsafe access | in_progress | 73 assertions fixed (8 scripts, 16 app-core, 49 plugin); 399 package/app assertions remain |
 | Q4 | JS/TS file/function size and complexity hotspots | queued | — |
 | Q5 | JS/TS resource lifecycle, `no-await-in-loop`, `no-console`, unused variables, hook dependencies | queued | — |
 | Q6 | JS/TS test-suite quality debt (type-aware warnings, dead mocks, test-only patterns) | queued | — |
@@ -1154,3 +1154,14 @@ Verification for Q7:
 - Remaining source assertion count: 406.
 - Blockers: none.
 - Commit: `b0c9fbb`.
+
+#### Q3af plugin-http sub-batch
+
+- Cleared 7 assertions in `packages/plugin/src/plugin-http.ts` by guarding the
+  WebServer, Connection, Loader and owner-peer shapes instead of casting them.
+- Added the file-level gate; rebuilt `packages/plugin/dist/index.js`.
+- Verification: plugin `check` passed; `plugin-http.test.ts` passed (6 tests);
+  full Oxlint 0 errors / 188 warnings; full packages build, plugin bundle
+  verification, Android/iOS checks and repository contracts passed.
+- Remaining source assertion count: 399.
+- Blockers: none.

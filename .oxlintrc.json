@@ -255,7 +255,8 @@
         "packages/plugin/src/loopback-host.ts",
         "packages/plugin/src/hostc/protocol/messages.ts",
         "packages/plugin/src/acp/gateway.ts",
-        "packages/plugin/src/model-share/settings-store.ts"
+        "packages/plugin/src/model-share/settings-store.ts",
+        "packages/plugin/src/plugin-http.ts"
       ],
       "rules": {
         "typescript/no-unsafe-type-assertion": "error"

@@ -25,13 +25,33 @@ interface WebServer {
   register(route: WebRoute): () => void
   readResource?(req: Request, peer: unknown): Promise<Response>
 }
+interface LoaderLike {
+  locate(fiber: Fiber): string | undefined
+  resolve(id: string): { options: { name: string; disabled?: boolean } }
+}
 const webOwners = new WeakMap<WebRoute, { fiber: Fiber; handler: unknown }>()
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function isWebServer(value: unknown): value is WebServer {
+  return isRecord(value) && 'ctx' in value && value.exact instanceof Map && typeof value.register === 'function'
+}
+
+function isConnection(value: unknown): value is Connection {
+  return isRecord(value) && value.fetchRoutes instanceof Map && typeof value.createSharedFetchHandler === 'function'
+}
+
+function isLoader(value: unknown): value is LoaderLike {
+  return isRecord(value) && typeof value.locate === 'function' && typeof value.resolve === 'function'
+}
 
 // WebServer keeps the exact route object, but drops its registering Context.
 // Capture only successful registrations. Never attribute an existing route by prefix.
 export function observeWebRoutes(ctx: Context): void {
-  const server = ctx.reflect._getImpl('webServer')?.value as WebServer | undefined
-  if (!server || !(server.exact instanceof Map) || typeof server.register !== 'function' || !Object.isExtensible(server)) return
+  const server = ctx.reflect._getImpl('webServer')?.value
+  if (!isWebServer(server) || !Object.isExtensible(server)) return
   const previous = server.register
   const descriptor = Object.getOwnPropertyDescriptor(server, 'register')
   if (descriptor && !descriptor.writable) return
@@ -55,7 +75,8 @@ export function observeWebRoutes(ctx: Context): void {
 function loaderName(ctx: Context, fiber: Fiber): string | undefined {
   // Cordis FiberState.ACTIVE (the const enum is erased in the runtime bundle).
   if (fiber.uid === null || fiber.state !== 2) return
-  const loader = ctx.get('loader') as { locate(f: Fiber): string | undefined; resolve(id: string): { options: { name: string; disabled?: boolean } } }
+  const loader = ctx.get('loader')
+  if (!isLoader(loader)) return
   const id = loader.locate(fiber)
   if (!id) return
   try {
@@ -80,10 +101,9 @@ export function httpOwners(ctx: Context, only?: string): Map<string, string> {
     if ((only && only !== key) || !validHttpEndpoint(key) || (key === BOT_ENDPOINT && name !== 'ds-bot')) return
     owners.set(key, owners.has(key) ? '' : name)
   }
-  const connection = ctx.get('connection', false) as Connection | undefined
+  const connection = ctx.get('connection', false)
   const pathFilter = only?.split(' ')[2]
-  if (connection?.fetchRoutes instanceof Map && typeof connection.createSharedFetchHandler === 'function'
-    && (!pathFilter || connection.fetchRoutes.has(pathFilter))) {
+  if (isConnection(connection) && (!pathFilter || connection.fetchRoutes.has(pathFilter))) {
     const impl = ctx.reflect._getImpl('connection')
     // Connection installs this effect on the calling fiber, also for nested ctx.inject().
     for (const runtime of ctx.registry.values()) for (const fiber of runtime.fibers) {
@@ -98,8 +118,8 @@ export function httpOwners(ctx: Context, only?: string): Map<string, string> {
       }
     }
   }
-  const server = ctx.get('webServer', false) as WebServer | undefined
-  if (server?.exact instanceof Map) for (const [path, route] of server.exact) {
+  const server = ctx.get('webServer', false)
+  if (isWebServer(server)) for (const [path, route] of server.exact) {
     if (pathFilter && pathFilter !== path) continue
     const owner = webOwners.get(route)
     if (!owner || typeof owner.handler !== 'function' || route.kind !== 'exact' || path !== route.path || owner.handler !== (route.handler ?? route.resource)
@@ -117,8 +137,10 @@ function refused(): never {
 }
 
 export async function dispatchHttp(ctx: Context, body: PluginHttpCall['body'], peer: unknown, allowed: () => boolean, signal: AbortSignal) {
-  const owner = peer as { principal?: { kind?: string }; signal?: AbortSignal } | undefined
-  if (owner?.principal?.kind !== 'owner' || !owner.signal || body.endpoint === BOT_ENDPOINT
+  const owner = peer
+  if (!isRecord(owner) || !isRecord(owner.principal) || owner.principal.kind !== 'owner'
+    || !(owner.signal instanceof AbortSignal)
+    || body.endpoint === BOT_ENDPOINT
     || !validHttpEndpoint(body.endpoint) || !allowed()) refused()
   signal = AbortSignal.any([signal, owner.signal])
   signal.throwIfAborted()
@@ -131,15 +153,17 @@ export async function dispatchHttp(ctx: Context, body: PluginHttpCall['body'], p
   }
   let response: Response
   if (kind === 'fetch') {
-    const connection = ctx.get('connection', false) as Connection | undefined
-    if (!connection) refused()
-    response = await withSignal(connection.createSharedFetchHandler('/api').fetch(
+    const connection = ctx.get('connection', false)
+    if (!isConnection(connection)) refused()
+    const handler: Connection = connection
+    response = await withSignal(handler.createSharedFetchHandler('/api').fetch(
       new Request('http://127.0.0.1' + path, { ...init, headers }), peer), signal)
   } else {
-    const server = ctx.get('webServer', false) as WebServer | undefined
-    const route = server?.exact.get(path)
+    const server = ctx.get('webServer', false)
+    if (!isWebServer(server)) refused()
+    const route = server.exact.get(path)
     if (!route) refused()
-    if (route.resource && server?.readResource && method === 'GET') {
+    if (route.resource && server.readResource && method === 'GET') {
       response = await withSignal(server.readResource(new Request('http://127.0.0.1' + path, { ...init, headers }), peer), signal)
     } else {
       const runtime = resolvePluginWebRuntime(ctx)
