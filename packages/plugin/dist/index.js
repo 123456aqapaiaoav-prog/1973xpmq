@@ -96680,6 +96680,7 @@ var RemoteTypertGateway2 = class {
     let resolvedSessionId = sessionId ?? "";
     try {
       for await (const item of queue) {
+        if (!isHarnessRemoteFrameData(item)) throw new Error("Invalid Harness Remote stream frame");
         let frame = item;
         if (frame.transfer !== void 0) {
           if (!this.frameTransfers || Object.hasOwn(frame, "value")) throw new Error("Unnegotiated or ambiguous Harness Remote stream transfer");
@@ -96689,7 +96690,11 @@ var RemoteTypertGateway2 = class {
             if (!isRecord24(decoded) || decoded.streamId !== streamId2 || decoded.hasValue !== true || Object.hasOwn(decoded, "transfer")) {
               throw new Error("Invalid Harness Remote transferred stream frame");
             }
-            frame = decoded;
+            frame = {
+              streamId: decoded.streamId,
+              hasValue: true,
+              ...Object.hasOwn(decoded, "value") ? { value: decoded.value } : {}
+            };
           } finally {
             if (typeof descriptor2.transferId === "string") {
               await this.client.rpc("harness.remote.transfer.close", { transferId: descriptor2.transferId }, void 0, { timeoutMs: 5e3 }).catch(() => void 0);
@@ -96891,15 +96896,16 @@ var AsyncValueQueue3 = class {
 };
 function routeStreamEvent(event2, streamId2, queue) {
   if (event2.event === "harness.remote.frame") {
+    if (!isRecord24(event2.data)) return;
     const data3 = event2.data;
     if (data3.streamId === streamId2 && data3.hasValue === true) queue.push(data3);
     return;
   }
-  if (event2.event !== "harness.remote.stream.closed") return;
+  if (event2.event !== "harness.remote.stream.closed" || !isRecord24(event2.data)) return;
   const data2 = event2.data;
   if (data2.streamId !== streamId2) return;
   if (data2.reason === "failed") {
-    const failure5 = data2.failure;
+    const failure5 = isRecord24(data2.failure) ? data2.failure : void 0;
     queue.fail(remoteFailure({
       code: typeof failure5?.code === "string" ? failure5.code : "internal",
       message: typeof failure5?.message === "string" ? failure5.message : "The remote Harness stream failed.",
@@ -96955,6 +96961,9 @@ function isCompleteWorkspaceRead(payload) {
 function isRecord24(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
+function isHarnessRemoteFrameData(value) {
+  return isRecord24(value) && typeof value.streamId === "string" && value.hasValue === true && (value.transfer === void 0 || isRecord24(value.transfer));
+}
 function hasErrorCode(error62, code) {
   return error62 instanceof Error && "code" in error62 && error62.code === code;
 }
@@ -96989,16 +96998,18 @@ function normalizeProjectionResult(endpoint, value) {
     if (!isRecord24(value)) return value;
     let changed = false;
     const updated = { ...value };
-    if (Array.isArray(value.items)) {
-      const items = value.items.map(normalizeSessionListRowProjections);
-      if (items.some((row, index) => row !== value.items[index])) {
+    const itemsRaw = value.items;
+    if (Array.isArray(itemsRaw)) {
+      const items = itemsRaw.map(normalizeSessionListRowProjections);
+      if (items.some((row, index) => row !== itemsRaw[index])) {
         updated.items = items;
         changed = true;
       }
     }
-    if (Array.isArray(value.sessions)) {
-      const sessions = value.sessions.map(normalizeSessionListRowProjections);
-      if (sessions.some((row, index) => row !== value.sessions[index])) {
+    const sessionsRaw = value.sessions;
+    if (Array.isArray(sessionsRaw)) {
+      const sessions = sessionsRaw.map(normalizeSessionListRowProjections);
+      if (sessions.some((row, index) => row !== sessionsRaw[index])) {
         updated.sessions = sessions;
         changed = true;
       }

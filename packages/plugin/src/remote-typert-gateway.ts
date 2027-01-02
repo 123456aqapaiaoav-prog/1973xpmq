@@ -10,7 +10,6 @@ import {
   type HarnessApiTransferCommitResult,
   type HarnessApiTransferReadResult,
   type HarnessRemoteFrameData,
-  type HarnessRemoteStreamClosedData,
 } from '@ds-harness-remote/protocol'
 import { uuidV7 } from './ids.js'
 import {
@@ -488,7 +487,8 @@ export class RemoteTypertGateway implements RemoteTypertGatewayTarget {
     let resolvedSessionId = sessionId ?? ''
     try {
       for await (const item of queue) {
-        let frame = item as HarnessRemoteFrameData
+        if (!isHarnessRemoteFrameData(item)) throw new Error('Invalid Harness Remote stream frame')
+        let frame = item
         if (frame.transfer !== undefined) {
           if (!this.frameTransfers || Object.hasOwn(frame, 'value')) throw new Error('Unnegotiated or ambiguous Harness Remote stream transfer')
           const descriptor = frame.transfer
@@ -497,7 +497,11 @@ export class RemoteTypertGateway implements RemoteTypertGatewayTarget {
             if (!isRecord(decoded) || decoded.streamId !== streamId || decoded.hasValue !== true || Object.hasOwn(decoded, 'transfer')) {
               throw new Error('Invalid Harness Remote transferred stream frame')
             }
-            frame = decoded as unknown as HarnessRemoteFrameData
+            frame = {
+              streamId: decoded.streamId,
+              hasValue: true,
+              ...(Object.hasOwn(decoded, 'value') ? { value: decoded.value } : {}),
+            }
           } finally {
             if (typeof descriptor.transferId === 'string') {
               await this.client.rpc('harness.remote.transfer.close', { transferId: descriptor.transferId }, undefined, { timeoutMs: 5000 }).catch(() => undefined)
@@ -725,15 +729,16 @@ class AsyncValueQueue implements AsyncIterable<unknown> {
 
 function routeStreamEvent(event: EventPayload, streamId: string, queue: AsyncValueQueue): void {
   if (event.event === 'harness.remote.frame') {
-    const data = event.data as Partial<HarnessRemoteFrameData>
+    if (!isRecord(event.data)) return
+    const data = event.data
     if (data.streamId === streamId && data.hasValue === true) queue.push(data)
     return
   }
-  if (event.event !== 'harness.remote.stream.closed') return
-  const data = event.data as Partial<HarnessRemoteStreamClosedData>
+  if (event.event !== 'harness.remote.stream.closed' || !isRecord(event.data)) return
+  const data = event.data
   if (data.streamId !== streamId) return
   if (data.reason === 'failed') {
-    const failure = data.failure
+    const failure = isRecord(data.failure) ? data.failure : undefined
     queue.fail(remoteFailure({
       code: typeof failure?.code === 'string' ? failure.code : 'internal',
       message: typeof failure?.message === 'string' ? failure.message : 'The remote Harness stream failed.',
@@ -809,6 +814,13 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+function isHarnessRemoteFrameData(value: unknown): value is HarnessRemoteFrameData {
+  return isRecord(value)
+    && typeof value.streamId === 'string'
+    && value.hasValue === true
+    && (value.transfer === undefined || isRecord(value.transfer))
+}
+
 function hasErrorCode(error: unknown, code: string): boolean {
   return error instanceof Error && 'code' in error && error.code === code
 }
@@ -859,16 +871,18 @@ function normalizeProjectionResult(endpoint: string, value: unknown): unknown {
     if (!isRecord(value)) return value
     let changed = false
     const updated: Record<string, unknown> = { ...value }
-    if (Array.isArray(value.items)) {
-      const items = value.items.map(normalizeSessionListRowProjections)
-      if (items.some((row, index) => row !== (value.items as unknown[])[index])) {
+    const itemsRaw = value.items
+    if (Array.isArray(itemsRaw)) {
+      const items = itemsRaw.map(normalizeSessionListRowProjections)
+      if (items.some((row, index) => row !== itemsRaw[index])) {
         updated.items = items
         changed = true
       }
     }
-    if (Array.isArray(value.sessions)) {
-      const sessions = value.sessions.map(normalizeSessionListRowProjections)
-      if (sessions.some((row, index) => row !== (value.sessions as unknown[])[index])) {
+    const sessionsRaw = value.sessions
+    if (Array.isArray(sessionsRaw)) {
+      const sessions = sessionsRaw.map(normalizeSessionListRowProjections)
+      if (sessions.some((row, index) => row !== sessionsRaw[index])) {
         updated.sessions = sessions
         changed = true
       }
