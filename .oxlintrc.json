@@ -269,7 +269,8 @@
         "packages/plugin/src/owner-peer.ts",
         "packages/plugin/src/model-share/adapter.ts",
         "packages/app-core/src/services/image-preview-metadata.ts",
-        "packages/plugin/src/acp/adapters/isolated-process.ts"
+        "packages/plugin/src/acp/adapters/isolated-process.ts",
+        "packages/plugin/src/client/settings.ts"
       ],
       "rules": {
         "typescript/no-unsafe-type-assertion": "error"

@@ -5515,7 +5515,7 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
         "div",
         { className: "dshRemoteAcpList dshRemoteBorrowList" },
         ...view.peers.map((device) => {
-          let source = borrower.sources[device.deviceId], status = borrowStatus(device.deviceId, source), connection = connections[device.deviceId], connected = source?.enabled === !0 && connection?.connected === !0, presenceLabel = connected ? t("connected") : device.online ? t("modelShareOnline") : t("modelShareOffline"), detailsOpen = detailHostId === device.deviceId, models = source?.enabled === !0 ? view.borrowerDiagnostics.sources.find((entry) => entry.hostId === device.deviceId)?.models ?? [] : [];
+          let source = borrower.sources[device.deviceId], status = borrowStatus(device.deviceId, source), connection = connections[device.deviceId], connected = source?.enabled === !0 && connection?.connected === !0, presenceLabel = connected ? t("connected") : device.online ? t("modelShareOnline") : t("modelShareOffline"), detailsOpen2 = detailHostId === device.deviceId, models = source?.enabled === !0 ? view.borrowerDiagnostics.sources.find((entry) => entry.hostId === device.deviceId)?.models ?? [] : [];
           return React.createElement(
             "div",
             {
@@ -5534,7 +5534,7 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
                   className: "dshRemoteBorrowPresence isOnline dshRemoteBorrowStatusLink",
                   "aria-label": `${t("connectionRouteTitle")} \xB7 ${device.name} \xB7 ${presenceLabel}`,
                   "aria-haspopup": "dialog",
-                  "aria-expanded": detailsOpen,
+                  "aria-expanded": detailsOpen2,
                   onClick: (event) => {
                     event.currentTarget instanceof HTMLElement && (detailTrigger.current = event.currentTarget), setDetailHostId(device.deviceId);
                   }
@@ -5782,6 +5782,21 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
   var DEFAULT_SIDEBAR_ENTRY = "compact";
 
   // packages/plugin/src/client/settings.ts
+  function isRecord4(value) {
+    return value !== null && typeof value == "object";
+  }
+  function inputValue(event) {
+    let target = event.target;
+    return isRecord4(target) && typeof target.value == "string" ? target.value : void 0;
+  }
+  function inputChecked(event) {
+    let target = event.target;
+    return isRecord4(target) && typeof target.checked == "boolean" ? target.checked : void 0;
+  }
+  function detailsOpen(event) {
+    let target = event.currentTarget;
+    return isRecord4(target) && typeof target.open == "boolean" ? target.open : void 0;
+  }
   var ACP_CHECK_MIN_VISIBLE_MS = 750, acpCheckStatuses = {
     checking: { cls: "isChecking", label: "checkingAcp" },
     passed: { cls: "isPassed", label: "acpCheckPassed" },
@@ -6303,7 +6318,7 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
             "aria-label": label,
             checked: enabled,
             disabled,
-            onChange: (event) => void updateRemoteRpc({ plugin, stream, enabled: event.target.checked })
+            onChange: (event) => void updateRemoteRpc({ plugin, stream, enabled: inputChecked(event) ?? !1 })
           })
         );
       }), manualRpcSetting = React.createElement(
@@ -6327,7 +6342,7 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
             disabled: rpcDisabled,
             value: remoteRpcAllowlistDraft,
             onChange: (event) => {
-              remoteRpcAllowlistDraftEdited.current = !0, setRemoteRpcAllowlistDraft(event.target.value);
+              remoteRpcAllowlistDraftEdited.current = !0, setRemoteRpcAllowlistDraft(inputValue(event) ?? "");
             },
             spellCheck: !1,
             autoCapitalize: "off",
@@ -6395,7 +6410,7 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
           checked: taskNotifications,
           disabled: taskNotificationsBusy || !writable,
           "aria-label": t("taskNotifications"),
-          onChange: (event) => void setTaskNotificationAlerts(event.target.checked)
+          onChange: (event) => void setTaskNotificationAlerts(inputChecked(event) ?? !1)
         })
       ), visibleSwitches = association === void 0 ? [remoteToolsEnabled, taskNotifications] : [hostStatus?.authorized === !0, terminalEnabled, remoteToolsEnabled, taskNotifications], developmentSetting = React.createElement(
         "section",
@@ -6455,7 +6470,7 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
                 checked: debugLogging,
                 disabled: busy || debugBusy || !writable,
                 "aria-label": t("debugLogging"),
-                onChange: (event) => void setDebug(event.target.checked)
+                onChange: (event) => void setDebug(inputChecked(event) ?? !1)
               })
             )
           ),
@@ -6557,7 +6572,7 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
                   disabled: busy,
                   "aria-label": t("allowControlCurrentDevice"),
                   checked: hostStatus?.authorized === !0,
-                  onChange: (event) => void setCurrentDeviceControl(event.target.checked)
+                  onChange: (event) => void setCurrentDeviceControl(inputChecked(event) ?? !1)
                 })
               ),
               React.createElement(
@@ -6575,7 +6590,7 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
                   checked: terminalEnabled,
                   disabled: busy || terminalBusy || !writable,
                   "aria-label": t("terminalRemote"),
-                  onChange: (event) => void setTerminalRemote(event.target.checked)
+                  onChange: (event) => void setTerminalRemote(inputChecked(event) ?? !1)
                 })
               )
             ),
@@ -6595,7 +6610,7 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
                 disabled: remoteToolsBusy || !writable,
                 "aria-label": t("remoteTools"),
                 onChange: (event) => {
-                  let enabled = event.target.checked;
+                  let enabled = inputChecked(event) ?? !1;
                   setRemoteToolsEnabled(enabled), setRemoteTools(enabled);
                 }
               })
@@ -6718,7 +6733,7 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
         {
           className: "dshRemoteAuthorizationSetting dshRemoteAcpSetting",
           onToggle: (event) => {
-            event.target === event.currentTarget && setHiveOpen(event.currentTarget.open);
+            event.target === event.currentTarget && setHiveOpen(detailsOpen(event) ?? !1);
           }
         },
         settingsSummary(
@@ -6732,7 +6747,7 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
             checked: hiveEnabled,
             disabled: busy || hiveBusy || !writable,
             "aria-label": t("hiveTitle"),
-            onChange: (event) => void saveHive(event.target.checked)
+            onChange: (event) => void saveHive(inputChecked(event) ?? !1)
           })
         ),
         hiveOpen ? hiveEnabled ? React.createElement(HiveRoomList, {
@@ -6811,7 +6826,7 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
                 checked: settingsView?.config.acp?.enabled === !0 && item.enabled && available,
                 "aria-label": item.id,
                 disabled: busy || !writable || checking || !available,
-                onChange: (event) => void props.control("settings.acp.set", { backend: item.id, enabled: event.target.checked }).then((view) => {
+                onChange: (event) => void props.control("settings.acp.set", { backend: item.id, enabled: inputChecked(event) ?? !1 }).then((view) => {
                   applyView(view), setAcpBackends((view.config.acp?.backends ?? []).map((v) => ({ id: v.id, enabled: v.enabled !== !1 })));
                 }).catch((reason) => reportError(reason))
               })
@@ -6830,7 +6845,7 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
               "aria-label": t("acpName"),
               disabled: busy || addingAcp,
               value: newAcpId,
-              onChange: (event) => setNewAcpId(event.target.value)
+              onChange: (event) => setNewAcpId(inputValue(event) ?? "")
             }),
             React.createElement("input", {
               type: "text",
@@ -6838,7 +6853,7 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
               "aria-label": t("acpCommand"),
               disabled: busy || addingAcp,
               value: newAcpCommand,
-              onChange: (event) => setNewAcpCommand(event.target.value)
+              onChange: (event) => setNewAcpCommand(inputValue(event) ?? "")
             }),
             React.createElement("input", {
               type: "text",
@@ -6846,7 +6861,7 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
               "aria-label": t("acpArguments"),
               disabled: busy || addingAcp,
               value: newAcpArgs,
-              onChange: (event) => setNewAcpArgs(event.target.value)
+              onChange: (event) => setNewAcpArgs(inputValue(event) ?? "")
             }),
             React.createElement("button", {
               type: "button",
@@ -6973,7 +6988,7 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
                 maxLength: 64,
                 placeholder: t("twoFactorCode"),
                 "aria-label": t("twoFactorCode"),
-                onChange: (event) => verification.setCode(event.target.value)
+                onChange: (event) => verification.setCode(inputValue(event) ?? "")
               }),
               React.createElement("button", {
                 type: "button",
@@ -6996,7 +7011,7 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
                 autoComplete: "username",
                 placeholder: t("account"),
                 "aria-label": t("account"),
-                onChange: (event) => setLoginEmail(event.target.value)
+                onChange: (event) => setLoginEmail(inputValue(event) ?? "")
               }),
               React.createElement("input", {
                 type: "password",
@@ -7005,7 +7020,7 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
                 autoComplete: "current-password",
                 placeholder: t("password"),
                 "aria-label": t("password"),
-                onChange: (event) => setLoginPassword(event.target.value)
+                onChange: (event) => setLoginPassword(inputValue(event) ?? "")
               }),
               React.createElement("button", {
                 type: "button",
@@ -7068,7 +7083,7 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
               autoComplete: "url",
               placeholder: t("serverUrl"),
               onChange: (event) => {
-                serverDraftEdited.current = !0, setServerUrl(event.target.value);
+                serverDraftEdited.current = !0, setServerUrl(inputValue(event) ?? "");
               }
             }),
             React.createElement(
@@ -8444,7 +8459,7 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
 
   // packages/plugin/src/client/task-notifications.ts
   init_page_globals();
-  function isRecord4(value) {
+  function isRecord5(value) {
     return typeof value == "object" && value !== null && !Array.isArray(value);
   }
   var ALERT_STATUSES = /* @__PURE__ */ new Set(["waiting_approval", "waiting_question", "completed_unread", "failed_unread"]), ACK_UNREAD_STATUSES = /* @__PURE__ */ new Set(["completed_unread", "failed_unread"]), BUILTIN_ACP = /* @__PURE__ */ new Set(["cursor", "antigravity", "pi", "opencode", "claude", "hermes", "kimi", "copilot"]);
@@ -8495,7 +8510,7 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
       let raw = page.localStorage.getItem("dsh.sessions.current");
       if (raw === null) return;
       let parsed = JSON.parse(raw);
-      return !isRecord4(parsed) || !("sessionId" in parsed) ? void 0 : typeof parsed.sessionId == "string" && parsed.sessionId.length > 0 ? parsed.sessionId : void 0;
+      return !isRecord5(parsed) || !("sessionId" in parsed) ? void 0 : typeof parsed.sessionId == "string" && parsed.sessionId.length > 0 ? parsed.sessionId : void 0;
     } catch {
       return;
     }
@@ -8554,7 +8569,7 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
     }
   }
   function isAttentionItem(value) {
-    if (!isRecord4(value)) return !1;
+    if (!isRecord5(value)) return !1;
     let item = value;
     return typeof item.id == "string" && item.id.length > 0 && item.id.length <= 256 && typeof item.backend == "string" && (item.acpAdapter === void 0 || typeof item.acpAdapter == "string") && typeof item.mode == "string" && (item.workspaceId === void 0 || typeof item.workspaceId == "string") && typeof item.sessionId == "string" && item.sessionId.length > 0 && item.sessionId.length <= 256 && typeof item.sessionTitle == "string" && item.sessionTitle.length <= 160 && typeof item.status == "string" && (item.summary === void 0 || typeof item.summary == "string" && item.summary.length <= 120);
   }
@@ -10950,10 +10965,10 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
           httpStatus: response.status
         });
       let envelope = await response.json();
-      if (!isRecord5(envelope) || envelope.type !== "server-response" || envelope.rpcId !== rpcId || !isRecord5(envelope.result))
+      if (!isRecord6(envelope) || envelope.type !== "server-response" || envelope.rpcId !== rpcId || !isRecord6(envelope.result))
         throw new PluginRouteFailure("remote-plugin/control-invalid", "The local Remote control response is invalid. Reload the Remote plugin.");
       if (envelope.result.ok !== !0) {
-        let error = isRecord5(envelope.result.error) ? envelope.result.error : void 0, code = (isRecord5(error?.details) ? error.details : void 0)?.remoteCode ?? error?.code;
+        let error = isRecord6(envelope.result.error) ? envelope.result.error : void 0, code = (isRecord6(error?.details) ? error.details : void 0)?.remoteCode ?? error?.code;
         throw code === "FEATURE_NOT_SUPPORTED" || code === "METHOD_NOT_FOUND" ? new PluginRouteFailure("remote-plugin/host-unsupported", "The selected Host does not support plugin route forwarding. Update and reload Remote on the Host, then reconnect.") : code === "REMOTE_NOT_CONNECTED" || code === "TRANSPORT_CLOSED" ? new PluginRouteFailure("remote-plugin/disconnected", "The Remote Host is disconnected. Reconnect to load DS Bot.") : code === "INVALID_MESSAGE" ? new PluginRouteFailure("remote-plugin/operation-not-allowed", "This DS Bot operation is not allowed over Remote. Use the Host locally.") : new PluginRouteFailure("remote-plugin/control-rejected", "The Remote plugin route request was rejected by the control channel.");
       }
       return envelope.result.value;
@@ -10985,11 +11000,11 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
             errorName: sanitizeErrorName(error)
           }) : error);
         }
-        if (lifetime.throwIfAborted(), !isRecord5(status)) throw new PluginRouteFailure("remote-plugin/authority-unavailable", "The Remote plugin route authority is unavailable.");
+        if (lifetime.throwIfAborted(), !isRecord6(status)) throw new PluginRouteFailure("remote-plugin/authority-unavailable", "The Remote plugin route authority is unavailable.");
         if (status.mode === "local") return original(input, init);
         if (status.mode !== "remote") throw new PluginRouteFailure("remote-plugin/authority-unavailable", "The Remote plugin route authority is unavailable.");
         if (status.connected !== !0) throw new PluginRouteFailure("remote-plugin/disconnected", "The Remote Host is disconnected. Reconnect to load DS Bot.");
-        if (!isRecord5(status.remoteFeatures) || status.remoteFeatures.pluginRoute !== !0) throw new PluginRouteFailure("remote-plugin/host-unsupported", "The selected Host does not support plugin route forwarding. Update and reload Remote on the Host, then reconnect.");
+        if (!isRecord6(status.remoteFeatures) || status.remoteFeatures.pluginRoute !== !0) throw new PluginRouteFailure("remote-plugin/host-unsupported", "The selected Host does not support plugin route forwarding. Update and reload Remote on the Host, then reconnect.");
         if (status.backend !== void 0 && status.backend !== "harness") throw new PluginRouteFailure("remote-plugin/backend-unsupported", "DS Bot requires the Remote Harness catalog. Select a Harness workspace on this Host.");
         if (!bot && (requestUrl.search || requestUrl.hash || typeof status.connectedTargetDeviceId != "string"))
           return new Response(null, { status: 400 });
@@ -10999,14 +11014,14 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
             errorName: sanitizeErrorName(error)
           });
         });
-        if (!isRecord5(body))
+        if (!isRecord6(body))
           throw new PluginRouteFailure("remote-plugin/route-request-invalid", "The plugin route body must be a JSON object.", { stage: "request-body" });
         let result = await control("plugin.route", bot ? { route: "api/bot", body } : {
           route: "plugin.http",
           targetDeviceId: status.connectedTargetDeviceId,
           body: { packageName, endpoint: key, ...verb === "POST" ? { payload: body } : {} }
         }, lifetime);
-        if (!isRecord5(result))
+        if (!isRecord6(result))
           throw new PluginRouteFailure("remote-plugin/route-response-invalid", "The plugin route response is invalid.", { stage: "response-structure" });
         let statusCode = result.status;
         if (typeof statusCode != "number" || !Number.isInteger(statusCode) || statusCode < 200 || statusCode > 599)
@@ -11054,7 +11069,7 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
   }
   function createPluginRouteCatalogGuard(readSessions) {
     return async (_status, body, json, signal) => {
-      if (!isRecord5(json) || json.ok !== !0 || !isRecord5(json.value)) return;
+      if (!isRecord6(json) || json.ok !== !0 || !isRecord6(json.value)) return;
       let required = botSessionIds(body.endpoint, json.value);
       if (required.size === 0) return;
       let sessions = await readSessions(), containsSessions = () => {
@@ -11084,16 +11099,16 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
         input.forEach(add);
       }
     }, bot = (input) => {
-      if (!isRecord5(input)) throw new Error2("Invalid Bot catalog entry.");
+      if (!isRecord6(input)) throw new Error2("Invalid Bot catalog entry.");
       add(input.id), add(input.sessionId), addArray(input.parts), Array.isArray(input.segments) && input.segments.forEach((segment) => {
-        if (!isRecord5(segment)) throw new Error2("Invalid Bot Session segment.");
+        if (!isRecord6(segment)) throw new Error2("Invalid Bot Session segment.");
         add(segment.sessionId);
       });
     }, room = (input) => {
-      if (!isRecord5(input)) throw new Error2("Invalid Bot room entry.");
-      add(input.id), add(input.sessionId), addArray(input.ownParts), addArray(input.parts), isRecord5(input.sessions) && Object.values(input.sessions).forEach(add);
+      if (!isRecord6(input)) throw new Error2("Invalid Bot room entry.");
+      add(input.id), add(input.sessionId), addArray(input.ownParts), addArray(input.parts), isRecord6(input.sessions) && Object.values(input.sessions).forEach(add);
     }, agent = (input) => {
-      if (!isRecord5(input)) throw new Error2("Invalid Bot agent entry.");
+      if (!isRecord6(input)) throw new Error2("Invalid Bot agent entry.");
       addArray(input.sessions);
     }, roster = () => {
       for (let [key, visit] of [["bots", bot], ["rooms", room], ["agents", agent]])
@@ -11144,7 +11159,7 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
       signal.addEventListener("abort", onAbort, { once: !0 }), signal.aborted && onAbort(), pending.then(resolve, reject).finally(() => signal.removeEventListener("abort", onAbort));
     });
   }
-  function isRecord5(value) {
+  function isRecord6(value) {
     return typeof value == "object" && value !== null && !Array.isArray(value);
   }
 
@@ -11249,11 +11264,11 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
   // packages/plugin/src/message-file-attachment.ts
   init_page_globals();
   var PREFIX = ".dsh-remote-message-file/", attachmentIdPattern = /^sha256:[a-f0-9]{64}$/;
-  function isRecord6(value) {
+  function isRecord7(value) {
     return typeof value == "object" && value !== null && !Array.isArray(value);
   }
   function record(value) {
-    return isRecord6(value) ? value : void 0;
+    return isRecord7(value) ? value : void 0;
   }
   function messageFileAttachment(block) {
     let value = record(block), ref = value?.type === "file" ? record(value.attachment) : void 0;

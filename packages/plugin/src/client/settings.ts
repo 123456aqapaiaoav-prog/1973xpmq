@@ -44,6 +44,25 @@ import type {
   TaskNotificationsPreference,
 } from './types.js'
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object'
+}
+
+function inputValue(event: Event): string | undefined {
+  const target: unknown = event.target
+  return isRecord(target) && typeof target.value === 'string' ? target.value : undefined
+}
+
+function inputChecked(event: Event): boolean | undefined {
+  const target: unknown = event.target
+  return isRecord(target) && typeof target.checked === 'boolean' ? target.checked : undefined
+}
+
+function detailsOpen(event: Event): boolean | undefined {
+  const target: unknown = event.currentTarget
+  return isRecord(target) && typeof target.open === 'boolean' ? target.open : undefined
+}
+
 type SettingsLoginMethod = LoginMethod | 'device_pairing'
 
 const ACP_CHECK_MIN_VISIBLE_MS = 750
@@ -942,7 +961,7 @@ export function createRemotePluginOptions(React: ClientReact, portal?: PortalRen
         React.createElement('input', {
           type: 'checkbox', role: 'switch', className: 'dshRemoteSwitch',
           'aria-label': label, checked: enabled, disabled,
-          onChange: (event: Event) => void updateRemoteRpc({ plugin, stream, enabled: (event.target as HTMLInputElement).checked }),
+          onChange: (event: Event) => void updateRemoteRpc({ plugin, stream, enabled: (inputChecked(event) ?? false) }),
         }))
     })
 
@@ -961,7 +980,7 @@ export function createRemotePluginOptions(React: ClientReact, portal?: PortalRen
           value: remoteRpcAllowlistDraft,
           onChange: (event: Event) => {
             remoteRpcAllowlistDraftEdited.current = true
-            setRemoteRpcAllowlistDraft((event.target as HTMLTextAreaElement).value)
+            setRemoteRpcAllowlistDraft((inputValue(event) ?? ''))
           },
           spellCheck: false,
           autoCapitalize: 'off',
@@ -1007,7 +1026,7 @@ export function createRemotePluginOptions(React: ClientReact, portal?: PortalRen
       React.createElement('input', {
         type: 'checkbox', role: 'switch', checked: taskNotifications,
         disabled: taskNotificationsBusy || !writable, 'aria-label': t('taskNotifications'),
-        onChange: (event: Event) => void setTaskNotificationAlerts((event.target as HTMLInputElement).checked),
+        onChange: (event: Event) => void setTaskNotificationAlerts((inputChecked(event) ?? false)),
       }))
 
     const visibleSwitches = association === undefined
@@ -1045,7 +1064,7 @@ export function createRemotePluginOptions(React: ClientReact, portal?: PortalRen
             React.createElement('input', {
               type: 'checkbox', role: 'switch', checked: debugLogging,
               disabled: busy || debugBusy || !writable, 'aria-label': t('debugLogging'),
-              onChange: (event: Event) => void setDebug((event.target as HTMLInputElement).checked),
+              onChange: (event: Event) => void setDebug((inputChecked(event) ?? false)),
             }))),
         logsOpen && React.createElement('div', { className: 'dshRemoteLogDrawer', role: 'region', 'aria-label': t('debugLogging') },
           React.createElement('div', { className: 'dshRemoteLogToolbar' },
@@ -1120,7 +1139,7 @@ export function createRemotePluginOptions(React: ClientReact, portal?: PortalRen
                 type: 'checkbox', role: 'switch', disabled: busy,
                 'aria-label': t('allowControlCurrentDevice'),
                 checked: hostStatus?.authorized === true,
-                onChange: (event: Event) => void setCurrentDeviceControl((event.target as HTMLInputElement).checked),
+                onChange: (event: Event) => void setCurrentDeviceControl((inputChecked(event) ?? false)),
               })),
             React.createElement('div', { className: 'dshRemoteAuthorizationSetting' },
               React.createElement('div', null,
@@ -1129,7 +1148,7 @@ export function createRemotePluginOptions(React: ClientReact, portal?: PortalRen
               React.createElement('input', {
                 type: 'checkbox', role: 'switch', checked: terminalEnabled,
                 disabled: busy || terminalBusy || !writable, 'aria-label': t('terminalRemote'),
-                onChange: (event: Event) => void setTerminalRemote((event.target as HTMLInputElement).checked),
+                onChange: (event: Event) => void setTerminalRemote((inputChecked(event) ?? false)),
               }))),
           React.createElement('div', { className: 'dshRemoteAuthorizationSetting' },
             React.createElement('div', null,
@@ -1139,7 +1158,7 @@ export function createRemotePluginOptions(React: ClientReact, portal?: PortalRen
               type: 'checkbox', role: 'switch', checked: remoteToolsEnabled,
               disabled: remoteToolsBusy || !writable, 'aria-label': t('remoteTools'),
               onChange: (event: Event) => {
-                const enabled = (event.target as HTMLInputElement).checked
+                const enabled = (inputChecked(event) ?? false)
                 setRemoteToolsEnabled(enabled)
                 void setRemoteTools(enabled)
               },
@@ -1297,14 +1316,14 @@ export function createRemotePluginOptions(React: ClientReact, portal?: PortalRen
     const hiveSetting = React.createElement('details', {
       className: 'dshRemoteAuthorizationSetting dshRemoteAcpSetting',
       onToggle: (event: Event) => {
-        if (event.target === event.currentTarget) setHiveOpen((event.currentTarget as HTMLDetailsElement).open)
+        if (event.target === event.currentTarget) setHiveOpen((detailsOpen(event) ?? false))
       },
     },
       settingsSummary(t('hiveTitle'), t('hiveHint'), undefined,
         React.createElement('input', {
           type: 'checkbox', role: 'switch', className: 'dshRemoteSwitch', checked: hiveEnabled,
           disabled: busy || hiveBusy || !writable, 'aria-label': t('hiveTitle'),
-          onChange: (event: Event) => void saveHive((event.target as HTMLInputElement).checked),
+          onChange: (event: Event) => void saveHive((inputChecked(event) ?? false)),
         })),
       !hiveOpen ? null : !hiveEnabled ? React.createElement('p', { className: 'dshRemoteSettingsState' }, t('hiveOff'))
         : React.createElement(HiveRoomList, {
@@ -1378,7 +1397,7 @@ export function createRemotePluginOptions(React: ClientReact, portal?: PortalRen
               checked: settingsView?.config.acp?.enabled === true && item.enabled && available,
               'aria-label': item.id,
               disabled: busy || !writable || checking || !available,
-              onChange: (event: Event) => void props.control<PluginSettingsView>('settings.acp.set', { backend: item.id, enabled: (event.target as HTMLInputElement).checked }).then(view => { applyView(view); setAcpBackends((view.config.acp?.backends ?? []).map(v => ({ id: v.id, enabled: v.enabled !== false }))) }).catch(reason => reportError(reason)),
+              onChange: (event: Event) => void props.control<PluginSettingsView>('settings.acp.set', { backend: item.id, enabled: (inputChecked(event) ?? false) }).then(view => { applyView(view); setAcpBackends((view.config.acp?.backends ?? []).map(v => ({ id: v.id, enabled: v.enabled !== false }))) }).catch(reason => reportError(reason)),
             })))
       })),
       !writable ? null : !addAcpFormOpen
@@ -1396,7 +1415,7 @@ export function createRemotePluginOptions(React: ClientReact, portal?: PortalRen
               'aria-label': t('acpName'),
               disabled: busy || addingAcp,
               value: newAcpId,
-              onChange: (event: Event) => setNewAcpId((event.target as HTMLInputElement).value),
+              onChange: (event: Event) => setNewAcpId((inputValue(event) ?? '')),
             }),
             React.createElement('input', {
               type: 'text',
@@ -1404,7 +1423,7 @@ export function createRemotePluginOptions(React: ClientReact, portal?: PortalRen
               'aria-label': t('acpCommand'),
               disabled: busy || addingAcp,
               value: newAcpCommand,
-              onChange: (event: Event) => setNewAcpCommand((event.target as HTMLInputElement).value),
+              onChange: (event: Event) => setNewAcpCommand((inputValue(event) ?? '')),
             }),
             React.createElement('input', {
               type: 'text',
@@ -1412,7 +1431,7 @@ export function createRemotePluginOptions(React: ClientReact, portal?: PortalRen
               'aria-label': t('acpArguments'),
               disabled: busy || addingAcp,
               value: newAcpArgs,
-              onChange: (event: Event) => setNewAcpArgs((event.target as HTMLInputElement).value),
+              onChange: (event: Event) => setNewAcpArgs((inputValue(event) ?? '')),
             }),
             React.createElement('button', {
               type: 'button',
@@ -1511,7 +1530,7 @@ export function createRemotePluginOptions(React: ClientReact, portal?: PortalRen
               React.createElement('input', {
                 value: verification.code, disabled: busy, autoComplete: 'one-time-code', maxLength: 64,
                 placeholder: t('twoFactorCode'), 'aria-label': t('twoFactorCode'),
-                onChange: (event: Event) => verification.setCode((event.target as HTMLInputElement).value),
+                onChange: (event: Event) => verification.setCode((inputValue(event) ?? '')),
               }),
               React.createElement('button', {
                 type: 'button', disabled: busy || !verification.ready,
@@ -1524,11 +1543,11 @@ export function createRemotePluginOptions(React: ClientReact, portal?: PortalRen
             : React.createElement(React.Fragment, null,
               React.createElement('input', {
                 type: 'email', value: loginEmail, disabled: busy, autoComplete: 'username', placeholder: t('account'),
-                'aria-label': t('account'), onChange: (event: Event) => setLoginEmail((event.target as HTMLInputElement).value),
+                'aria-label': t('account'), onChange: (event: Event) => setLoginEmail((inputValue(event) ?? '')),
               }),
               React.createElement('input', {
                 type: 'password', value: loginPassword, disabled: busy, autoComplete: 'current-password', placeholder: t('password'),
-                'aria-label': t('password'), onChange: (event: Event) => setLoginPassword((event.target as HTMLInputElement).value),
+                'aria-label': t('password'), onChange: (event: Event) => setLoginPassword((inputValue(event) ?? '')),
               }),
               React.createElement('button', {
                 type: 'button', disabled: busy || loginEmail.trim() === '' || loginPassword === '',
@@ -1570,7 +1589,7 @@ export function createRemotePluginOptions(React: ClientReact, portal?: PortalRen
                       disabled: busy || savingServer || !writable, autoComplete: 'url',
                       placeholder: t('serverUrl'), onChange: (event: Event) => {
                         serverDraftEdited.current = true
-                        setServerUrl((event.target as HTMLInputElement).value)
+                        setServerUrl((inputValue(event) ?? ''))
                       },
                     }),
                     React.createElement('div', { className: 'dshRemoteLoginServerActions' },
