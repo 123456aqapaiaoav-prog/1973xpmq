@@ -133,14 +133,20 @@ async function handleProjectMutation(
   return {}
 }
 
+function stringParam(params: Record<string, unknown>, key: string): string {
+  const value = params[key]
+  return typeof value === 'string' ? value : ''
+}
+
 async function handleProjectCreate(
   ctx: CodexRpcContext,
   _connectionId: string,
   params: Record<string, unknown>,
   assertCurrent: () => void,
 ): Promise<unknown> {
-  const roots = params.roots as Array<{ path: string }>
-  const path = await ctx.workspaceAuthority.requireNewCodexProjectPath(roots[0]!.path)
+  const roots = params.roots
+  const rootsPath = Array.isArray(roots) && roots.length > 0 && isRecord(roots[0]) && typeof roots[0].path === 'string' ? roots[0].path : ''
+  const path = await ctx.workspaceAuthority.requireNewCodexProjectPath(rootsPath)
   assertCurrent()
   return sanitizeProjectResponse(await ctx.callUpstream('project/create', {
     name: params.name,
@@ -160,7 +166,7 @@ async function handleSessionHistory(
   assertCurrent: () => void,
   diagnosticScope: { authorized: boolean },
 ): Promise<unknown> {
-  const threadId = params.threadId as string
+  const threadId = stringParam(params, 'threadId')
   const latestHistory = params.beforeSeq === undefined && params.throughSeq === undefined
   const watermark = latestHistory ? ctx.frameBuffer.currentSeq() : undefined
   const thread = await ctx.historyReader.readThreadForHistory(connectionId, threadId, () => {
@@ -216,8 +222,8 @@ async function handleSessionAttachment(
   _assertCurrent: () => void,
   diagnosticScope: { authorized: boolean },
 ): Promise<unknown> {
-  const threadId = params.threadId as string
-  const attachmentId = params.attachmentId as string
+  const threadId = stringParam(params, 'threadId')
+  const attachmentId = stringParam(params, 'attachmentId')
   const thread = await ctx.historyReader.readThreadForHistory(connectionId, threadId, () => {
     diagnosticScope.authorized = true
   })
@@ -239,7 +245,7 @@ async function handleDirectoryList(
   _connectionId: string,
   params: Record<string, unknown>,
 ): Promise<unknown> {
-  return ctx.workspaceAuthority.listCodexDirectory(params.path as string)
+  return ctx.workspaceAuthority.listCodexDirectory(stringParam(params, 'path'))
 }
 
 // --- Thread and Permission handlers ---
@@ -272,8 +278,9 @@ async function handleThreadList(
     if (!filledSourceKinds || !(error instanceof RpcError) || error.code !== 'CODEX_UPSTREAM_ERROR') throw error
     upstreamResult = await ctx.callUpstream('thread/list', params)
   }
-  const result = sanitizeThreadList(upstreamResult) as {
-    data: Record<string, unknown>[]
+  const sanitized = sanitizeThreadList(upstreamResult)
+  const result = {
+    data: isRecord(sanitized) && Array.isArray(sanitized.data) ? sanitized.data.filter(isRecord) : [],
   }
   // Passing the full default lineage set is equivalent to omitting the filter;
   // only a narrower subset asks to exclude projectless chats.
@@ -295,7 +302,7 @@ async function handleThreadStart(
   diagnosticScope: { authorized: boolean },
 ): Promise<unknown> {
   const attached = ctx.hasPeer(connectionId)
-  const cwd = await ctx.workspaceAuthority.requireCodexWorkspacePath(params.cwd as string)
+  const cwd = await ctx.workspaceAuthority.requireCodexWorkspacePath(stringParam(params, 'cwd'))
   assertCurrent()
   diagnosticScope.authorized = true
   const permission = codexPermission(params, 'workspace-write')
@@ -326,7 +333,7 @@ async function handleThreadRead(
   assertCurrent: () => void,
   diagnosticScope: { authorized: boolean },
 ): Promise<unknown> {
-  const threadId = params.threadId as string
+  const threadId = stringParam(params, 'threadId')
   await authorizeThread(ctx, connectionId, threadId, assertCurrent, diagnosticScope)
   assertCurrent()
   // authorizeThread already produced a bounded summary, but make the requested
@@ -354,7 +361,7 @@ async function handleThreadGoal(
   assertCurrent: () => void,
   diagnosticScope: { authorized: boolean },
 ): Promise<unknown> {
-  const threadId = params.threadId as string
+  const threadId = stringParam(params, 'threadId')
   await authorizeThread(ctx, connectionId, threadId, assertCurrent, diagnosticScope)
   assertCurrent()
   const result = await ctx.callUpstream(method, params)
@@ -379,7 +386,7 @@ async function handleThreadUnsubscribe(
   assertCurrent: () => void,
   diagnosticScope: { authorized: boolean },
 ): Promise<unknown> {
-  const threadId = params.threadId as string
+  const threadId = stringParam(params, 'threadId')
   await authorizeThread(ctx, connectionId, threadId, assertCurrent, diagnosticScope)
   assertCurrent()
   ctx.getPeer(connectionId)?.removeThreadSubscriptions(threadId)
@@ -450,7 +457,7 @@ async function handleThreadResume(
   assertCurrent: () => void,
   diagnosticScope: { authorized: boolean },
 ): Promise<unknown> {
-  const threadId = params.threadId as string
+  const threadId = stringParam(params, 'threadId')
   const allowedThread = await authorizeThread(ctx, connectionId, threadId, assertCurrent, diagnosticScope)
   assertCurrent()
   if (params.restoreLastConfirmed === true) {
@@ -524,7 +531,7 @@ async function handleThreadFork(
   diagnosticScope: { authorized: boolean },
 ): Promise<unknown> {
   const attached = ctx.hasPeer(connectionId)
-  const threadId = params.threadId as string
+  const threadId = stringParam(params, 'threadId')
   const allowedThread = await authorizeThread(ctx, connectionId, threadId, assertCurrent, diagnosticScope)
   assertCurrent()
   const permission = codexPermission(params)
@@ -560,7 +567,7 @@ async function handleThreadSimpleMutation(
   assertCurrent: () => void,
   diagnosticScope: { authorized: boolean },
 ): Promise<unknown> {
-  const threadId = params.threadId as string
+  const threadId = stringParam(params, 'threadId')
   await authorizeThread(ctx, connectionId, threadId, assertCurrent, diagnosticScope)
   assertCurrent()
   // Archive can unload a draft immediately, after which goal/get fails.
@@ -595,7 +602,7 @@ async function handleTurnStart(
   assertCurrent: () => void,
   diagnosticScope: { authorized: boolean },
 ): Promise<unknown> {
-  const threadId = params.threadId as string
+  const threadId = stringParam(params, 'threadId')
   const allowedThread = await authorizeThread(ctx, connectionId, threadId, assertCurrent, diagnosticScope)
   assertCurrent()
   if (ctx.approvalsAndTurns.hasPendingApprovalForThread(threadId)) {
@@ -651,7 +658,7 @@ async function handleTurnSteer(
   assertCurrent: () => void,
   diagnosticScope: { authorized: boolean },
 ): Promise<unknown> {
-  const threadId = params.threadId as string
+  const threadId = stringParam(params, 'threadId')
   await authorizeThread(ctx, connectionId, threadId, assertCurrent, diagnosticScope)
   assertCurrent()
   const claim = ctx.approvalsAndTurns.claimTurn(threadId, connectionId, 'turn/steer')
@@ -675,7 +682,7 @@ async function handleTurnInterrupt(
   assertCurrent: () => void,
   diagnosticScope: { authorized: boolean },
 ): Promise<unknown> {
-  const threadId = params.threadId as string
+  const threadId = stringParam(params, 'threadId')
   await authorizeThread(ctx, connectionId, threadId, assertCurrent, diagnosticScope)
   assertCurrent()
   const claim = ctx.approvalsAndTurns.claimTurn(

@@ -120216,9 +120216,14 @@ async function handleProjectMutation(method, ctx, params, assertCurrent) {
   if (!isRecord36(result)) throw new RpcError("CODEX_INVALID_RESPONSE", "Invalid Codex project mutation response.");
   return {};
 }
+function stringParam(params, key) {
+  const value = params[key];
+  return typeof value === "string" ? value : "";
+}
 async function handleProjectCreate(ctx, _connectionId, params, assertCurrent) {
   const roots = params.roots;
-  const path = await ctx.workspaceAuthority.requireNewCodexProjectPath(roots[0].path);
+  const rootsPath = Array.isArray(roots) && roots.length > 0 && isRecord36(roots[0]) && typeof roots[0].path === "string" ? roots[0].path : "";
+  const path = await ctx.workspaceAuthority.requireNewCodexProjectPath(rootsPath);
   assertCurrent();
   return sanitizeProjectResponse(await ctx.callUpstream("project/create", {
     name: params.name,
@@ -120228,7 +120233,7 @@ async function handleProjectCreate(ctx, _connectionId, params, assertCurrent) {
 }
 var CODEX_HISTORY_PAGE_BYTES = 512 * 1024;
 async function handleSessionHistory(ctx, connectionId, params, assertCurrent, diagnosticScope) {
-  const threadId = params.threadId;
+  const threadId = stringParam(params, "threadId");
   const latestHistory = params.beforeSeq === void 0 && params.throughSeq === void 0;
   const watermark = latestHistory ? ctx.frameBuffer.currentSeq() : void 0;
   const thread = await ctx.historyReader.readThreadForHistory(connectionId, threadId, () => {
@@ -120275,8 +120280,8 @@ async function handleSessionHistory(ctx, connectionId, params, assertCurrent, di
   };
 }
 async function handleSessionAttachment(ctx, connectionId, params, _assertCurrent, diagnosticScope) {
-  const threadId = params.threadId;
-  const attachmentId = params.attachmentId;
+  const threadId = stringParam(params, "threadId");
+  const attachmentId = stringParam(params, "attachmentId");
   const thread = await ctx.historyReader.readThreadForHistory(connectionId, threadId, () => {
     diagnosticScope.authorized = true;
   });
@@ -120291,7 +120296,7 @@ async function handleSessionAttachment(ctx, connectionId, params, _assertCurrent
   return found;
 }
 async function handleDirectoryList(ctx, _connectionId, params) {
-  return ctx.workspaceAuthority.listCodexDirectory(params.path);
+  return ctx.workspaceAuthority.listCodexDirectory(stringParam(params, "path"));
 }
 async function handleThreadList(ctx, _connectionId, params) {
   const requestedSourceKinds = params.sourceKinds;
@@ -120304,7 +120309,10 @@ async function handleThreadList(ctx, _connectionId, params) {
     if (!filledSourceKinds || !(error62 instanceof RpcError) || error62.code !== "CODEX_UPSTREAM_ERROR") throw error62;
     upstreamResult = await ctx.callUpstream("thread/list", params);
   }
-  const result = sanitizeThreadList(upstreamResult);
+  const sanitized = sanitizeThreadList(upstreamResult);
+  const result = {
+    data: isRecord36(sanitized) && Array.isArray(sanitized.data) ? sanitized.data.filter(isRecord36) : []
+  };
   const requestsEveryLineage = requestedSourceKinds === void 0 || Array.isArray(requestedSourceKinds) && CODEX_THREAD_LIST_SOURCE_KINDS2.every((kind) => requestedSourceKinds.includes(kind));
   return filterThreadListByWorkspaceAuthority(
     result,
@@ -120314,7 +120322,7 @@ async function handleThreadList(ctx, _connectionId, params) {
 }
 async function handleThreadStart(ctx, connectionId, params, assertCurrent, diagnosticScope) {
   const attached = ctx.hasPeer(connectionId);
-  const cwd2 = await ctx.workspaceAuthority.requireCodexWorkspacePath(params.cwd);
+  const cwd2 = await ctx.workspaceAuthority.requireCodexWorkspacePath(stringParam(params, "cwd"));
   assertCurrent();
   diagnosticScope.authorized = true;
   const permission = codexPermission(params, "workspace-write");
@@ -120338,7 +120346,7 @@ async function handleThreadStart(ctx, connectionId, params, assertCurrent, diagn
   return result;
 }
 async function handleThreadRead(ctx, connectionId, params, assertCurrent, diagnosticScope) {
-  const threadId = params.threadId;
+  const threadId = stringParam(params, "threadId");
   await authorizeThread(ctx, connectionId, threadId, assertCurrent, diagnosticScope);
   assertCurrent();
   const watermark = params.includeTurns === true ? ctx.frameBuffer.currentSeq() : void 0;
@@ -120356,7 +120364,7 @@ async function handleThreadRead(ctx, connectionId, params, assertCurrent, diagno
   return sanitizeCodexThreadReadResult(result);
 }
 async function handleThreadGoal(method, ctx, connectionId, params, assertCurrent, diagnosticScope) {
-  const threadId = params.threadId;
+  const threadId = stringParam(params, "threadId");
   await authorizeThread(ctx, connectionId, threadId, assertCurrent, diagnosticScope);
   assertCurrent();
   const result = await ctx.callUpstream(method, params);
@@ -120374,7 +120382,7 @@ async function handleThreadGoal(method, ctx, connectionId, params, assertCurrent
   throw new RpcError("CODEX_INVALID_RESPONSE", "Codex App Server returned an invalid goal response.");
 }
 async function handleThreadUnsubscribe(ctx, connectionId, params, assertCurrent, diagnosticScope) {
-  const threadId = params.threadId;
+  const threadId = stringParam(params, "threadId");
   await authorizeThread(ctx, connectionId, threadId, assertCurrent, diagnosticScope);
   assertCurrent();
   ctx.getPeer(connectionId)?.removeThreadSubscriptions(threadId);
@@ -120426,7 +120434,7 @@ async function changeThreadPermission(ctx, connectionId, threadId, params, allow
   return result;
 }
 async function handleThreadResume(ctx, connectionId, params, assertCurrent, diagnosticScope) {
-  const threadId = params.threadId;
+  const threadId = stringParam(params, "threadId");
   const allowedThread = await authorizeThread(ctx, connectionId, threadId, assertCurrent, diagnosticScope);
   assertCurrent();
   if (params.restoreLastConfirmed === true) {
@@ -120486,7 +120494,7 @@ async function handleThreadResume(ctx, connectionId, params, assertCurrent, diag
 }
 async function handleThreadFork(ctx, connectionId, params, assertCurrent, diagnosticScope) {
   const attached = ctx.hasPeer(connectionId);
-  const threadId = params.threadId;
+  const threadId = stringParam(params, "threadId");
   const allowedThread = await authorizeThread(ctx, connectionId, threadId, assertCurrent, diagnosticScope);
   assertCurrent();
   const permission = codexPermission(params);
@@ -120514,7 +120522,7 @@ async function handleThreadFork(ctx, connectionId, params, assertCurrent, diagno
   return result;
 }
 async function handleThreadSimpleMutation(method, ctx, connectionId, params, assertCurrent, diagnosticScope) {
-  const threadId = params.threadId;
+  const threadId = stringParam(params, "threadId");
   await authorizeThread(ctx, connectionId, threadId, assertCurrent, diagnosticScope);
   assertCurrent();
   if (method === "thread/archive" && ctx.threadLifecycle.isDraft(threadId)) {
@@ -120537,7 +120545,7 @@ async function handleThreadSimpleMutation(method, ctx, connectionId, params, ass
   return result;
 }
 async function handleTurnStart(ctx, connectionId, params, assertCurrent, diagnosticScope) {
-  const threadId = params.threadId;
+  const threadId = stringParam(params, "threadId");
   const allowedThread = await authorizeThread(ctx, connectionId, threadId, assertCurrent, diagnosticScope);
   assertCurrent();
   if (ctx.approvalsAndTurns.hasPendingApprovalForThread(threadId)) {
@@ -120586,7 +120594,7 @@ async function handleTurnStart(ctx, connectionId, params, assertCurrent, diagnos
   }
 }
 async function handleTurnSteer(ctx, connectionId, params, assertCurrent, diagnosticScope) {
-  const threadId = params.threadId;
+  const threadId = stringParam(params, "threadId");
   await authorizeThread(ctx, connectionId, threadId, assertCurrent, diagnosticScope);
   assertCurrent();
   const claim2 = ctx.approvalsAndTurns.claimTurn(threadId, connectionId, "turn/steer");
@@ -120603,7 +120611,7 @@ async function handleTurnSteer(ctx, connectionId, params, assertCurrent, diagnos
   }
 }
 async function handleTurnInterrupt(ctx, connectionId, params, assertCurrent, diagnosticScope) {
-  const threadId = params.threadId;
+  const threadId = stringParam(params, "threadId");
   await authorizeThread(ctx, connectionId, threadId, assertCurrent, diagnosticScope);
   assertCurrent();
   const claim2 = ctx.approvalsAndTurns.claimTurn(
