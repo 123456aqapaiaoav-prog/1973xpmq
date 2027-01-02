@@ -5211,6 +5211,12 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
   // packages/plugin/src/client/model-sharing.ts
   init_page_globals();
   var ROUTE_SEPARATOR = "::";
+  function inputTarget(event) {
+    return event.target instanceof HTMLInputElement ? event.target : void 0;
+  }
+  function selectTarget(event) {
+    return event.target instanceof HTMLSelectElement ? event.target : void 0;
+  }
   function Chevron(React) {
     return React.createElement("svg", {
       width: 12,
@@ -5347,7 +5353,10 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
             checked: host.enabled ?? !0,
             disabled,
             "aria-label": t("modelShareEnableLending"),
-            onChange: (event) => patchHost({ enabled: event.target.checked })
+            onChange: (event) => {
+              let target = inputTarget(event);
+              target !== void 0 && patchHost({ enabled: target.checked });
+            }
           })
         ),
         React.createElement(
@@ -5362,9 +5371,14 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
             value: concurrencyDraft ?? String(host.maxConcurrent),
             disabled,
             "aria-label": t("modelShareMaxConcurrent"),
-            onChange: (event) => setConcurrencyDraft(event.target.value),
+            onChange: (event) => {
+              let target = inputTarget(event);
+              target !== void 0 && setConcurrencyDraft(target.value);
+            },
             onBlur: (event) => {
-              let raw = Number(event.target.value), clamped = Math.min(32, Math.max(1, Number.isFinite(raw) ? Math.trunc(raw) : 1));
+              let target = inputTarget(event);
+              if (target === void 0) return;
+              let raw = Number(target.value), clamped = Math.min(32, Math.max(1, Number.isFinite(raw) ? Math.trunc(raw) : 1));
               setConcurrencyDraft(void 0), clamped !== host.maxConcurrent && patchHost({ maxConcurrent: clamped });
             }
           })
@@ -5393,11 +5407,15 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
                   maxLength: 256,
                   "aria-label": `${t("modelShareDisplayName")} \xB7 ${name}`,
                   onChange: (event) => {
-                    let value = event.target.value;
+                    let target = inputTarget(event);
+                    if (target === void 0) return;
+                    let value = target.value;
                     setNameDrafts((current) => ({ ...current, [route]: value }));
                   },
                   onBlur: (event) => {
-                    let value = event.target.value;
+                    let target = inputTarget(event);
+                    if (target === void 0) return;
+                    let value = target.value;
                     setNameDrafts((current) => {
                       let next = { ...current };
                       return delete next[route], next;
@@ -5443,7 +5461,9 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
                     autoFocus: !0,
                     "aria-label": t("modelShareSelectModels"),
                     onChange: (event) => {
-                      let route = event.target.value;
+                      let target = selectTarget(event);
+                      if (target === void 0) return;
+                      let route = target.value;
                       route !== "" && changeSharedModels(route, !0, () => {
                         setDraftRows((current) => current.filter((draftId) => draftId !== id));
                       });
@@ -5516,7 +5536,7 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
                   "aria-haspopup": "dialog",
                   "aria-expanded": detailsOpen,
                   onClick: (event) => {
-                    detailTrigger.current = event.currentTarget, setDetailHostId(device.deviceId);
+                    event.currentTarget instanceof HTMLElement && (detailTrigger.current = event.currentTarget), setDetailHostId(device.deviceId);
                   }
                 }, React.createElement("i", { "aria-hidden": !0 }), React.createElement("span", null, presenceLabel)) : React.createElement("span", {
                   className: `dshRemoteBorrowPresence${device.online ? " isOnline" : " isOffline"}`
@@ -5597,7 +5617,9 @@ DSH Go \u626B\u7801\u6682\u4E0D\u652F\u6301\u591A\u53F0\u8BBE\u5907\u63A7\u5236\
           "details",
           {
             className: "dshRemoteAuthorizationSetting dshRemoteAcpSetting dshRemoteModelShareSetting",
-            onToggle: (event) => setSharingOpen(event.currentTarget.open)
+            onToggle: (event) => {
+              event.currentTarget instanceof HTMLDetailsElement && setSharingOpen(event.currentTarget.open);
+            }
           },
           React.createElement(
             "summary",

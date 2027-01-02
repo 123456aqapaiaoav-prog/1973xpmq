@@ -264,7 +264,8 @@
         "packages/plugin/src/client-runtime.ts",
         "packages/plugin/src/acp/adapters/antigravity/transcript-loader.ts",
         "packages/app-core/src/services/foreground-service.ts",
-        "packages/app-core/src/services/live-surface.ts"
+        "packages/app-core/src/services/live-surface.ts",
+        "packages/plugin/src/client/model-sharing.ts"
       ],
       "rules": {
         "typescript/no-unsafe-type-assertion": "error"

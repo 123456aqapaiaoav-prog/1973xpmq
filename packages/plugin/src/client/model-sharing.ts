@@ -39,6 +39,14 @@ type Control = <T>(endpoint: string, payload?: unknown) => Promise<T>
 
 const ROUTE_SEPARATOR = '::'
 
+function inputTarget(event: Event): HTMLInputElement | undefined {
+  return event.target instanceof HTMLInputElement ? event.target : undefined
+}
+
+function selectTarget(event: Event): HTMLSelectElement | undefined {
+  return event.target instanceof HTMLSelectElement ? event.target : undefined
+}
+
 /** Copy the Chevron used by the ACP section so both sections look identical. */
 function Chevron(React: ClientReact): unknown {
   return React.createElement('svg', {
@@ -261,7 +269,10 @@ export function createModelSharingSection(React: ClientReact, portal?: PortalRen
           checked: host.enabled ?? true,
           disabled,
           'aria-label': t('modelShareEnableLending'),
-          onChange: (event: Event) => patchHost({ enabled: (event.target as HTMLInputElement).checked }),
+          onChange: (event: Event) => {
+            const target = inputTarget(event)
+            if (target !== undefined) patchHost({ enabled: target.checked })
+          },
         }),
       ),
       React.createElement('label', { className: 'dshRemoteModelShareConcurrency' },
@@ -274,9 +285,14 @@ export function createModelSharingSection(React: ClientReact, portal?: PortalRen
           value: concurrencyDraft ?? String(host.maxConcurrent),
           disabled,
           'aria-label': t('modelShareMaxConcurrent'),
-          onChange: (event: Event) => setConcurrencyDraft((event.target as HTMLInputElement).value),
+          onChange: (event: Event) => {
+            const target = inputTarget(event)
+            if (target !== undefined) setConcurrencyDraft(target.value)
+          },
           onBlur: (event: Event) => {
-            const raw = Number((event.target as HTMLInputElement).value)
+            const target = inputTarget(event)
+            if (target === undefined) return
+            const raw = Number(target.value)
             const clamped = Math.min(32, Math.max(1, Number.isFinite(raw) ? Math.trunc(raw) : 1))
             setConcurrencyDraft(undefined)
             if (clamped !== host.maxConcurrent) patchHost({ maxConcurrent: clamped })
@@ -305,11 +321,15 @@ export function createModelSharingSection(React: ClientReact, portal?: PortalRen
                   maxLength: 256,
                   'aria-label': `${t('modelShareDisplayName')} · ${name}`,
                   onChange: (event: Event) => {
-                    const value = (event.target as HTMLInputElement).value
+                    const target = inputTarget(event)
+                    if (target === undefined) return
+                    const value = target.value
                     setNameDrafts(current => ({ ...current, [route]: value }))
                   },
                   onBlur: (event: Event) => {
-                    const value = (event.target as HTMLInputElement).value
+                    const target = inputTarget(event)
+                    if (target === undefined) return
+                    const value = target.value
                     setNameDrafts(current => {
                       const next = { ...current }
                       delete next[route]
@@ -351,7 +371,9 @@ export function createModelSharingSection(React: ClientReact, portal?: PortalRen
                   autoFocus: true,
                   'aria-label': t('modelShareSelectModels'),
                   onChange: (event: Event) => {
-                    const route = (event.target as HTMLSelectElement).value
+                    const target = selectTarget(event)
+                    if (target === undefined) return
+                    const route = target.value
                     if (route === '') return
                     changeSharedModels(route, true, () => {
                       setDraftRows(current => current.filter(draftId => draftId !== id))
@@ -433,7 +455,7 @@ export function createModelSharingSection(React: ClientReact, portal?: PortalRen
                 'aria-haspopup': 'dialog',
                 'aria-expanded': detailsOpen,
                 onClick: (event: MouseEvent) => {
-                  detailTrigger.current = event.currentTarget as HTMLElement
+                  if (event.currentTarget instanceof HTMLElement) detailTrigger.current = event.currentTarget
                   setDetailHostId(device.deviceId)
                 },
               }, React.createElement('i', { 'aria-hidden': true }), React.createElement('span', null, presenceLabel))
@@ -518,7 +540,9 @@ export function createModelSharingSection(React: ClientReact, portal?: PortalRen
       connectionDialog,
       React.createElement('details', {
         className: 'dshRemoteAuthorizationSetting dshRemoteAcpSetting dshRemoteModelShareSetting',
-        onToggle: (event: Event) => setSharingOpen((event.currentTarget as HTMLDetailsElement).open),
+        onToggle: (event: Event) => {
+          if (event.currentTarget instanceof HTMLDetailsElement) setSharingOpen(event.currentTarget.open)
+        },
       },
         React.createElement('summary', { className: 'dshRemoteModelShareHeading' },
           React.createElement('div', { className: 'dshRemoteAcpSummaryText' },
