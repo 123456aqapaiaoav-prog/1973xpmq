@@ -28,6 +28,20 @@ export function headerPairs(headers: IncomingHttpHeaders): Array<[string, string
     : (Array.isArray(value) ? value : [value]).map(item => [name, item] as [string, string]))
 }
 
+function binaryBuffer(value: unknown): Buffer {
+  if (Buffer.isBuffer(value)) return value
+  if (typeof value === 'string') return Buffer.from(value)
+  if (value instanceof ArrayBuffer) return Buffer.from(value)
+  if (ArrayBuffer.isView(value)) return Buffer.from(value.buffer, value.byteOffset, value.byteLength)
+  if (Array.isArray(value)) return Buffer.concat(value.map(binaryBuffer))
+  throw new Error('Unsupported binary data')
+}
+
+function readChunk(response: IncomingMessage, size: number): Buffer | null {
+  const value: unknown = response.read(size)
+  return value === null ? null : binaryBuffer(value)
+}
+
 /** Per-peer HTTP/WS proxy to explicit IPv4 loopback ports; never a general TCP tunnel. */
 export class LoopbackHost {
   private readonly handles = new Map<string, Handle>()
@@ -77,7 +91,7 @@ export class LoopbackHost {
       handle.reading = true
       try {
         const response = handle.response!
-        let chunk = response.read(Math.min(response.readableLength || LOOPBACK_CHUNK_BYTES, LOOPBACK_CHUNK_BYTES)) as Buffer | null
+        let chunk = readChunk(response, Math.min(response.readableLength || LOOPBACK_CHUNK_BYTES, LOOPBACK_CHUNK_BYTES))
         if (chunk === null && !response.readableEnded && !response.destroyed) {
           await new Promise<void>((resolve, reject) => {
             const timer = setTimeout(() => finish(new Error('timeout')), 20_000)
@@ -90,9 +104,9 @@ export class LoopbackHost {
             response.once('readable', ready); response.once('end', ready); response.once('close', ready); response.once('error', fail)
           })
           if (this.handles.get(value.id) !== handle) throw new Error('closed')
-          chunk = response.read(Math.min(response.readableLength || LOOPBACK_CHUNK_BYTES, LOOPBACK_CHUNK_BYTES)) as Buffer | null
+          chunk = readChunk(response, Math.min(response.readableLength || LOOPBACK_CHUNK_BYTES, LOOPBACK_CHUNK_BYTES))
           // A short final chunk can be smaller than the requested read size.
-          if (chunk === null && response.readableLength > 0) chunk = response.read(Math.min(response.readableLength, LOOPBACK_CHUNK_BYTES)) as Buffer
+          if (chunk === null && response.readableLength > 0) chunk = readChunk(response, Math.min(response.readableLength, LOOPBACK_CHUNK_BYTES))
         }
         const done = chunk === null && (response.readableEnded || response.destroyed)
         if (done && !response.complete) throw new Error('truncated')
@@ -187,7 +201,7 @@ export class LoopbackHost {
       socket.once('open', () => resolve({ protocol: socket.protocol }))
       socket.on('message', (data, binary) => {
         if (handle.closed) return
-        const message = { data: Buffer.from(data as Buffer).toString('base64'), binary }
+        const message = { data: binaryBuffer(data).toString('base64'), binary }
         if (handle.bytes + message.data.length > 1024 * 1024 || handle.messages.length >= 256) { this.close(value.id, handle); return }
         handle.messages.push(message); handle.bytes += message.data.length; handle.wake?.()
       })

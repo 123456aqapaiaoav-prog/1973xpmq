@@ -251,7 +251,8 @@
         "packages/plugin/src/lan-upload.ts",
         "packages/plugin/src/remote-terminal-provider.ts",
         "packages/plugin/src/workspace-bridge.ts",
-        "packages/plugin/src/dsh-web-upstream.ts"
+        "packages/plugin/src/dsh-web-upstream.ts",
+        "packages/plugin/src/loopback-host.ts"
       ],
       "rules": {
         "typescript/no-unsafe-type-assertion": "error"

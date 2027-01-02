@@ -91185,6 +91185,18 @@ function cleanHeaders(headers) {
 function headerPairs(headers) {
   return Object.entries(headers).flatMap(([name2, value]) => value === void 0 ? [] : (Array.isArray(value) ? value : [value]).map((item) => [name2, item]));
 }
+function binaryBuffer(value) {
+  if (Buffer.isBuffer(value)) return value;
+  if (typeof value === "string") return Buffer.from(value);
+  if (value instanceof ArrayBuffer) return Buffer.from(value);
+  if (ArrayBuffer.isView(value)) return Buffer.from(value.buffer, value.byteOffset, value.byteLength);
+  if (Array.isArray(value)) return Buffer.concat(value.map(binaryBuffer));
+  throw new Error("Unsupported binary data");
+}
+function readChunk(response, size2) {
+  const value = response.read(size2);
+  return value === null ? null : binaryBuffer(value);
+}
 var LoopbackHost = class {
   constructor(getPorts, onClose) {
     this.onClose = onClose;
@@ -91236,7 +91248,7 @@ var LoopbackHost = class {
       handle.reading = true;
       try {
         const response = handle.response;
-        let chunk = response.read(Math.min(response.readableLength || LOOPBACK_CHUNK_BYTES, LOOPBACK_CHUNK_BYTES));
+        let chunk = readChunk(response, Math.min(response.readableLength || LOOPBACK_CHUNK_BYTES, LOOPBACK_CHUNK_BYTES));
         if (chunk === null && !response.readableEnded && !response.destroyed) {
           await new Promise((resolve13, reject) => {
             const timer2 = setTimeout(() => finish(new Error("timeout")), 2e4);
@@ -91256,8 +91268,8 @@ var LoopbackHost = class {
             response.once("error", fail6);
           });
           if (this.handles.get(value.id) !== handle) throw new Error("closed");
-          chunk = response.read(Math.min(response.readableLength || LOOPBACK_CHUNK_BYTES, LOOPBACK_CHUNK_BYTES));
-          if (chunk === null && response.readableLength > 0) chunk = response.read(Math.min(response.readableLength, LOOPBACK_CHUNK_BYTES));
+          chunk = readChunk(response, Math.min(response.readableLength || LOOPBACK_CHUNK_BYTES, LOOPBACK_CHUNK_BYTES));
+          if (chunk === null && response.readableLength > 0) chunk = readChunk(response, Math.min(response.readableLength, LOOPBACK_CHUNK_BYTES));
         }
         const done = chunk === null && (response.readableEnded || response.destroyed);
         if (done && !response.complete) throw new Error("truncated");
@@ -91389,7 +91401,7 @@ var LoopbackHost = class {
       socket.once("open", () => resolve13({ protocol: socket.protocol }));
       socket.on("message", (data2, binary) => {
         if (handle.closed) return;
-        const message = { data: Buffer.from(data2).toString("base64"), binary };
+        const message = { data: binaryBuffer(data2).toString("base64"), binary };
         if (handle.bytes + message.data.length > 1024 * 1024 || handle.messages.length >= 256) {
           this.close(value.id, handle);
           return;
