@@ -111,7 +111,7 @@ export class ClaudeAcpClient extends CursorAcpClient {
 
   override async call(method: string, params: unknown, timeoutMs?: number): Promise<unknown> {
     if (this.shuttingDown) throw new CursorAcpError('ACP_CLOSED', `${this.label} ACP is closed.`)
-    const id = (params as { sessionId?: string } | null)?.sessionId
+    const id = isRecord(params) && typeof params.sessionId === 'string' ? params.sessionId : undefined
     if (method === 'session/load' && typeof id === 'string') {
       // Upstream reloads even an already live session, replaying into active listeners.
       if (this.live.has(id)) {
@@ -163,7 +163,7 @@ export class ClaudeAcpClient extends CursorAcpClient {
         if (eviction) await eviction
         if (this.shuttingDown) throw new CursorAcpError('ACP_CLOSED', `${this.label} ACP is closed.`)
         const result = await super.call(method, params, timeoutMs)
-        const newId = (result as { sessionId?: string } | null)?.sessionId
+        const newId = isRecord(result) ? result.sessionId : undefined
         if (typeof newId !== 'string' || this.shuttingDown) throw new CursorAcpError('ACP_INVALID_SESSION', `${this.label} returned an invalid session.`)
         this.rememberLive(newId, result)
         this.historyMetadata.delete(newId)
@@ -286,7 +286,7 @@ export class ClaudeAcpClient extends CursorAcpClient {
     return closing
   }
   private assertLoaded(result: unknown, sessionId: string): void {
-    const id = (result as { sessionId?: unknown } | null)?.sessionId
+    const id = isRecord(result) ? result.sessionId : undefined
     if (this.shuttingDown) throw new CursorAcpError('ACP_CLOSED', `${this.label} ACP is closed.`)
     if (id !== undefined && id !== sessionId) throw new CursorAcpError('ACP_INVALID_SESSION', `${this.label} returned an invalid history session.`)
   }
@@ -398,11 +398,9 @@ export class ClaudeAcpClient extends CursorAcpClient {
     ])
     signal?.throwIfAborted()
     const models = isRecord(modelsRaw) ? modelsRaw : undefined
-    const modes = isRecord(modesRaw) && Array.isArray(modesRaw.availableModes)
-      ? modesRaw as unknown as AcpSessionModes
-      : undefined
-    const commands = isRecord(commandsRaw) && Array.isArray(commandsRaw.commands) && commandsRaw.commands.length > 0
-      ? commandsRaw.commands as AcpAvailableCommand[]
+    const modes = isAcpSessionModes(modesRaw) ? modesRaw : undefined
+    const commands = isRecord(commandsRaw) && isAcpAvailableCommands(commandsRaw.commands) && commandsRaw.commands.length > 0
+      ? commandsRaw.commands
       : undefined
     const contextUsage = readContextUsage?.()
     this.rememberHistoryMetadata(sessionId, { models, modes, commands, contextUsage })
@@ -527,7 +525,7 @@ export class ClaudeAcpClient extends CursorAcpClient {
             : reader.respondError(message.id, -32601, 'History reader does not support requests.')).catch(() => undefined)
           return
         }
-        if (message.method !== 'session/update' || (message.params as { sessionId?: string } | null)?.sessionId !== sessionId || overflow) return
+        if (message.method !== 'session/update' || !isRecord(message.params) || message.params.sessionId !== sessionId || overflow) return
         rawCount++
         rawBytes += Buffer.byteLength(JSON.stringify(message))
         if (rawBytes > ACP_HISTORY_MAX_RAW_BYTES || rawCount > ACP_HISTORY_MAX_RAW_UPDATES
@@ -603,4 +601,29 @@ function sanitizeResumeParams(params: unknown, sessionId: string): Record<string
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function isAcpModeOption(value: unknown): value is AcpSessionModes['availableModes'][number] {
+  return isRecord(value)
+    && typeof value.id === 'string'
+    && typeof value.name === 'string'
+    && (value.description === undefined || typeof value.description === 'string')
+}
+
+function isAcpSessionModes(value: unknown): value is AcpSessionModes {
+  return isRecord(value)
+    && (value.currentModeId === undefined || typeof value.currentModeId === 'string')
+    && Array.isArray(value.availableModes)
+    && value.availableModes.every(isAcpModeOption)
+}
+
+function isAcpAvailableCommand(value: unknown): value is AcpAvailableCommand {
+  if (!isRecord(value) || typeof value.name !== 'string') return false
+  if (value.description !== undefined && typeof value.description !== 'string') return false
+  if (value.input === undefined) return true
+  return isRecord(value.input) && (value.input.hint === undefined || typeof value.input.hint === 'string')
+}
+
+function isAcpAvailableCommands(value: unknown): value is AcpAvailableCommand[] {
+  return Array.isArray(value) && value.every(isAcpAvailableCommand)
 }

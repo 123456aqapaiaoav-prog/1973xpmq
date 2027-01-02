@@ -125053,7 +125053,7 @@ var ClaudeAcpClient = class extends CursorAcpClient {
   }
   async call(method, params, timeoutMs) {
     if (this.shuttingDown) throw new CursorAcpError("ACP_CLOSED", `${this.label} ACP is closed.`);
-    const id7 = params?.sessionId;
+    const id7 = isRecord46(params) && typeof params.sessionId === "string" ? params.sessionId : void 0;
     if (method === "session/load" && typeof id7 === "string") {
       if (this.live.has(id7)) {
         if (!this.liveHistoryCollectors.has(id7)) this.clearLoadSuppression(id7);
@@ -125103,7 +125103,7 @@ var ClaudeAcpClient = class extends CursorAcpClient {
         if (eviction) await eviction;
         if (this.shuttingDown) throw new CursorAcpError("ACP_CLOSED", `${this.label} ACP is closed.`);
         const result = await super.call(method, params, timeoutMs);
-        const newId = result?.sessionId;
+        const newId = isRecord46(result) ? result.sessionId : void 0;
         if (typeof newId !== "string" || this.shuttingDown) throw new CursorAcpError("ACP_INVALID_SESSION", `${this.label} returned an invalid session.`);
         this.rememberLive(newId, result);
         this.historyMetadata.delete(newId);
@@ -125225,7 +125225,7 @@ var ClaudeAcpClient = class extends CursorAcpClient {
     return closing;
   }
   assertLoaded(result, sessionId) {
-    const id7 = result?.sessionId;
+    const id7 = isRecord46(result) ? result.sessionId : void 0;
     if (this.shuttingDown) throw new CursorAcpError("ACP_CLOSED", `${this.label} ACP is closed.`);
     if (id7 !== void 0 && id7 !== sessionId) throw new CursorAcpError("ACP_INVALID_SESSION", `${this.label} returned an invalid history session.`);
   }
@@ -125324,8 +125324,8 @@ var ClaudeAcpClient = class extends CursorAcpClient {
     ]);
     signal?.throwIfAborted();
     const models = isRecord46(modelsRaw) ? modelsRaw : void 0;
-    const modes = isRecord46(modesRaw) && Array.isArray(modesRaw.availableModes) ? modesRaw : void 0;
-    const commands = isRecord46(commandsRaw) && Array.isArray(commandsRaw.commands) && commandsRaw.commands.length > 0 ? commandsRaw.commands : void 0;
+    const modes = isAcpSessionModes(modesRaw) ? modesRaw : void 0;
+    const commands = isRecord46(commandsRaw) && isAcpAvailableCommands(commandsRaw.commands) && commandsRaw.commands.length > 0 ? commandsRaw.commands : void 0;
     const contextUsage = readContextUsage?.();
     this.rememberHistoryMetadata(sessionId, { models, modes, commands, contextUsage });
   }
@@ -125442,7 +125442,7 @@ var ClaudeAcpClient = class extends CursorAcpClient {
           void (message.method === "session/request_permission" ? reader.respond(message.id, { outcome: { outcome: "cancelled" } }) : reader.respondError(message.id, -32601, "History reader does not support requests.")).catch(() => void 0);
           return;
         }
-        if (message.method !== "session/update" || message.params?.sessionId !== sessionId || overflow) return;
+        if (message.method !== "session/update" || !isRecord46(message.params) || message.params.sessionId !== sessionId || overflow) return;
         rawCount++;
         rawBytes += Buffer9.byteLength(JSON.stringify(message));
         if (rawBytes > ACP_HISTORY_MAX_RAW_BYTES || rawCount > ACP_HISTORY_MAX_RAW_UPDATES || shouldKeep(message) && !accumulator.push(message)) {
@@ -125514,6 +125514,21 @@ function sanitizeResumeParams(params, sessionId) {
 }
 function isRecord46(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function isAcpModeOption(value) {
+  return isRecord46(value) && typeof value.id === "string" && typeof value.name === "string" && (value.description === void 0 || typeof value.description === "string");
+}
+function isAcpSessionModes(value) {
+  return isRecord46(value) && (value.currentModeId === void 0 || typeof value.currentModeId === "string") && Array.isArray(value.availableModes) && value.availableModes.every(isAcpModeOption);
+}
+function isAcpAvailableCommand(value) {
+  if (!isRecord46(value) || typeof value.name !== "string") return false;
+  if (value.description !== void 0 && typeof value.description !== "string") return false;
+  if (value.input === void 0) return true;
+  return isRecord46(value.input) && (value.input.hint === void 0 || typeof value.input.hint === "string");
+}
+function isAcpAvailableCommands(value) {
+  return Array.isArray(value) && value.every(isAcpAvailableCommand);
 }
 
 // packages/plugin/src/acp/adapters/hermes-process.ts

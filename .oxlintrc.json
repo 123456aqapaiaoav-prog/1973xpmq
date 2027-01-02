@@ -259,7 +259,8 @@
         "packages/plugin/src/plugin-http.ts",
         "packages/plugin/src/remote-typert-gateway.ts",
         "packages/plugin/src/model-share/host.ts",
-        "packages/plugin/src/remote-session-tools.ts"
+        "packages/plugin/src/remote-session-tools.ts",
+        "packages/plugin/src/acp/adapters/claude-process.ts"
       ],
       "rules": {
         "typescript/no-unsafe-type-assertion": "error"
