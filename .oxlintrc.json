@@ -266,7 +266,8 @@
         "packages/app-core/src/services/foreground-service.ts",
         "packages/app-core/src/services/live-surface.ts",
         "packages/plugin/src/client/model-sharing.ts",
-        "packages/plugin/src/owner-peer.ts"
+        "packages/plugin/src/owner-peer.ts",
+        "packages/plugin/src/model-share/adapter.ts"
       ],
       "rules": {
         "typescript/no-unsafe-type-assertion": "error"

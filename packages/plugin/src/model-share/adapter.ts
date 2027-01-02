@@ -8,10 +8,9 @@
  * compaction all stay on the borrowing machine.
  */
 import { randomUUID } from 'node:crypto'
-import { LlmAdapter, ReasoningEffortId } from '@deepseek-ai/dsh-llm'
+import { LlmAdapter, ProviderRequestId, ReasoningEffortId } from '@deepseek-ai/dsh-llm'
 import type {
   GenerateOptions,
-  LlmFailure,
   LlmModelInfo,
   LlmProviderInfo,
   LlmResolvedModelInfo,
@@ -44,6 +43,18 @@ import { MODEL_SHARE_FAILURE_CODES, MODEL_SHARE_ATTACH_MAX_TOTAL_BYTES, type Mod
  * model's default label instead of splitting the provider.
  */
 export const REMOTE_HOST_PROVIDER_NAME = 'Remote Host'
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function isStreamChunk(value: unknown): value is StreamChunk {
+  return isRecord(value) && typeof value.type === 'string'
+}
+
+function isModelShareFailure(value: unknown): value is ModelShareFailure {
+  return isRecord(value) && typeof value.code === 'string' && typeof value.message === 'string'
+}
 
 export { REMOTE_HOST_PROVIDER_ID, qualifiedModelId }
 
@@ -117,12 +128,10 @@ export interface BorrowTransport {
 
 /** Whether one message carries an image that still takes part in the request. */
 function hasRetainedImage(message: unknown): boolean {
-  if (message === null || typeof message !== 'object') return false
-  const content = (message as { content?: unknown }).content
+  if (!isRecord(message)) return false
+  const content = message.content
   if (!Array.isArray(content)) return false
-  return content.some(block => block !== null && typeof block === 'object'
-    && (block as { type?: unknown }).type === 'image'
-    && (block as { offloaded?: unknown }).offloaded !== true)
+  return content.some(block => isRecord(block) && block.type === 'image' && block.offloaded !== true)
 }
 
 /**
@@ -176,8 +185,8 @@ function forwardedFailureChunk(failure: ModelShareFailure | undefined): StreamCh
         ...(failure?.status === undefined ? {} : { status: failure.status }),
         ...(failure?.providerRetryAfterMs === undefined ? {} : { providerRetryAfterMs: failure.providerRetryAfterMs }),
         // `requestId` crosses the wire as a plain string; DSH types it as a
-        // branded value, so the boundary cast is the only place it is restored.
-        ...(failure?.requestId === undefined ? {} : { requestId: failure.requestId as LlmFailure['requestId'] }),
+        // branded value, so the boundary restores the brand via its constructor.
+        ...(failure?.requestId === undefined ? {} : { requestId: ProviderRequestId(failure.requestId) }),
         ...(failure?.offloadImages === undefined ? {} : { offloadImages: failure.offloadImages }),
       },
     },
@@ -198,7 +207,7 @@ export class RemoteModelAdapter extends LlmAdapter {
     private readonly logger?: SafeLogger,
   ) {
     super()
-    this.sources = Array.isArray(transport) ? [...transport] : [transport as BorrowTransport]
+    this.sources = Array.isArray(transport) ? [...transport] : [transport]
   }
 
   /**
@@ -368,24 +377,27 @@ export class RemoteModelAdapter extends LlmAdapter {
       // Stop between images, not only at the end: preparing several can take a
       // while, and a cancelled call should not keep reading and uploading.
       signal?.throwIfAborted()
-      if (message === null || typeof message !== 'object') continue
-      const content = (message as { content?: unknown }).content
+      if (!isRecord(message)) continue
+      const content = message.content
       if (!Array.isArray(content)) continue
       // Accumulate every block of *this* message into one array. Re-copying the
       // original per block would make a later block overwrite an earlier
       // rewrite, leaving those images pointing at this machine's storage.
       let nextContent: unknown[] | undefined
       for (const [blockIndex, block] of content.entries()) {
-        if (block === null || typeof block !== 'object') continue
-        const image = block as { type?: unknown; offloaded?: unknown; attachment?: unknown }
+        if (!isRecord(block)) continue
+        const image = block
         if (image.type !== 'image' || image.offloaded === true) continue
-        const ref = image.attachment as { attachmentId?: unknown } | undefined
-        if (ref === undefined || typeof ref.attachmentId !== 'string') continue
+        const ref = image.attachment
+        if (!isRecord(ref) || typeof ref.attachmentId !== 'string') continue
 
         let hosted = sent.get(ref.attachmentId)
         if (hosted === undefined) {
           signal?.throwIfAborted()
-          hosted = await copy(ref as never, streamId, signal)
+          hosted = await copy({
+            attachmentId: ref.attachmentId,
+            ...(typeof ref.mediaType === 'string' ? { mediaType: ref.mediaType } : {}),
+          }, streamId, signal)
           sent.set(ref.attachmentId, hosted)
           transferredBytes += hosted.bytes ?? 0
           if (transferredBytes > MODEL_SHARE_ATTACH_MAX_TOTAL_BYTES) {
@@ -469,7 +481,7 @@ export class RemoteModelAdapter extends LlmAdapter {
     signal?.addEventListener('abort', onAbort, { once: true })
 
     const classifyStartFailure = (error: unknown, duringOpen: boolean): StreamChunk => {
-      const code = (error as { code?: unknown } | null)?.code
+      const code = isRecord(error) ? error.code : undefined
       const message = error instanceof Error ? error.message : String(error)
       if (code === 'INVALID_MESSAGE' || code === 'UNSUPPORTED_CONTENT') {
         return failureChunk(code, message)
@@ -565,23 +577,23 @@ export class RemoteModelAdapter extends LlmAdapter {
 
         let terminalSeen = false
         for (const chunk of batch.chunks) {
-          if (chunk !== null && typeof chunk === 'object'
-            && (chunk as { type?: unknown }).type === 'finish') {
+          if (!isRecord(chunk)) continue
+          if (chunk.type === 'finish') {
             terminalSeen = true
-            const reason = (chunk as { reason?: { kind?: string; failure?: ModelShareFailure } }).reason
-            if (reason?.kind === 'error') {
+            const reason = chunk.reason
+            if (isRecord(reason) && reason.kind === 'error') {
               // The Host already forwarded the provider's own code and message.
               // Pass them through so a borrowed call fails exactly like a local
               // one; only a shared-layer code needs our own wording.
-              yield forwardedFailureChunk(reason.failure)
+              yield forwardedFailureChunk(isModelShareFailure(reason.failure) ? reason.failure : undefined)
               continue
             }
-            if (reason?.kind === 'aborted') {
+            if (isRecord(reason) && reason.kind === 'aborted') {
               yield { type: 'finish', reason: { kind: 'aborted', failure: { code: 'ABORTED', message: 'The lending Host cancelled the model call.' } } }
               continue
             }
           }
-          yield chunk as StreamChunk
+          if (isStreamChunk(chunk)) yield chunk
         }
 
         // A terminal `finish` chunk already arrived inside `batch.chunks`;
